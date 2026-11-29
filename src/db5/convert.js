@@ -268,6 +268,37 @@ function wordOfSlot(slotDoc, assignments, wordsById, workCode) {
   return atPosition.length > 1 && agrees(atPosition[0]) ? atPosition[0].w : null
 }
 
+const toHiragana = (s) =>
+  s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
+
+/**
+ * 置き場の番号に語が無いとき (語だけ移った) の行き先。同じ番号の同名・かな違い → 全体で 1 つだけの同名。
+ * 採取時の語に作品が付いていれば、同じ作品の語にしか付けない (同名の別キャラを混ぜない)
+ */
+function wordElsewhere(slotDoc, assignments, wordsById, works) {
+  const taken = baseName(slotDoc.candidate?.word)
+  if (!taken) return null
+  const tag = String(slotDoc.candidate.word).match(/#([^\s]+)/)?.[1]
+  const names = new Map(works.map((w) => [w.id, [w.code, w.title, w.short]]))
+  const isSameWork = (word) => !tag || names.get(word.work_id)?.includes(tag)
+  const only = (rows, isSameName) => {
+    const found = new Set(
+      rows
+        .map((a) => wordsById.get(a.word_id))
+        .filter((w) => isSameName(w) && isSameWork(w))
+    )
+    return found.size === 1 ? [...found][0] : null
+  }
+  const pegId = pegIdOf('dec', String(slotDoc.id))
+  const here = assignments.filter((a) => a.peg_id === pegId)
+  const exact = (w) => baseName(w.text) === taken
+  return (
+    only(here, exact) ??
+    only(here, (w) => toHiragana(baseName(w.text)) === toHiragana(taken)) ??
+    only(assignments, exact)
+  )
+}
+
 function buildImages(data, assignments, words, works) {
   const wordsById = new Map(words.map((w) => [w.id, w]))
   const codeById = new Map(works.map((w) => [w.id, w.code]))
@@ -313,9 +344,15 @@ function buildImages(data, assignments, words, works) {
       Number(b.keep) - Number(a.keep) ||
       String(a.docId).localeCompare(String(b.docId))
   )
-  for (const slot of ordered) {
+  // 置き場どおりに決まる画像を先に付ける (移った語の古い画像が «今の画像» を奪わないように)
+  const placed = ordered.map((slot) => ({
+    slot,
+    direct: wordOfSlot(slot, assignments, wordsById, workCode),
+  }))
+  placed.sort((a, b) => Number(!a.direct) - Number(!b.direct))
+  for (const { slot, direct } of placed) {
     const has = slot.image || slot.choices?.length || slot.history?.length
-    const word = wordOfSlot(slot, assignments, wordsById, workCode)
+    const word = direct ?? wordElsewhere(slot, assignments, wordsById, works)
     if (!word) {
       if (has || slot.keep || slot.redo)
         unresolved.push({

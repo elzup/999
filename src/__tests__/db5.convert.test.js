@@ -142,3 +142,57 @@ describe('変換', () => {
     expect(kinds).toContain('画像の語が決まらない')
   })
 })
+
+describe('移った語の画像', () => {
+  const slot = (id, name, taken, hash) => ({
+    docId: `${id}:${name}`,
+    id,
+    slot: name,
+    image: { url: hash, hash },
+    candidate: { word: taken },
+  })
+  const done = convert({
+    tags: data.tags,
+    words: [
+      word('w_choco', 'チョコ'),
+      word('w_jim', 'ジム'),
+      word('w_shimi', 'しみ'),
+      word('w_umi', '海美', { sourceId: 't_ml' }),
+      word('w_ima1', '今'),
+      word('w_ima2', '今'),
+    ],
+    symbols: [
+      symbol('num:545', [link('w_choco', 'person', 0)]),
+      symbol('num:463', [link('w_jim', 'thing', 0)]),
+      symbol('num:043', [link('w_shimi', 'thing', 0)]),
+      symbol('num:733', [link('w_umi', 'person', 0)]),
+      symbol('num:101', [link('w_ima1', 'person', 0)]),
+      symbol('num:102', [link('w_ima2', 'person', 0)]),
+    ],
+    imageSlots: [
+      slot('245', 'w2', 'チョコ', 'moved'),
+      slot('463', 'w1', 'ジム', 'roleDiff'),
+      slot('043', 'w2', 'シミ', 'kanaDiff'),
+      slot('073', 'w1_2', '海美#ml', 'tagged'),
+      slot('074', 'w1_2', '海美#sg', 'otherWork'),
+      slot('100', 'w1', '今', 'ambiguous'),
+    ],
+  })
+  const owner = (hash) => {
+    const row = done.tables.word_images.find((x) => x.image_hash === hash)
+    return row ? done.tables.words.find((w) => w.id === row.word_id).text : null
+  }
+  it('移った先が 1 つ・同じ番号の別の欄・かな違いは語に付ける', () => {
+    expect(owner('moved')).toBe('チョコ')
+    expect(owner('roleDiff')).toBe('ジム')
+    expect(owner('kanaDiff')).toBe('しみ')
+    expect(owner('tagged')).toBe('海美')
+  })
+  it('作品が食い違う語や、移った先が複数ある語には付けない', () => {
+    expect(owner('otherWork')).toBeNull()
+    expect(owner('ambiguous')).toBeNull()
+    expect(
+      done.unresolved.filter((u) => u.kind === '画像の語が決まらない')
+    ).toHaveLength(2)
+  })
+})
