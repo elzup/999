@@ -26,7 +26,8 @@ const groupBy = (rows, keyOf) =>
     return acc
   }, new Map())
 
-function wordsOf(t) {
+/** 表の語 → 今の語 (ID 引き。source は出典コード) */
+export function toLegacyWords(t) {
   const works = new Map(t.works.map((w) => [w.id, w]))
   const images = new Map(t.images.map((i) => [i.hash, i.url]))
   const current = new Map(
@@ -78,7 +79,7 @@ function linksOf(rows, symbolId, words, roles, marks) {
 
 /** @returns {{ symbols, words }} words は ID 引き (toNumberDoc / toCard / toFf の入力) */
 export function toLegacySymbols(t) {
-  const words = wordsOf(t)
+  const words = toLegacyWords(t)
   const roles = new Map(t.words.map((w) => [w.id, w.role]))
   const marks = groupBy(t.assignment_marks, (m) => m.assignment_id)
   const states = new Map(
