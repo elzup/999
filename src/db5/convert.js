@@ -115,7 +115,12 @@ function buildAssignments(data, ctx) {
     for (const link of symbol.links ?? []) {
       const old = ctx.oldById.get(link.wordId)
       // FF の語は、他で使われていれば同じ role。どこにも無ければ未決定
-      const role = ROLE_OF[link.role] ?? hints.get(link.wordId) ?? null
+      const role =
+        ROLE_OF[link.role] ??
+        hints.get(link.wordId) ??
+        (symbol.kind === 'hex'
+          ? ctx.hexRoles[symbol.docId.slice(4)] ?? null
+          : null)
       const isSplit =
         SPLIT_BY_PEG[pegId] === old.text &&
         (old.attrs ?? []).includes('i') &&
@@ -365,9 +370,12 @@ function buildImages(data, assignments, words, works) {
   }
 }
 
-/** @returns 新しい表と unresolved。入力は書き換えない */
-export function convert(data) {
-  const ctx = { ...buildWords(data), acts: [] }
+/**
+ * @param options.hexRoles  どこでも role の決まらない FF の語の role (hex の 2 桁 → role)。人が選んだもの
+ * @returns 新しい表と unresolved。入力は書き換えない
+ */
+export function convert(data, { hexRoles = {} } = {}) {
+  const ctx = { ...buildWords(data), acts: [], hexRoles }
   const built = buildAssignments(data, ctx)
   const linked = [...ctx.made.values()]
   const actions = actionAssignments(ctx.acts, linked, built.assignments)
