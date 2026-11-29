@@ -266,6 +266,28 @@ export const api = onRequest(
         return
       }
 
+      // 合意した ER (db5) の読み書き。移行して読み先を切り替えるまでは v5_ が空なので 404 になる
+      if (path.startsWith('/v5/')) {
+        const [{ db }, route, ops, store, view] = await Promise.all([
+          loadFirestoreLib(),
+          import('./v5-route.js'),
+          import('./lib/db5/ops.js'),
+          import('./lib/db5/store.js'),
+          import('./lib/db5/view.js'),
+        ])
+        const { status, payload } = await route.handleV5Request({
+          method: req.method,
+          path,
+          query: req.query ?? {},
+          body: req.body || {},
+          db: db.raw,
+          now: new Date().toISOString(),
+          lib: { ops, store, view },
+        })
+        res.status(status).json(payload)
+        return
+      }
+
       // 百の位 1 つぶんの読み取り (REQ-NAPI-008)。代表語ピッカーの一覧用
       if (path === '/numbers') {
         const { db } = await loadFirestoreLib()

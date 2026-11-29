@@ -16,7 +16,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 lib="$root/functions/lib"
 
 rm -rf "$lib"
-mkdir -p "$lib/firestore" "$lib/data" "$lib/images" "$lib/symbols" "$lib/db4"
+mkdir -p "$lib/firestore" "$lib/data" "$lib/images" "$lib/symbols" "$lib/db4" "$lib/db5"
 
 for name in number-doc write derived console-writes db \
   sheet-bisync sheet-bisync-run sheet-io bisync-store sync-status fingerprint tag-names app-entry; do
@@ -50,6 +50,11 @@ for name in slot-docs slot-store uploader fetch-one search ddg bing download pro
 done
 
 # table.js が実行時に読む TSV だけ。words.tsv は配信データ側の経路なので含めない
+# 合意した ER (db5) の読み書き (/v5/*)。ops は評価の値を firestore/number-doc から引く
+for name in model tables view ops store; do
+  cp "$root/src/db5/$name.js" "$lib/db5/$name.js"
+done
+
 for name in single_digit double_digit long_digit; do
   cp "$root/src/data/$name.tsv" "$lib/data/$name.tsv"
 done

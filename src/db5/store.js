@@ -47,7 +47,12 @@ async function where(get, db, table, field, values) {
  * 操作と読みに要る行だけを読む (指定した peg の割り当てと、その語の行)。
  * get は transaction の中なら tx.get、外なら query.get
  */
-export async function loadPegs(db, pegIds, get = (query) => query.get()) {
+export async function loadPegs(
+  db,
+  pegIds,
+  get = (query) => query.get(),
+  extraWordIds = []
+) {
   const pegs = await where(get, db, 'pegs', 'id', pegIds)
   const [peg_categories, assignments, bookmarks, category_roles] =
     await Promise.all([
@@ -56,7 +61,7 @@ export async function loadPegs(db, pegIds, get = (query) => query.get()) {
       where(get, db, 'bookmarks', 'peg_id', pegIds),
       get(db.collection(collectionOf('category_roles'))).then(dataOf),
     ])
-  const wordIds = assignments.map((a) => a.word_id)
+  const wordIds = [...assignments.map((a) => a.word_id), ...extraWordIds]
   const words = await where(get, db, 'words', 'id', wordIds)
   const [word_marks, assignment_marks, word_images] = await Promise.all([
     where(get, db, 'word_marks', 'word_id', wordIds),
@@ -98,9 +103,21 @@ export async function loadPegs(db, pegIds, get = (query) => query.get()) {
  * peg を読んで操作し、変更を同じ transaction で書く
  * @param operate (tables) => { changes } | { error }  (ops.js の関数を包んで渡す)
  */
-export function runOperation(db, pegIds, operate) {
+export function runOperation(db, pegIds, operate, { wordId } = {}) {
   return db.runTransaction(async (tx) => {
-    const tables = await loadPegs(db, pegIds, (query) => tx.get(query))
+    const get = (query) => tx.get(query)
+    // 語の区分を変えるときは、その語を使う peg を全部読まないと区分の検査が漏れる
+    const usedOn = wordId
+      ? (await where(get, db, 'assignments', 'word_id', [wordId])).map(
+          (a) => a.peg_id
+        )
+      : []
+    const tables = await loadPegs(
+      db,
+      [...pegIds, ...usedOn],
+      get,
+      wordId ? [wordId] : []
+    )
     const result = operate(tables)
     if (result.error) return result
     for (const change of result.changes) {
