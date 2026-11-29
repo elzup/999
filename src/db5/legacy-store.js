@@ -1,6 +1,11 @@
 // 今のコードが読み書きする symbols / words / tags を、v5_ の表から組み立てて見せる口。
 // Firestore のうち、使っている操作 (doc / getAll / where / transaction) だけを持つ。
 // 書き込みは transaction の終わりにまとめて表の行にする (記号と語は組で見ないと区分が決まらないため)
+import {
+  prepareSlotViews,
+  SLOT_VIEWS,
+  slotIdOfAssignment,
+} from './slot-store.js'
 import { collectionOf, loadPegs } from './store.js'
 import { rowKey } from './tables.js'
 import { toLegacySymbols, toLegacyWords } from './to-legacy.js'
@@ -343,6 +348,18 @@ async function flush(db, tx, pending, at) {
     stillUsed.filter((a) => a.word_id === id).every((a) => gone.has(a.id))
   )
 
+  // 置き場の写し (読みなので、書く前に用意する)
+  const buildViews = await prepareSlotViews(
+    db,
+    get,
+    symbols.map((p) => {
+      const { pegId, category } = targetOf(p.id)
+      return slotIdOfAssignment({ peg_id: pegId, category })
+    })
+  )
+  const views = buildViews(changes, at)
+
+  for (const view of views) tx.set(db.collection(SLOT_VIEWS).doc(view.id), view)
   for (const row of newWorks)
     tx.set(db.collection(collectionOf('works')).doc(row.id), row)
   for (const change of changes) {

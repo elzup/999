@@ -3,11 +3,13 @@
 import { applyMark, HISTORY_LIMIT, slotDocId } from '../images/slot-docs.js'
 import { pegIdOf } from './model.js'
 import { collectionOf, loadPegs } from './store.js'
-import { rowKey } from './tables.js'
+import { applyChanges, rowKey } from './tables.js'
 import { toLegacySymbols } from './to-legacy.js'
 
-/** 一覧は全件の読み (約 12,000 回) なので、インスタンス内の写しをこの時間は使い回す */
-const CACHE_MS = 10 * 60 * 1000
+/** 番号・カード 1 つ = 1 文書の写し。一覧はこれだけを読む (多くて 1,100 回ほど) */
+export const SLOT_VIEWS = 'v5_slot_views'
+/** 端末やインスタンスの時計のずれを吸収する重なり。読み直しは無害 */
+const PULL_OVERLAP_MS = 5 * 60 * 1000
 
 const NUMBER_SLOTS = {
   person: ['w1', 'w1_2', 'wh3'],
@@ -15,18 +17,6 @@ const NUMBER_SLOTS = {
 }
 const CARD_SLOTS = { person: ['P'], thing: ['O'], action: ['A'] }
 const CARD_ID = /^(10|[2-9AJQK])([SHCD])$/
-const TABLES = [
-  'peg_categories',
-  'assignments',
-  'words',
-  'works',
-  'word_marks',
-  'assignment_marks',
-  'word_images',
-  'images',
-  'image_searches',
-]
-
 /** 置き場の ID (043 / AS) ⇔ 今の記号の ID */
 const symbolIdOfSlot = (id) => {
   const card = id.match(CARD_ID)
@@ -130,8 +120,8 @@ function rowsOf(doc, wordId) {
 
 const indexBy = (rows, key) => new Map(rows.map((r) => [r[key], r]))
 
-/** 全部の置き場の文書 (表の全行から) */
-function slotDocs(t) {
+/** 渡した表にある番号・カードの置き場の文書 */
+export function slotDocs(t) {
   const images = indexBy(t.images, 'hash')
   const words = indexBy(t.words, 'id')
   const searches = indexBy(t.image_searches, 'word_id')
@@ -165,38 +155,101 @@ function slotDocs(t) {
   )
 }
 
+/** 置き場の文書を番号・カードごとの写しにまとめる。ids を渡すと、置き場が空になった分も作る */
+export function slotViews(t, now, ids = []) {
+  const empty = Object.fromEntries(ids.map((id) => [id, {}]))
+  const grouped = Object.values(slotDocs(t)).reduce(
+    (acc, doc) => ({ ...acc, [doc.id]: { ...acc[doc.id], [doc.slot]: doc } }),
+    empty
+  )
+  return Object.entries(grouped).map(([id, slots]) => ({
+    id,
+    slots,
+    updatedAt: now,
+  }))
+}
+
 const refOf = (db, table, row) =>
   db.collection(collectionOf(table)).doc(rowKey(table, row))
-const rowsWhere = async (db, get, table, field, value) =>
+const rowsWhere = async (db, get, table, field, values) =>
   (
-    await get(db.collection(collectionOf(table)).where(field, 'in', [value]))
-  ).docs.map((d) => d.data())
-
-export function createV5SlotStore({ db }) {
-  let cache = null
-
-  async function loadAll() {
-    const lists = await Promise.all(
-      TABLES.map(async (name) =>
-        (
-          await db.collection(collectionOf(name)).get()
-        ).docs.map((d) => d.data())
+    await Promise.all(
+      Array.from({ length: Math.ceil(values.length / 30) }, (_, i) =>
+        get(
+          db
+            .collection(collectionOf(table))
+            .where(field, 'in', values.slice(i * 30, (i + 1) * 30))
+        )
       )
     )
-    return Object.fromEntries(TABLES.map((name, i) => [name, lists[i]]))
-  }
+  ).flatMap((snap) => snap.docs.map((d) => d.data()))
+
+/** 番号・カードの peg (写しを持つもの) → 置き場の ID */
+export function slotIdOfAssignment({ peg_id: pegId, category }) {
+  const key = pegId.split(':')[1]
+  if (category === 'number') return key
+  if (category === 'card') return `${key.slice(1)}${key.slice(0, 1)}`
+  return null
+}
+
+/**
+ * 写しを作り直すのに要る行を読み、作り直す口を返す。transaction の読みを先に済ませるので 2 段
+ * @returns (changes, now) => 写しの配列
+ */
+export async function prepareSlotViews(db, get, ids) {
+  const unique = [...new Set(ids.filter(Boolean))]
+  if (!unique.length) return () => []
+  const t = await loadPegs(db, unique.map(pegIdOfSlot), get)
+  const image_searches = await rowsWhere(
+    db,
+    get,
+    'image_searches',
+    'word_id',
+    t.words.map((w) => w.id)
+  )
+  return (changes, now) =>
+    slotViews(
+      applyChanges({ ...t, image_searches, hex_details: [] }, changes),
+      now,
+      unique
+    )
+}
+
+export function createV5SlotStore({ db }) {
+  let docs = null
+  let pulledAt = null
+
+  const docsOfViews = (snap) =>
+    snap.docs.reduce((acc, d) => {
+      const view = d.data()
+      const kept = Object.fromEntries(
+        Object.entries(acc).filter(([, doc]) => doc.id !== view.id)
+      )
+      const own = Object.values(view.slots).map((doc) => [
+        slotDocId(view.id, doc.slot),
+        doc,
+      ])
+      return { ...kept, ...Object.fromEntries(own) }
+    }, docs ?? {})
 
   async function listSlots({ now }) {
-    const at = Date.parse(now)
-    if (!cache || at - cache.at > CACHE_MS)
-      cache = { at, docs: slotDocs(await loadAll()) }
-    return cache.docs
+    const col = db.collection(SLOT_VIEWS)
+    if (!docs) {
+      docs = docsOfViews(await col.get())
+    } else {
+      const from = new Date(
+        Date.parse(pulledAt) - PULL_OVERLAP_MS
+      ).toISOString()
+      docs = docsOfViews(await col.where('updatedAt', '>', from).get())
+    }
+    pulledAt = now
+    return docs
   }
 
   async function update(id, slot, fn) {
     // タグ違いの置き場 (w1#res) は無くなった。語が分かれたので位置だけで決まる
     const [position] = slot.split('#')
-    const result = await db.runTransaction(async (tx) => {
+    return db.runTransaction(async (tx) => {
       const get = (query) => tx.get(query)
       const t = await loadPegs(db, [pegIdOfSlot(id)], get)
       const symbol = toLegacySymbols({ ...t, hex_details: [] }).symbols.find(
@@ -205,13 +258,9 @@ export function createV5SlotStore({ db }) {
       const hit = symbol && positionsOf(symbol).find((p) => p.slot === position)
       if (!hit) return { error: 'no_word' }
       const rows = t.word_images.filter((r) => r.word_id === hit.wordId)
-      const [search] = await rowsWhere(
-        db,
-        get,
-        'image_searches',
-        'word_id',
-        hit.wordId
-      )
+      const [search] = await rowsWhere(db, get, 'image_searches', 'word_id', [
+        hit.wordId,
+      ])
       const before = docOf({
         id,
         slot,
@@ -225,20 +274,35 @@ export function createV5SlotStore({ db }) {
 
       const next = rowsOf(applied.doc, hit.wordId)
       const kept = new Set(next.word_images.map((r) => r.image_hash))
-      for (const row of next.images) tx.set(refOf(db, 'images', row), row)
-      for (const row of next.word_images)
-        tx.set(refOf(db, 'word_images', row), row)
-      for (const row of rows.filter((r) => !kept.has(r.image_hash)))
-        tx.delete(refOf(db, 'word_images', row))
-      tx.set(refOf(db, 'image_searches', next.search), next.search)
+      const changes = [
+        ...next.images.map((put) => ({ table: 'images', put })),
+        ...next.word_images.map((put) => ({ table: 'word_images', put })),
+        ...rows
+          .filter((r) => !kept.has(r.image_hash))
+          .map((remove) => ({ table: 'word_images', remove })),
+        { table: 'image_searches', put: next.search },
+      ]
+      // 同じ語を使う他の番号の写しも作り直す
+      const usedOn = await rowsWhere(db, get, 'assignments', 'word_id', [
+        hit.wordId,
+      ])
+      const build = await prepareSlotViews(
+        db,
+        get,
+        usedOn.map(slotIdOfAssignment)
+      )
+      const at = applied.doc.updatedAt ?? new Date().toISOString()
+      const views = build(changes, at)
+
+      for (const change of changes) {
+        const ref = refOf(db, change.table, change.put ?? change.remove)
+        if (change.put) tx.set(ref, change.put)
+        else tx.delete(ref)
+      }
+      for (const view of views)
+        tx.set(db.collection(SLOT_VIEWS).doc(view.id), view)
       return applied
     })
-    if (result.doc && cache)
-      cache = {
-        ...cache,
-        docs: { ...cache.docs, [slotDocId(id, slot)]: result.doc },
-      }
-    return result
   }
 
   return {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyImage } from '../images/slot-docs.js'
 import { convert } from '../db5/convert.js'
-import { createV5SlotStore } from '../db5/slot-store.js'
+import { createV5SlotStore, SLOT_VIEWS, slotViews } from '../db5/slot-store.js'
 import { writeAll } from '../db5/store.js'
 import { fakeDb } from './db5.fake-firestore.js'
 
@@ -36,7 +36,10 @@ const now = '2026-11-30T00:00:00.000Z'
 
 async function setup() {
   const db = fakeDb()
-  await writeAll(db, convert(source).tables)
+  const { tables } = convert(source)
+  await writeAll(db, tables)
+  for (const view of slotViews(tables, now))
+    await db.collection(SLOT_VIEWS).doc(view.id).set(view)
   return { db, slots: createV5SlotStore({ db }) }
 }
 

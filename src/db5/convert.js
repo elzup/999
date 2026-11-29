@@ -108,7 +108,32 @@ function roleHints(data) {
   )
 }
 
+const bare = (s) =>
+  String(s ?? '')
+    .normalize('NFC')
+    .replace(/\s+-\w+/g, '')
+    .trim()
+
+/**
+ * 文字列で持っている代表・評価 ({ k, w }) が、この記号のどの結び付きを指すか。
+ * 表記 (本体 + 出典か属性) とかなが同じもの。同じものが 2 つ (人と物) なら先の方
+ */
+function linkOfText(symbol, value, ctx, codeOf) {
+  const notations = (old) => {
+    const codes = [codeOf.get(old.sourceId), ...(old.attrs ?? [])].filter(
+      Boolean
+    )
+    return codes.length ? codes.map((c) => `${old.text}#${c}`) : [old.text]
+  }
+  return (symbol.links ?? []).find(
+    (link) =>
+      bare(link.kana) === bare(value.k) &&
+      notations(ctx.oldById.get(link.wordId)).map(bare).includes(bare(value.w))
+  )
+}
+
 function buildAssignments(data, ctx) {
+  const codeOf = new Map((data.tags ?? []).map((t) => [t.docId, t.code]))
   const hints = roleHints(data)
   const assignments = []
   const assignmentMarks = []
@@ -118,7 +143,16 @@ function buildAssignments(data, ctx) {
   for (const symbol of data.symbols) {
     const pegId = pegIdOfSymbol(symbol.docId)
     const category = categoryOfSymbol(symbol.docId)
-    const picks = symbol.rep?.picks ?? []
+    const picks = (symbol.rep?.picks ?? []).map((pick) => {
+      if (pick.wordId) return pick
+      const hit = linkOfText(symbol, pick, ctx, codeOf)
+      return hit ? { wordId: hit.wordId } : pick
+    })
+    // 指す先のある評価は割り当てに移し、無いものは一覧に残す
+    const loose = (symbol.looseRatings ?? []).map((value) => ({
+      value,
+      wordId: linkOfText(symbol, value, ctx, codeOf)?.wordId,
+    }))
     pegCategoryState.set(`${pegId}|${category}`, {
       rep_confirmed: Boolean(symbol.rep?.confirmed),
       updated_at: symbol.updatedAt ?? null,
@@ -148,8 +182,13 @@ function buildAssignments(data, ctx) {
           category,
           word_id: word.id,
           kana: link.kana ?? '',
-          rating: link.rating ?? null,
-          rep_rank: rank >= 0 && variant === '' ? rank + 1 : null,
+          rating:
+            link.rating ??
+            loose.find((l) => l.wordId === link.wordId)?.value.v ??
+            null,
+          // 1 語を 2 つに分けた (むに) ときは、2 つとも代表のまま (分けた側は後ろの順位)
+          rep_rank:
+            rank < 0 ? null : variant === '' ? rank + 1 : picks.length + 1,
           // 元の並びを «登録した順» として残す (slot は持たない)
           order_hint: link.order,
           image_url: link.imageUrl ?? null,
@@ -171,12 +210,8 @@ function buildAssignments(data, ctx) {
     for (const pick of picks)
       if (!pick.wordId)
         unresolved.push({ kind: '文字列だけの代表', peg: pegId, value: pick })
-    for (const loose of symbol.looseRatings ?? [])
-      unresolved.push({
-        kind: '語に結び付かない評価',
-        peg: pegId,
-        value: loose,
-      })
+    for (const { value } of loose.filter((l) => !l.wordId))
+      unresolved.push({ kind: '語に結び付かない評価', peg: pegId, value })
     if (symbol.kind === 'card')
       for (const [key, value] of Object.entries(symbol.extras ?? {}))
         if (value !== '' && value !== null)

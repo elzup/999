@@ -23,14 +23,19 @@ export function fakeDb() {
       doc: (id) => ({
         name,
         id,
+        set: async (row) => {
+          colOf(name).set(id, row)
+        },
         get: async () => ({
           id,
           exists: colOf(name).has(id),
           data: () => colOf(name).get(id),
         }),
       }),
-      where: (field, _op, values) =>
-        query(name, (row) => values.includes(row[field])),
+      where: (field, op, value) =>
+        query(name, (row) =>
+          op === '>' ? row[field] > value : value.includes(row[field])
+        ),
     }),
     batch: writer,
     async runTransaction(fn) {
