@@ -227,7 +227,9 @@ export const api = onRequest(
       if (req.method === 'GET' && path === '/app/data') {
         // 配信データは deploy のときの写し。アプリ・シートで直した語とタグ名は DB の最新を重ねる
         const data = await withLiveCards(
-          await withLiveNumbers(readPrivateJson('data.json'))
+          await withLiveDates(
+            await withLiveNumbers(readPrivateJson('data.json'))
+          )
         )
         res.json(await withLiveTagNames(data))
         return
@@ -711,6 +713,22 @@ async function liveNumberEntry(num) {
   ])
   const doc = (await db.readNumberMap([num]))[num]
   return lib.entryWithDoc(delivered, doc)
+}
+
+/** 配信データの dates (10〜12 月) を DB の写し (snapshots/dates、1 回の読み) から作る。写しが無ければそのまま */
+async function withLiveDates(data) {
+  try {
+    const [{ db }, lib] = await Promise.all([
+      loadFirestoreLib(),
+      loadAppEntryLib(),
+    ])
+    const snap = await db.raw.collection('snapshots').doc('dates').get()
+    if (!snap.exists) return data
+    return { ...data, dates: lib.dateEntriesFromDocs(snap.data().docs ?? {}) }
+  } catch (error) {
+    console.error('app/data(dates)', error)
+    return data
+  }
 }
 
 /** 配信データのタグ名に、シート同期で DB に置いた最新の名前を重ねる (deploy 無しで直せるように) */

@@ -12,6 +12,8 @@ import {
   snapshotIdOf,
 } from '../db4/snapshot.js'
 import { SYMBOLS, WORDS } from '../db4/write-layer.js'
+import { DateEntrySchema } from '../../app/data/schema'
+import { dateEntriesFromDocs } from '../firestore/app-entry.js'
 import { computeDerived } from '../firestore/derived.js'
 
 const dateDoc = {
@@ -114,5 +116,17 @@ describe('日付の記号', () => {
       expect(NUM_PATTERN.test(ok)).toBe(true)
     for (const ng of ['99', '0101', '1301', '1100', '1232', '10000'])
       expect(NUM_PATTERN.test(ng)).toBe(false)
+  })
+})
+
+describe('配信データの日付', () => {
+  it('語のある日だけを、番号の 1 件と同じ形で日付順に起こす', () => {
+    const entries = dateEntriesFromDocs({
+      1231: { num: '1231', slots: {} },
+      1101: dateDoc,
+    })
+    expect(entries.map((e) => e.num)).toEqual(['1101'])
+    expect(entries[0]).toMatchObject({ wh1: 'ヒドイデ', wm1: '酷い' })
+    expect(DateEntrySchema.safeParse(entries[0]).success).toBe(true)
   })
 })

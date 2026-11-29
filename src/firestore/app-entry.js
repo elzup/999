@@ -80,3 +80,15 @@ export function numbersWithDocs(numbers, docsByNum) {
   })
   return { numbers: next, changed }
 }
+
+/**
+ * 日付の文書 (snapshots/dates) から配信データの dates を作る。番号と違って焼いた行が無いので
+ * ここで 1 件を起こす。語の無い日は入れない (アプリが空の日を補う)
+ * @param {Record<string, object>} docsByDate  4 桁の日付 → 文書
+ */
+export function dateEntriesFromDocs(docsByDate) {
+  return Object.keys(docsByDate)
+    .sort()
+    .filter((num) => SLOT_KEYS.some((s) => slotOf(docsByDate[num], s).word))
+    .map((num) => entryWithDoc({ num }, docsByDate[num]))
+}
