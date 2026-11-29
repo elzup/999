@@ -101,8 +101,8 @@ function numberDraft(doc) {
     Object.entries(doc).filter(([key]) => !NUMBER_STRUCTURED.has(key))
   )
   return {
-    id: symbolIdOf.num(doc.num),
-    kind: 'num',
+    id: symbolIdOf.entry(doc.num),
+    kind: String(doc.num).length === 4 ? 'date' : 'num',
     links: sides.flatMap((s) => s.links),
     kanaOnly: sides.flatMap((s) => s.kanaOnly),
     legacyRefs: { rep: doc.rep, ratings: doc.ratings },

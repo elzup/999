@@ -42,6 +42,9 @@ const pad3 = (num) => String(num).padStart(3, '0')
 export const symbolIdOf = {
   num: (num) => `num:${pad3(num)}`,
   date: (key) => `date:${key}`,
+  // 番号の経路で扱うキー: 4 桁は日付 (10〜12 月)、それより短ければ番号
+  entry: (key) =>
+    String(key).length === 4 ? `date:${key}` : `num:${pad3(key)}`,
   card: (suit, rank) => `card:${suit}${rank}`,
   hex: (hex) => `hex:${String(hex).toUpperCase()}`,
 }

@@ -87,7 +87,7 @@ export function toNumberDoc(symbol, wordsById) {
       }
     : undefined
   return {
-    num: symbol.id.slice('num:'.length),
+    num: symbol.id.slice(symbol.id.indexOf(':') + 1),
     hito: sides[0].list,
     mono: sides[1].list,
     slots: Object.fromEntries(sides.flatMap((s) => s.slots)),

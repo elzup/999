@@ -41,7 +41,7 @@ const clean = (value) => JSON.parse(JSON.stringify(value))
 const withoutId = ({ id: _id, ...rest }) => rest
 
 export const prepareNumberWrite = (io, num, doc) =>
-  prepareSymbolWrite(io, symbolIdOf.num(num), doc && { numbers: [doc] })
+  prepareSymbolWrite(io, symbolIdOf.entry(num), doc && { numbers: [doc] })
 
 /**
  * 記号 1 つの今の値 (番号・カード共通)。

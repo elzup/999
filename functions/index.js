@@ -311,7 +311,7 @@ export const api = onRequest(
       }
 
       // 番号 1 件の読み書き (spec:number-api)。統合ビューはここだけを見る
-      const numberMatch = path.match(/^\/numbers\/(\d{3})$/)
+      const numberMatch = path.match(/^\/numbers\/(\d{3}|1[0-2]\d{2})$/)
       if (numberMatch) {
         const { db, writes } = await loadFirestoreLib()
         // 語の並べ替え・削除・移動は、画像 (imageSlots) を語に付いて回らせるため書く前の slots を覚える

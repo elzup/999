@@ -12,6 +12,7 @@ import { SYMBOLS, WORDS } from './write-layer.js'
 // getAll に渡せる参照数には上限がある (bisync-store と同じ)
 const READ_BATCH = 300
 const NUM_PREFIX = 'num:'
+const DATE_PREFIX = 'date:'
 
 const chunks = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
@@ -52,9 +53,12 @@ export function createDb4Reader(store) {
     )
   }
 
-  async function docsOf(snaps) {
+  // 全件・差分の読みは番号だけ (日付は指定して読むときだけ混ぜる)
+  async function docsOf(snaps, prefixes = [NUM_PREFIX]) {
     const live = snaps
-      .filter((snap) => snap.exists && snap.id.startsWith(NUM_PREFIX))
+      .filter(
+        (snap) => snap.exists && prefixes.some((p) => snap.id.startsWith(p))
+      )
       .map((snap) => ({ id: snap.id, ...snap.data() }))
     const wordsById = await loadWords(live.flatMap((s) => s.wordIds ?? []))
     return Object.fromEntries(
@@ -68,7 +72,7 @@ export function createDb4Reader(store) {
   return {
     /** 保存の transaction の中で 1 件 (競合検出のため記号も語も tx で読む) */
     async readInTransaction(tx, num) {
-      const snap = await tx.get(symbols.doc(symbolIdOf.num(num)))
+      const snap = await tx.get(symbols.doc(symbolIdOf.entry(num)))
       if (!snap.exists) return undefined
       const symbol = { id: snap.id, ...snap.data() }
       const ids = [...new Set(symbol.wordIds ?? [])]
@@ -96,9 +100,9 @@ export function createDb4Reader(store) {
       const out = {}
       for (const part of chunks(nums, READ_BATCH)) {
         const snaps = await store.getAll(
-          ...part.map((num) => symbols.doc(symbolIdOf.num(num)))
+          ...part.map((num) => symbols.doc(symbolIdOf.entry(num)))
         )
-        Object.assign(out, await docsOf(snaps))
+        Object.assign(out, await docsOf(snaps, [NUM_PREFIX, DATE_PREFIX]))
       }
       return out
     },

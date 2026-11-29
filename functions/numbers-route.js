@@ -8,7 +8,8 @@
 // 書き込みは必ず console-writes 経由にする。ここで文書を組み立てて上書きすると、
 // intent の宣言を迂回して rep / ratings を消せてしまう。
 
-export const NUM_PATTERN = /^\d{3}$/
+// 3 桁の番号と、日付 (10〜12 月) の 4 桁。無い日 (1131 など) は文書が無いので 404 になる
+export const NUM_PATTERN = /^(\d{3}|1[0-2](0[1-9]|[12]\d|3[01]))$/
 
 // 1 リクエストは 1 番号の 1 操作なので、これを超える本文は形が違う (REQ-NAPI-005)
 export const MAX_BODY_BYTES = 4096

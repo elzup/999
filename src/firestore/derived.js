@@ -13,8 +13,11 @@ import { scoreWithLabel } from '../scorer.js'
  */
 export function computeDerived(doc) {
   // num は番号の文書を識別する必須項目。欠けた文書に派生値を付けない
-  if (!/^\d{3}$/.test(doc?.num ?? '')) {
-    throw new Error(`computeDerived requires a 3-digit num: ${doc?.num}`)
+  // 4 桁は日付 (10〜12 月)。番号と同じ経路で保存する
+  if (!/^\d{3,4}$/.test(doc?.num ?? '')) {
+    throw new Error(
+      `computeDerived requires a 3-digit num (or 4-digit date): ${doc?.num}`
+    )
   }
 
   const ptBySlot = {}
