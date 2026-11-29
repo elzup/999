@@ -89,9 +89,13 @@ export function toLegacySymbols(t, ids = []) {
   const byTarget = groupBy(t.assignments, (a) => `${a.peg_id}|${a.category}`)
   // 語を全部消した対象にも語を足せるように、指定された対象は割り当て 0 件でも作る
   const wanted = new Set(ids)
-  for (const target of states.keys()) {
+  // 語の無い番号も文書は出す (出さないと、配信データに焼いた古い語が画面に残る)。
+  // 番号は全部、日付などは一度でも保存されたもの、ほかは指定されたもの
+  for (const [target, state] of states) {
     const [pegId, category] = target.split('|')
-    if (!byTarget.has(target) && wanted.has(legacySymbolId(pegId, category)))
+    const id = legacySymbolId(pegId, category)
+    const isRecorded = category === 'number' || Boolean(state.updated_at)
+    if (id && !byTarget.has(target) && (isRecorded || wanted.has(id)))
       byTarget.set(target, [])
   }
   const symbols = [...byTarget].flatMap(([target, rows]) => {

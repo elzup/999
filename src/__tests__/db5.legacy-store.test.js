@@ -155,7 +155,8 @@ describe('全件の読み', () => {
       .collection('symbols')
       .where('kind', '==', 'num')
       .get()
-    expect(nums.docs.map((d) => d.id)).toEqual(['num:009'])
+    // 語の無い番号も文書として出る
+    expect(nums.docs).toHaveLength(1000)
     expect((await store.collection('words').get()).docs).toHaveLength(2)
     expect((await store.collection('tags').get()).docs).toHaveLength(1)
   })
