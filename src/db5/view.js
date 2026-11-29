@@ -4,7 +4,7 @@
 const FALLS_BACK_TO_NUMBER = new Set(['date', 'time'])
 
 // 代表の順位 → 評価の高い順 → 登録した順。語呂の型の良さ (score) は保存しない値なので画面側で扱う
-const byOrder = (a, b) =>
+export const byOrder = (a, b) =>
   (a.rep_rank ?? Infinity) - (b.rep_rank ?? Infinity) ||
   (b.rating ?? 0) - (a.rating ?? 0) ||
   String(a.created_at).localeCompare(String(b.created_at)) ||

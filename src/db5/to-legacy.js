@@ -1,0 +1,117 @@
+// 新しい表 → 今の形 (記号 / 語)。画面と API を変えずに読み先だけ移すための層 (convert.js の逆向き)。
+// 並びは合意どおり 代表の順位 → 評価 → 登録順 で決め直し、欄の位置は保存しない
+import { byOrder } from './view.js'
+
+const LEGACY_ROLE = { person: 'person', object: 'thing', action: 'action' }
+const ATTR_CODES = new Set(['g', 'i'])
+const OCTOBER_PEG = /^0(0[1-9]|[12]\d|3[01])$/
+
+/** (peg, category) → 今の記号の ID。時刻は今の形に置き場が無いので null */
+export function legacySymbolId(pegId, category) {
+  const [, key] = pegId.split(':')
+  if (category === 'number') return `num:${key}`
+  if (category === 'date')
+    return `date:${OCTOBER_PEG.test(key) ? `10${key.slice(1)}` : key}`
+  if (category === 'archive') return `date:${key}`
+  if (category === 'card' || category === 'hex') return `${category}:${key}`
+  return null
+}
+
+const groupBy = (rows, keyOf) =>
+  rows.reduce((acc, row) => {
+    const key = keyOf(row)
+    const list = acc.get(key)
+    if (list) list.push(row)
+    else acc.set(key, [row])
+    return acc
+  }, new Map())
+
+function wordsOf(t) {
+  const works = new Map(t.works.map((w) => [w.id, w]))
+  const images = new Map(t.images.map((i) => [i.hash, i.url]))
+  const current = new Map(
+    t.word_images
+      .filter((r) => r.state === 'current')
+      .map((r) => [r.word_id, images.get(r.image_hash)])
+  )
+  const marks = groupBy(t.word_marks, (m) => m.word_id)
+  return Object.fromEntries(
+    t.words.map((w) => {
+      const code = works.get(w.work_id)?.code ?? ''
+      const isAttr = ATTR_CODES.has(code)
+      return [
+        w.id,
+        {
+          id: w.id,
+          text: w.text,
+          source: isAttr ? '' : code,
+          ...(isAttr ? { attrs: [code] } : {}),
+          labels: (marks.get(w.id) ?? []).map((m) => m.mark),
+          ...(current.has(w.id) ? { imageUrl: current.get(w.id) } : {}),
+        },
+      ]
+    })
+  )
+}
+
+/** role ごとに並び順を振り直して、今の «結び付き» にする */
+function linksOf(rows, symbolId, words, roles, marks) {
+  const counts = new Map()
+  const isHex = symbolId.startsWith('hex:')
+  return [...rows].sort(byOrder).map((a) => {
+    const role = isHex ? 'hex' : LEGACY_ROLE[roles.get(a.word_id)]
+    const order = counts.get(role) ?? 0
+    counts.set(role, order + 1)
+    const labels = (marks.get(a.id) ?? []).map((m) => m.mark)
+    const imageUrl = words[a.word_id].imageUrl
+    return {
+      wordId: a.word_id,
+      role,
+      order,
+      ...(a.kana ? { kana: a.kana } : {}),
+      ...(a.rating !== null ? { rating: a.rating } : {}),
+      ...(labels.length ? { labels } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    }
+  })
+}
+
+/** @returns {{ symbols, words }} words は ID 引き (toNumberDoc / toCard / toFf の入力) */
+export function toLegacySymbols(t) {
+  const words = wordsOf(t)
+  const roles = new Map(t.words.map((w) => [w.id, w.role]))
+  const marks = groupBy(t.assignment_marks, (m) => m.assignment_id)
+  const states = new Map(
+    t.peg_categories.map((r) => [`${r.peg_id}|${r.category}`, r])
+  )
+  const hex = new Map(t.hex_details.map((h) => [h.peg_id, h]))
+  const byTarget = groupBy(t.assignments, (a) => `${a.peg_id}|${a.category}`)
+  const symbols = [...byTarget].flatMap(([target, rows]) => {
+    const [pegId, category] = target.split('|')
+    const id = legacySymbolId(pegId, category)
+    if (!id) return []
+    const reps = rows
+      .filter((a) => a.rep_rank !== null)
+      .sort((a, b) => a.rep_rank - b.rep_rank)
+    const confirmed = Boolean(states.get(target)?.rep_confirmed)
+    const { peg_id: _peg, ...extras } = hex.get(pegId) ?? {}
+    return [
+      {
+        id,
+        kind: id.split(':')[0],
+        links: linksOf(rows, id, words, roles, marks),
+        kanaOnly: [],
+        extras: category === 'hex' ? extras : {},
+        ...(reps.length || confirmed
+          ? {
+              rep: {
+                picks: reps.map((a) => ({ wordId: a.word_id })),
+                confirmed,
+              },
+            }
+          : {}),
+      },
+    ]
+  })
+  return { symbols, words }
+}
