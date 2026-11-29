@@ -15,6 +15,7 @@ import { SYMBOLS, WORDS } from '../db4/write-layer.js'
 import { DateEntrySchema } from '../../app/data/schema'
 import { dateEntriesFromDocs } from '../firestore/app-entry.js'
 import { computeDerived } from '../firestore/derived.js'
+import { writeNumber } from '../firestore/write.js'
 
 const dateDoc = {
   num: '1101',
@@ -128,5 +129,27 @@ describe('配信データの日付', () => {
     expect(entries.map((e) => e.num)).toEqual(['1101'])
     expect(entries[0]).toMatchObject({ wh1: 'ヒドイデ', wm1: '酷い' })
     expect(DateEntrySchema.safeParse(entries[0]).success).toBe(true)
+  })
+})
+
+describe('日付の保存', () => {
+  it('番号と同じ書き込み口で 4 桁の日付を保存できる', async () => {
+    const docs = {}
+    const db = {
+      runTransaction: (fn) =>
+        fn({
+          get: async (num) => docs[num],
+          set: async (num, doc) => {
+            docs[num] = doc
+          },
+        }),
+    }
+    const { ratings: _r, ...doc } = dateDoc
+    const saved = await writeNumber(db, {
+      num: '1101',
+      doc: { ...doc, source: 'sheet' },
+    })
+    expect(saved.ok).toBe(true)
+    expect(docs['1101'].slots.wm1.word).toBe('酷い')
   })
 })
