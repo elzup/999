@@ -17,6 +17,13 @@ const ATTR_WORKS = [
   { id: 't_family', code: 'i', title: '身内', short: '身内' },
 ]
 // ユーザーが決めた扱い (2026-11-29): 589 チャクチは作品を残す。632 むには身内と作品の別の word
+/** 概念・身内の作品。同じコードのタグがもうあれば、それを使う (2 つ作らない) */
+const attrWorksOf = (tags) =>
+  ATTR_WORKS.map((work) => {
+    const tag = tags.find((t) => t.code === work.code)
+    return tag ? { ...work, id: tag.docId } : work
+  })
+
 const SPLIT_BY_PEG = { 'dec:632': 'むに' }
 
 const ORDER_BASE = Date.parse('2026-01-01T00:00:00.000Z')
@@ -47,9 +54,12 @@ function workOf(word, attrIds) {
   }
 }
 
-function buildWords({ symbols, words }) {
+function buildWords(data) {
+  const { symbols, words } = data
   const oldById = new Map(words.map((w) => [w.docId, w]))
-  const attrIds = Object.fromEntries(ATTR_WORKS.map((w) => [w.code, w.id]))
+  const attrIds = Object.fromEntries(
+    attrWorksOf(data.tags ?? []).map((w) => [w.code, w.id])
+  )
   const made = new Map() // `${oldId}|${role}|${variant}` → word
   const unresolved = []
 
@@ -422,13 +432,15 @@ export function convert(data, { hexRoles = {} } = {}) {
   const words = [...linked, ...actions.newWords]
   const assignments = [...built.assignments, ...actions.rows]
   const works = [
-    ...data.tags.map((t) => ({
-      id: t.docId,
-      code: t.code,
-      title: t.title ?? '',
-      short: t.short ?? '',
-    })),
-    ...ATTR_WORKS,
+    ...data.tags
+      .filter((t) => !ATTR_WORKS.some((a) => a.code === t.code))
+      .map((t) => ({
+        id: t.docId,
+        code: t.code,
+        title: t.title ?? '',
+        short: t.short ?? '',
+      })),
+    ...attrWorksOf(data.tags),
   ]
   const imaged = buildImages(data, assignments, words, works)
   const wordMarks = linked.flatMap((w) =>

@@ -14,13 +14,14 @@ const chunks = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
     list.slice(i * size, (i + 1) * size)
   )
-const snapOf = (id, data) => ({
+const snapOf = (id, data, ref) => ({
   id,
+  ref,
   exists: data !== undefined,
   data: () => data,
 })
-const queryResult = (entries) => ({
-  docs: entries.map(([id, data]) => snapOf(id, data)),
+const queryResult = (name, entries) => ({
+  docs: entries.map(([id, data]) => snapOf(id, data, { virtual: name, id })),
   empty: entries.length === 0,
 })
 const withoutId = ({ id: _id, ...rest }) => rest
@@ -122,6 +123,34 @@ const READERS = {
 }
 
 /** 条件付きの読み。使っている条件だけを持つ */
+const SYMBOL_TABLES = [
+  'peg_categories',
+  'assignments',
+  'assignment_marks',
+  'words',
+  'word_marks',
+  'word_images',
+  'images',
+  'works',
+  'hex_details',
+]
+const SYMBOL_FILTERS = {
+  kind: (symbol, value) => symbol.kind === value,
+  updatedAt: (symbol, value) => (symbol.updatedAt ?? '') > value,
+}
+
+async function allSymbols(db, get, filter) {
+  const keep = filter ? SYMBOL_FILTERS[filter.field] : () => true
+  if (!keep) throw new Error(`symbols の条件に未対応: ${filter.field}`)
+  const lists = await Promise.all(
+    SYMBOL_TABLES.map((name) => allRows(db, get, name))
+  )
+  const t = Object.fromEntries(SYMBOL_TABLES.map((n, i) => [n, lists[i]]))
+  return toLegacySymbols(t)
+    .symbols.filter((s) => keep(s, filter?.value))
+    .map((s) => [s.id, { ...withoutId(s), wordIds: wordIdsOf(s) }])
+}
+
 const QUERIES = {
   async tags(db, get, filter) {
     const works = await allRows(db, get, 'works')
@@ -131,7 +160,17 @@ const QUERIES = {
       .filter(([, doc]) => !filter || doc[filter.field] === filter.value)
   },
   async words(db, get, filter) {
-    if (filter?.field !== 'text') throw new Error('words の条件は text だけ')
+    if (!filter) {
+      const all = await allRows(db, get, 'words')
+      return [
+        ...(await readWords(
+          db,
+          get,
+          all.map((w) => w.id)
+        )),
+      ]
+    }
+    if (filter.field !== 'text') throw new Error('words の条件は text だけ')
     const rows = await rowsWhere(db, get, 'words', 'text', filter.value)
     return [
       ...(await readWords(
@@ -142,8 +181,7 @@ const QUERIES = {
     ]
   },
   async symbols(db, get, filter) {
-    if (filter?.field !== 'wordIds')
-      throw new Error(`symbols の条件に未対応: ${filter?.field}`)
+    if (filter?.field !== 'wordIds') return allSymbols(db, get, filter)
     const targets = await pegsUsing(db, get, filter.value)
     const t = await tablesFor(
       db,
@@ -173,7 +211,10 @@ export function legacyStore(db, { now = () => new Date().toISOString() } = {}) {
 
   const read = async (get, target) => {
     if (target.virtual && target.id === undefined)
-      return queryResult(await QUERIES[target.virtual](db, get, target.filter))
+      return queryResult(
+        target.virtual,
+        await QUERIES[target.virtual](db, get, target.filter)
+      )
     if (target.virtual) {
       const found = await READERS[target.virtual](db, get, [target.id])
       return snapOf(target.id, found.get(target.id))
@@ -225,19 +266,22 @@ export function legacyStore(db, { now = () => new Date().toISOString() } = {}) {
       db.runTransaction(async (tx) => {
         const get = (query) => tx.get(query)
         const pending = []
+        // そのまま通す書き込み (写し・meta) も最後まで溜める。表を読む前に書くと transaction が失敗する
+        const direct = []
         const result = await fn({
           get: (target) => read(get, target),
           getAll: (...refs) => readAll(get, refs),
           set: (ref, data) =>
             ref.virtual
               ? pending.push({ name: ref.virtual, id: ref.id, data })
-              : tx.set(ref, data),
+              : direct.push(() => tx.set(ref, data)),
           delete: (ref) =>
             ref.virtual
               ? pending.push({ name: ref.virtual, id: ref.id, data: null })
-              : tx.delete(ref),
+              : direct.push(() => tx.delete(ref)),
         })
         if (pending.length) await flush(db, tx, pending, now())
+        for (const write of direct) write()
         return result
       }),
   }

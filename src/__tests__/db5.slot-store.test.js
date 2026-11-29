@@ -1,0 +1,93 @@
+// 画像の置き場の口が v5_ の表を通ること
+import { describe, expect, it } from 'vitest'
+import { applyImage } from '../images/slot-docs.js'
+import { convert } from '../db5/convert.js'
+import { createV5SlotStore } from '../db5/slot-store.js'
+import { writeAll } from '../db5/store.js'
+import { fakeDb } from './db5.fake-firestore.js'
+
+const word = (docId, text) => ({ docId, text, labels: [] })
+const source = {
+  tags: [],
+  words: [word('w_mmmmmmmmmm', '真姫'), word('w_kkkkkkkkkk', '木')],
+  symbols: [
+    {
+      docId: 'num:009',
+      kind: 'num',
+      extras: {},
+      links: [
+        { wordId: 'w_mmmmmmmmmm', role: 'person', order: 0 },
+        { wordId: 'w_kkkkkkkkkk', role: 'thing', order: 0 },
+      ],
+    },
+  ],
+  imageSlots: [
+    {
+      docId: '009:w1',
+      id: '009',
+      slot: 'w1',
+      keep: false,
+      image: { url: 'u1', hash: 'h1' },
+      candidate: { word: '真姫', query: '真姫' },
+    },
+  ],
+}
+const now = '2026-11-30T00:00:00.000Z'
+
+async function setup() {
+  const db = fakeDb()
+  await writeAll(db, convert(source).tables)
+  return { db, slots: createV5SlotStore({ db }) }
+}
+
+describe('v5 の画像の置き場', () => {
+  it('今の位置の語の画像が置き場として読める', async () => {
+    const { slots } = await setup()
+    const docs = await slots.listSlots({ now })
+    expect(docs['009:w1']).toMatchObject({
+      image: { url: 'u1', hash: 'h1' },
+      keep: false,
+      candidate: { word: '真姫', query: '真姫' },
+    })
+    expect(docs['009:w2']).toBeUndefined()
+  })
+
+  it('差し替えると前の画像は履歴に残る', async () => {
+    const { db, slots } = await setup()
+    await slots.update('009', 'w1', (doc) =>
+      applyImage(doc, {
+        id: '009',
+        slot: 'w1',
+        image: { url: 'u2', hash: 'h2' },
+        now,
+      })
+    )
+    const rows = [...db.data.get('v5_word_images').values()]
+    expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([
+      ['h1', 'history'],
+      ['h2', 'current'],
+    ])
+    const again = await createV5SlotStore({ db }).listSlots({ now })
+    expect(again['009:w1'].image.url).toBe('u2')
+    expect(again['009:w1'].history.map((i) => i.hash)).toEqual(['h1'])
+  })
+
+  it('ロックと撮り直しの印が往復する', async () => {
+    const { db, slots } = await setup()
+    await slots.setMark({ id: '009', slot: 'w1', op: 'keep', on: true, now })
+    const again = await createV5SlotStore({ db }).listSlots({ now })
+    expect(again['009:w1'].keep).toBe(true)
+  })
+
+  it('語の無い位置には書かない', async () => {
+    const { slots } = await setup()
+    const result = await slots.setMark({
+      id: '009',
+      slot: 'w1_2',
+      op: 'keep',
+      on: true,
+      now,
+    })
+    expect(result.error).toBe('no_word')
+  })
+})

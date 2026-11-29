@@ -35,7 +35,24 @@ export function fakeDb() {
     batch: writer,
     async runTransaction(fn) {
       const tx = writer()
-      const result = await fn({ ...tx, get: (q) => q.get() })
+      // 本番の Firestore と同じく、書いた後の読みは失敗させる
+      let hasWritten = false
+      const write =
+        (op) =>
+        (...args) => {
+          hasWritten = true
+          op(...args)
+        }
+      const read = async (q) => {
+        if (hasWritten) throw new Error('read after write in transaction')
+        return q.get()
+      }
+      const result = await fn({
+        set: write(tx.set),
+        delete: write(tx.delete),
+        get: read,
+        getAll: (...refs) => Promise.all(refs.map(read)),
+      })
       await tx.commit()
       return result
     },

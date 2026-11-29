@@ -26,8 +26,11 @@ export function createDb4Reader(store) {
   // 出典タグ (143 件ほど)。コードはめったに変わらないので、1 分は読み直さない
   const TAG_TTL_MS = 60 * 1000
   let tagCache = null
-  async function loadTags() {
-    if (tagCache && Date.now() - tagCache.at < TAG_TTL_MS) return tagCache.tags
+  // 写しに無いタグを指す語があれば読み直す (足したばかりのタグを «無い» と扱わない)
+  async function loadTags(needed = []) {
+    const isFresh = tagCache && Date.now() - tagCache.at < TAG_TTL_MS
+    const known = new Set(tagCache?.tags.map((t) => t.id))
+    if (isFresh && needed.every((id) => known.has(id))) return tagCache.tags
     const snap = await store.collection(TAGS).get()
     const tags = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
     tagCache = { tags, at: Date.now() }
@@ -47,7 +50,9 @@ export function createDb4Reader(store) {
     // 指す語が無いまま組み立てると語が黙って消える。読み手には壊れた文書を渡さない
     if (absent.length)
       throw new Error(`words にない語を指している: ${absent.join(',')}`)
-    const tags = await loadTags()
+    const tags = await loadTags(
+      [...found.values()].map((w) => w.sourceId).filter(Boolean)
+    )
     return Object.fromEntries(
       decodeWords([...found.values()], tags).map((w) => [w.id, w])
     )

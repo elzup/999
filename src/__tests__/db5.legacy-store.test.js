@@ -147,3 +147,16 @@ describe('カード', () => {
     expect(actionsOf(db)).toEqual(['踊る'])
   })
 })
+
+describe('全件の読み', () => {
+  it('種類で絞って全部読め、語も全部読める', async () => {
+    const { store } = await setup()
+    const nums = await store
+      .collection('symbols')
+      .where('kind', '==', 'num')
+      .get()
+    expect(nums.docs.map((d) => d.id)).toEqual(['num:009'])
+    expect((await store.collection('words').get()).docs).toHaveLength(2)
+    expect((await store.collection('tags').get()).docs).toHaveLength(1)
+  })
+})

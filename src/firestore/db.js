@@ -12,6 +12,7 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createDb4Reader } from '../db4/reader.js'
+import { legacyStore } from '../db5/legacy-store.js'
 import { TAGS as DB4_TAGS } from '../db4/tag-codec.js'
 import {
   commitNumberWrite,
@@ -34,6 +35,9 @@ const BUNDLES = 'bundles'
  */
 export const numbersSource = () =>
   process.env.NUMBERS_SOURCE === 'symbols' ? 'symbols' : 'numbers'
+
+/** DATA_SOURCE=v5 なら symbols / words / tags を v5_ の表から組み立てて読み書きする (src/db5) */
+export const isDataV5 = () => process.env.DATA_SOURCE === 'v5'
 
 /**
  * 認証情報を解決する。GOOGLE_SERVICE_ACCOUNT_PATH は画像アップロードと
@@ -100,7 +104,11 @@ export function connect({
 } = {}) {
   if (!projectId)
     throw new Error('project id が解決できない (.firebaserc を確認)')
-  const store = openStore(projectId)
+  const base = openStore(projectId)
+  if (isDataV5() && source !== 'symbols') {
+    throw new Error('DATA_SOURCE=v5 は NUMBERS_SOURCE=symbols と一緒に使う')
+  }
+  const store = isDataV5() ? legacyStore(base) : base
   // 新しい形から読むなら、新しい形にも書いていないと古いものを読むことになる
   if (source === 'symbols' && !isDb4WriteOn()) {
     throw new Error('NUMBERS_SOURCE=symbols は DB4_WRITE=on と一緒に使う')
@@ -162,6 +170,9 @@ export function connect({
 
   return {
     raw: store,
+    /** 素の Firestore (v5_ の表を直接読む口が使う) */
+    base,
+    isV5: isDataV5(),
     source,
 
     /** 新しい形だけを 1 transaction で読み書きする (カードの保存など)。fn(io) は write-layer の口を受け取る */

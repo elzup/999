@@ -110,6 +110,8 @@ export function toLegacySymbols(t, ids = []) {
         kind: id.split(':')[0],
         links: linksOf(rows, id, words, roles, marks),
         kanaOnly: [],
+        // 番号の文書は looseRatings があるときだけ評価を返すので、評価があれば空でも付ける
+        ...(rows.some((a) => a.rating !== null) ? { looseRatings: [] } : {}),
         ...(state?.updated_at ? { updatedAt: state.updated_at } : {}),
         ...(state?.source ? { source: state.source } : {}),
         extras: category === 'hex' ? extras : {},

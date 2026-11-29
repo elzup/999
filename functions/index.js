@@ -430,17 +430,21 @@ async function loadImageSlots() {
       import('./lib/images/slot-docs.js'),
       import('./lib/db4/word-image-write.js'),
     ])
-    const slots = store.createSlotStore({
-      col: db.raw.collection(docs.IMAGE_SLOTS),
-      runTransaction: (fn) => db.raw.runTransaction(fn),
-      // 画像を確定したら語の画像も同じ transaction で書く (DB 計画 P8)
-      wordImage: {
-        prepare: (tx, id, slot) =>
-          wordImage.prepareWordImage(db.raw, tx, id, slot),
-        commit: (tx, plan, url) =>
-          wordImage.commitWordImage(db.raw, tx, plan, url),
-      },
-    })
+    // v5 では画像は語に付く。置き場の口だけを v5_ の表の上に作る
+    const v5 = db.isV5 ? await import('./lib/db5/slot-store.js') : null
+    const slots = v5
+      ? v5.createV5SlotStore({ db: db.base })
+      : store.createSlotStore({
+          col: db.raw.collection(docs.IMAGE_SLOTS),
+          runTransaction: (fn) => db.raw.runTransaction(fn),
+          // 画像を確定したら語の画像も同じ transaction で書く (DB 計画 P8)
+          wordImage: {
+            prepare: (tx, id, slot) =>
+              wordImage.prepareWordImage(db.raw, tx, id, slot),
+            commit: (tx, plan, url) =>
+              wordImage.commitWordImage(db.raw, tx, plan, url),
+          },
+        })
     imageSlots = { slots, docs, fetcher: createImageFetcher() }
   }
   return imageSlots
@@ -451,6 +455,8 @@ async function loadImageSlots() {
  * 失敗しても語の保存は巻き戻さない (画像が前の枠に残るだけ)
  */
 async function moveImageSlots({ num, before, after, carry }) {
+  // v5 では画像が語に付いて回る。位置の文書を書き直すと、別の語の画像を上書きしてしまう
+  if ((await loadFirestoreLib()).db.isV5) return
   const { slots } = await loadImageSlots()
   const moves = await import('./lib/images/slot-moves.js')
   const plan = moves.planSlotMoves(num, before, after, carry)
