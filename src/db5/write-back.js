@@ -2,6 +2,8 @@
 // 欄の位置は持たないので、並べ替えだけの保存は何も変えない (並びは代表 → 評価 → 登録順)
 import { createHash } from 'node:crypto'
 import { MARKS } from './model.js'
+import { migrationWordId } from '../db4/ids.js'
+import { byOrder } from './view.js'
 import { legacySymbolId } from './to-legacy.js'
 
 const V5_ROLE = { person: 'person', thing: 'object', action: 'action' }
@@ -57,7 +59,7 @@ function resolveWord(t, link, legacyWords) {
   if (!role) throw new Error(`区分が決まらない: ${link.wordId}`)
   const id =
     known && known.role !== role
-      ? `w_${sha(`${link.wordId}|${role}`)}`
+      ? migrationWordId(`${link.wordId}|${role}`)
       : link.wordId
   const legacyWord = legacyWords[link.wordId]
   if (!legacyWord) throw new Error(`語が無い: ${link.wordId}`)
@@ -96,8 +98,12 @@ export function writeBack(t, { symbol, words, now }) {
       .filter((p) => p.wordId)
       .map((p, i) => [p.wordId, i + 1])
   )
-  const resolved = symbol.links.map((link) => {
-    const word = resolveWord(t, link, words)
+  const actions =
+    target.category === 'card'
+      ? cardActions(t, previous, symbol, words)
+      : { links: symbol.links, words }
+  const resolved = actions.links.map((link) => {
+    const word = resolveWord(t, link, actions.words)
     const row = assignmentRow({
       t,
       target,
@@ -156,8 +162,66 @@ function repState(t, target, symbol) {
     (r) => r.peg_id === target.pegId && r.category === target.category
   )
   if (!row) throw new Error(`peg がこのカテゴリに無い: ${symbol.id}`)
-  const confirmed = Boolean(symbol.rep?.confirmed)
-  return row.rep_confirmed === confirmed
-    ? []
-    : [{ table: 'peg_categories', put: { ...row, rep_confirmed: confirmed } }]
+  const next = {
+    ...row,
+    rep_confirmed: Boolean(symbol.rep?.confirmed),
+    updated_at: symbol.updatedAt ?? row.updated_at ?? null,
+    source: symbol.source ?? row.source ?? null,
+  }
+  const isSame = ['rep_confirmed', 'updated_at', 'source'].every(
+    (key) => next[key] === (row[key] ?? null)
+  )
+  return isSame ? [] : [{ table: 'peg_categories', put: next }]
+}
+
+/**
+ * カードの行動を語の結び付きにする。画面は行動の語を «,» でつないだ 1 つの欄として持つので、
+ * 変わっていなければ元の語のまま。人の行動・物の行動の欄に書いた分は行動の語として足す
+ */
+function cardActions(t, previous, symbol, words) {
+  const actionWords = new Map(
+    t.words.filter((w) => w.role === 'action').map((w) => [w.id, w])
+  )
+  const old = previous.filter((a) => actionWords.has(a.word_id)).sort(byOrder)
+  const joined = old.map((a) => actionWords.get(a.word_id).text).join(',')
+  const isUntouched = (link) =>
+    link.role === 'action' && words[link.wordId]?.text === joined
+  const links = symbol.links.flatMap((link) =>
+    isUntouched(link)
+      ? old.map((a) => ({ wordId: a.word_id, role: 'action' }))
+      : [link]
+  )
+  const acts = symbol.links
+    .map((link) => link.act?.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const known = [...actionWords.values()].find((w) => w.text === text)
+      return { id: known?.id ?? migrationWordId(`act|${text}`), text }
+    })
+  const isKept = symbol.links.some(isUntouched)
+  const oldWords = Object.fromEntries(
+    old.map((a) => [
+      a.word_id,
+      { text: actionWords.get(a.word_id).text, source: '' },
+    ])
+  )
+  const keptOld = acts.length
+    ? old.map((a) => ({ wordId: a.word_id, role: 'action' }))
+    : []
+  const added = [
+    ...keptOld,
+    ...acts.map((a) => ({ wordId: a.id, role: 'action' })),
+  ].filter((link) => !links.some((l) => l.wordId === link.wordId))
+  return {
+    links: [...links, ...added],
+    words: {
+      ...oldWords,
+      ...Object.fromEntries(
+        acts.map((a) => [a.id, { text: a.text, source: '' }])
+      ),
+      ...words,
+      // 欄が変わっていなければ、つないだ表記で語を書き換えない
+      ...(isKept ? oldWords : {}),
+    },
+  }
 }

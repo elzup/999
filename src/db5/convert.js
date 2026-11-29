@@ -9,6 +9,7 @@ import {
   pegIdOf,
   ROLES,
 } from './model.js'
+import { migrationWordId } from '../db4/ids.js'
 
 const ROLE_OF = { person: 'person', thing: 'object', action: 'action' }
 const ATTR_WORKS = [
@@ -57,7 +58,7 @@ function buildWords({ symbols, words }) {
     if (made.has(key)) return made.get(key)
     const old = oldById.get(oldId)
     const taken = [...made.values()].some((w) => w.id === oldId)
-    const id = taken ? `w_${sha(key)}` : oldId
+    const id = taken ? migrationWordId(key) : oldId
     const { workId, dropped } = workOf(old, attrIds)
     const word = {
       id,
@@ -108,10 +109,11 @@ function buildAssignments(data, ctx) {
     const pegId = pegIdOfSymbol(symbol.docId)
     const category = categoryOfSymbol(symbol.docId)
     const picks = symbol.rep?.picks ?? []
-    if (symbol.rep)
-      pegCategoryState.set(`${pegId}|${category}`, {
-        rep_confirmed: Boolean(symbol.rep.confirmed),
-      })
+    pegCategoryState.set(`${pegId}|${category}`, {
+      rep_confirmed: Boolean(symbol.rep?.confirmed),
+      updated_at: symbol.updatedAt ?? null,
+      source: symbol.source ?? null,
+    })
 
     for (const link of symbol.links ?? []) {
       const old = ctx.oldById.get(link.wordId)
@@ -188,7 +190,7 @@ function actionAssignments(acts, words, assignments) {
   const rows = []
   for (const act of acts) {
     const word = byText.get(act.text) ?? {
-      id: `w_${sha(`act|${act.text}`)}`,
+      id: migrationWordId(`act|${act.text}`),
       text: act.text,
       role: 'action',
       work_id: null,
@@ -444,6 +446,9 @@ export function convert(data, { hexRoles = {} } = {}) {
       rep_confirmed:
         built.pegCategoryState.get(`${p.id}|${category}`)?.rep_confirmed ??
         false,
+      updated_at:
+        built.pegCategoryState.get(`${p.id}|${category}`)?.updated_at ?? null,
+      source: built.pegCategoryState.get(`${p.id}|${category}`)?.source ?? null,
     }))
   )
   const used = new Set(assignments.map((a) => a.word_id))

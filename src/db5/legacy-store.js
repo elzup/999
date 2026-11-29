@@ -56,7 +56,7 @@ async function readSymbols(db, get, ids) {
   )
   const wanted = new Set(ids)
   return new Map(
-    toLegacySymbols(t)
+    toLegacySymbols(t, ids)
       .symbols.filter((s) => wanted.has(s.id))
       .map((s) => [s.id, { ...withoutId(s), wordIds: wordIdsOf(s) }])
   )

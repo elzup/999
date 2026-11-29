@@ -119,11 +119,15 @@ export function toCard(symbol, wordsById) {
   const items = itemsOfSymbol(symbol, wordsById)
   const [, suit, rank] = symbol.id.match(/^card:([SHCD])(.+)$/)
   const fields = CARD_FIELDS.flatMap((f) => {
-    const item = items.find((i) => i.role === f.role)
+    const own = items.filter((i) => i.role === f.role)
+    const [item] = own
     if (!item) return []
     const first = item.links[0]
+    // 行動の語は 2 つ以上あり得る (新しい表)。1 つの欄につないで出す
+    const notation =
+      f.role === 'action' ? own.map((i) => i.notation).join(',') : item.notation
     return [
-      [f.word, item.notation],
+      [f.word, notation],
       ...(f.act ? [[f.act, first.act ?? '']] : []),
       [f.score, first.rating ?? null],
     ]

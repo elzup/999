@@ -43,9 +43,10 @@ describe('読み', () => {
     const docs = await createDb4Reader(store).readNumbers(['009'])
     expect(docs['009']).toMatchObject({ hito: '真姫#ml', mono: '木' })
   })
-  it('無い番号は無いと返る', async () => {
+  it('語の無い番号も空の文書として返る (語を足せるように)', async () => {
     const { store } = await setup()
-    expect(await createDb4Reader(store).readNumbers(['500'])).toEqual({})
+    const docs = await createDb4Reader(store).readNumbers(['500'])
+    expect(docs['500']).toMatchObject({ num: '500', hito: '', mono: '' })
   })
 })
 
@@ -80,5 +81,69 @@ describe('書き', () => {
     const { db } = await setup()
     expect(db.data.get('symbols')).toBeUndefined()
     expect(checkTables(convert(source).tables)).toEqual([])
+  })
+})
+
+describe('カード', () => {
+  const card = {
+    tags: [],
+    words: [word('w_pppppppppp', 'ドク'), word('w_aaaaaaaaaa', '咲く')],
+    symbols: [
+      {
+        docId: 'card:C3',
+        kind: 'card',
+        extras: {},
+        links: [
+          { wordId: 'w_pppppppppp', role: 'person', order: 0, act: '振る' },
+          { wordId: 'w_aaaaaaaaaa', role: 'action', order: 0 },
+        ],
+      },
+    ],
+    imageSlots: [],
+  }
+  const actionsOf = (db) => {
+    const words = [...db.data.get('v5_words').values()]
+    return [...db.data.get('v5_assignments').values()]
+      .map((a) => words.find((w) => w.id === a.word_id))
+      .filter((w) => w.role === 'action')
+      .map((w) => w.text)
+      .sort()
+  }
+  const open = async () => {
+    const db = fakeDb()
+    await writeAll(db, convert(card).tables)
+    const store = legacyStore(db)
+    const runDb4Transaction = (fn) =>
+      store.runTransaction((tx) => {
+        const col = (name) => store.collection(name)
+        return fn({
+          getDocs: async (name, ids) =>
+            (await tx.getAll(...ids.map((id) => col(name).doc(id)))).map((s) =>
+              s.exists ? { id: s.id, ...s.data() } : undefined
+            ),
+          listTags: async () =>
+            (await tx.get(col('tags'))).docs.map((d) => ({
+              id: d.id,
+              ...d.data(),
+            })),
+          findWordsByText: async () => [],
+          findSymbolsUsing: async () => [],
+          set: (name, id, data) => tx.set(col(name).doc(id), data),
+          remove: (name, id) => tx.delete(col(name).doc(id)),
+        })
+      })
+    return { db, runDb4Transaction }
+  }
+
+  it('人の欄だけを直しても、行動の語は変わらない', async () => {
+    const { db, runDb4Transaction } = await open()
+    const result = await saveCard(runDb4Transaction, 'C3', { personScore: 3 })
+    expect(result.problems ?? result.error).toBeUndefined()
+    expect(actionsOf(db)).toEqual(['咲く', '振る'])
+  })
+  it('行動の欄を書き換えると、その 1 語になる', async () => {
+    const { db, runDb4Transaction } = await open()
+    await saveCard(runDb4Transaction, 'C3', { action: '踊る' })
+    expect(actionsOf(db)).toEqual(['踊る'])
   })
 })

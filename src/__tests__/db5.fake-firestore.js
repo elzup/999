@@ -20,7 +20,15 @@ export function fakeDb() {
     data,
     collection: (name) => ({
       ...query(name),
-      doc: (id) => ({ name, id }),
+      doc: (id) => ({
+        name,
+        id,
+        get: async () => ({
+          id,
+          exists: colOf(name).has(id),
+          data: () => colOf(name).get(id),
+        }),
+      }),
       where: (field, _op, values) =>
         query(name, (row) => values.includes(row[field])),
     }),

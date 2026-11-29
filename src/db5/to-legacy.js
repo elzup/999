@@ -78,7 +78,7 @@ function linksOf(rows, symbolId, words, roles, marks) {
 }
 
 /** @returns {{ symbols, words }} words は ID 引き (toNumberDoc / toCard / toFf の入力) */
-export function toLegacySymbols(t) {
+export function toLegacySymbols(t, ids = []) {
   const words = toLegacyWords(t)
   const roles = new Map(t.words.map((w) => [w.id, w.role]))
   const marks = groupBy(t.assignment_marks, (m) => m.assignment_id)
@@ -87,6 +87,13 @@ export function toLegacySymbols(t) {
   )
   const hex = new Map(t.hex_details.map((h) => [h.peg_id, h]))
   const byTarget = groupBy(t.assignments, (a) => `${a.peg_id}|${a.category}`)
+  // 語を全部消した対象にも語を足せるように、指定された対象は割り当て 0 件でも作る
+  const wanted = new Set(ids)
+  for (const target of states.keys()) {
+    const [pegId, category] = target.split('|')
+    if (!byTarget.has(target) && wanted.has(legacySymbolId(pegId, category)))
+      byTarget.set(target, [])
+  }
   const symbols = [...byTarget].flatMap(([target, rows]) => {
     const [pegId, category] = target.split('|')
     const id = legacySymbolId(pegId, category)
@@ -94,7 +101,8 @@ export function toLegacySymbols(t) {
     const reps = rows
       .filter((a) => a.rep_rank !== null)
       .sort((a, b) => a.rep_rank - b.rep_rank)
-    const confirmed = Boolean(states.get(target)?.rep_confirmed)
+    const state = states.get(target)
+    const confirmed = Boolean(state?.rep_confirmed)
     const { peg_id: _peg, ...extras } = hex.get(pegId) ?? {}
     return [
       {
@@ -102,6 +110,8 @@ export function toLegacySymbols(t) {
         kind: id.split(':')[0],
         links: linksOf(rows, id, words, roles, marks),
         kanaOnly: [],
+        ...(state?.updated_at ? { updatedAt: state.updated_at } : {}),
+        ...(state?.source ? { source: state.source } : {}),
         extras: category === 'hex' ? extras : {},
         ...(reps.length || confirmed
           ? {
