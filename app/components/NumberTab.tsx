@@ -12,8 +12,6 @@ type Props = {
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
-  /** 語をタップして編集へ (REQ-NDV-012) */
-  onEditWord?: (num: string, slot?: string) => void
 }
 
 type FilterMode = 'rows' | 'pads'
@@ -146,7 +144,7 @@ function saveRemembered(next: Remembered) {
 
 let remembered: Remembered = loadRemembered()
 
-function NumberTab({ numbers, bookmarks, onToggleBm, onEditWord }: Props) {
+function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
   const [df, setDf] = useState<DigitFilter>(remembered.df)
   const [filterMode, setFilterMode] = useState<FilterMode>(
     remembered.filterMode
@@ -214,7 +212,6 @@ function NumberTab({ numbers, bookmarks, onToggleBm, onEditWord }: Props) {
         d={selectedData}
         bookmarks={bookmarks}
         onToggleBm={onToggleBm}
-        onEdit={onEditWord ? () => onEditWord(selectedData.num) : undefined}
       />
     </DetailSheet>
   ) : null

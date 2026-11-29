@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { VALID_TABS } from '../data/constants'
+import { TAB_GROUPS, VALID_TABS } from '../data/constants'
 import {
   DEFAULT_TAB_VISIBILITY,
   loadTabVisibility,
@@ -39,6 +39,12 @@ beforeEach(() => {
 })
 
 describe('tab visibility storage', () => {
+  // 組の定義から漏れたタブは設定に出ず、表示を切り替えられなくなる
+  it('lists every registered tab in exactly one settings group', () => {
+    const grouped = TAB_GROUPS.flatMap((group) => group.tabs)
+    expect([...grouped].sort()).toEqual([...VALID_TABS].sort())
+  })
+
   it('REQ-TAB-001: defines a default for every registered tab', () => {
     expect(Object.keys(DEFAULT_TAB_VISIBILITY).sort()).toEqual(
       [...VALID_TABS].sort()

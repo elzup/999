@@ -218,11 +218,11 @@ A と B の操作もここに置くのが自然。
 | 既にあるもの                 | 場所                                |
 | ---------------------------- | ----------------------------------- |
 | タグ一覧と番号の集計         | `app/lib/tags.js#collectNumberTags` |
-| タグ選択 UI                  | `app/components/TagPanel.tsx`       |
+| タグ選択 UI                  | `app/components/TagFilterTab.tsx`   |
 | タグ → 正式名の辞書 (132 件) | `src/data/tags.json`                |
 
 **足りないのは、選んだタグを出題側に渡す経路だけ。**
-`TagPanel` は現状**閲覧用**で、選択がテストの出題範囲に反映されない。
+Tab Bar の «タグ» (`TagFilterTab`) で選んだタグは、テストの出題範囲に反映されない。
 
 出題側 (`KeypadQuiz` / `ChoiceQuiz` / `AssocTestTab` ほか) は
 `questions` を props で受け取る形なので、**絞り込みは呼び出し側で完結する**。

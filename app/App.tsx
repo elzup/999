@@ -52,23 +52,7 @@ import {
 } from './lib/imagePicker'
 import { parseNumberEntry, withNumberEntry } from './lib/liveEntry'
 import { NumberContext, type NumberContextValue } from './lib/numberContext'
-import {
-  IconNum,
-  IconDate,
-  IconCard,
-  IconPi,
-  IconYear,
-  IconWeekday,
-  IconKuku,
-  IconBook,
-  IconStats,
-  IconStar,
-  IconTag,
-  IconSlide,
-  IconHex,
-  IconEdit,
-  IconImage,
-} from './components/Icons'
+import { TAB_ICONS } from './components/tabIcons'
 import { TagNamesContext, TagTitlesContext } from './lib/tagNames'
 import { ReadingTablesContext, tablesFromRules } from './lib/reading'
 
@@ -91,24 +75,6 @@ const TagFilterTab = lazy(() => import('./components/TagFilterTab'))
 // 配信データにタグ名が無いとき用。毎描画で新しい {} を作ると context の購読側が全部描き直すので固定する
 const NO_TAG_NAMES: Record<string, string> = {}
 
-const TAB_ICONS: Record<TabId, preact.JSX.Element> = {
-  num: <IconNum />,
-  tag: <IconTag />,
-  date: <IconDate />,
-  card: <IconCard />,
-  pi: <IconPi />,
-  year: <IconYear />,
-  weekday: <IconWeekday />,
-  kuku: <IconKuku />,
-  gogen: <IconBook />,
-  slide: <IconSlide />,
-  bm: <IconStar />,
-  hex: <IconHex />,
-  edit: <IconEdit />,
-  cand: <IconImage />,
-  misc: <IconStats />,
-}
-
 export function App() {
   const [tab, _setTab] = useState<TabId>(loadTab)
   const [token] = useState(consumeEditorTokenFromUrl)
@@ -130,29 +96,6 @@ export function App() {
   const [bookmarks, setBookmarks] = useState(loadBookmarks)
   const [bmViews, setBmViews] = useState(loadBookmarkViews)
   const [visibility, setVisibility] = useState(loadTabVisibility)
-  // 999 タブで語をタップして編集へ入ったときの行き先 (REQ-NDV-012)
-  const [editTarget, setEditTarget] = useState<{
-    num: string
-    slot?: string
-  } | null>(null)
-
-  const openEditor = useCallback(
-    (num: string, slot?: string) => {
-      setEditTarget({ num, slot })
-      setTab('edit')
-    },
-    [setTab]
-  )
-
-  const closeEditor = useCallback(() => {
-    setEditTarget(null)
-    setTab('num')
-  }, [setTab])
-
-  // 端末の «戻る» で編集を閉じる。積まないと PWA ではアプリごと閉じて
-  // 編集中の内容が消える (Android のジェスチャーナビで実際に踏んだ)
-  useBackGuard(Boolean(editTarget), closeEditor)
-
   const updateVisibility = useCallback((next: TabVisibility) => {
     saveTabVisibility(next)
     setVisibility(next)
@@ -325,8 +268,8 @@ export function App() {
     })
   }, [])
 
-  // テストの結果ビューから開く編集。タブを切り替えると結果ビューごと消えるので、
-  // 今のタブの上に重ねて開き、閉じたら結果ビューへ戻る
+  // 番号の編集 (REQ-NDV-012)。編集のタブは持たず、今のタブの上に重ねて開く。
+  // タブを切り替えるとテストの結果ビューなどが消えるので、閉じたら元の画面へ戻す
   const [overlayEdit, setOverlayEdit] = useState<{
     num: string
     slot?: string
@@ -336,7 +279,9 @@ export function App() {
     (num: string, slot?: string) => setOverlayEdit({ num, slot }),
     []
   )
-  // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードはストアから読む: symbolStore.ts)
+  // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードはストアから読む: symbolStore.ts)。
+  // 端末の «戻る» で閉じる。積まないと PWA ではアプリごと閉じて編集中の内容が消える
+  // (Android のジェスチャーナビで実際に踏んだ)
   const closeOverlayEditor = useCallback(() => setOverlayEdit(null), [])
   useBackGuard(Boolean(overlayEditNum), closeOverlayEditor)
 
@@ -399,7 +344,6 @@ export function App() {
                   onToggleBm={toggleBm}
                   rules={data.rules}
                   yomiUse={data.yomiUse}
-                  onEditWord={openEditor}
                 />
               )}
               {tab === 'date' && (
@@ -496,18 +440,6 @@ export function App() {
               )}
               {tab === 'tag' && <TagFilterTab numbers={data.numbers} />}
               {tab === 'hex' && <FFTab />}
-              {tab === 'edit' && (
-                <NumberDetailTab
-                  token={token}
-                  initialNum={editTarget?.num}
-                  focusSlot={editTarget?.slot}
-                  numbers={data.numbers}
-                  rules={data.rules}
-                  // 戻る (popstate) が実際の状態遷移を行う。ここで直接閉じると
-                  // 積んだ履歴が 1 つ残り、次の «戻る» が空振りする
-                  onClose={editTarget ? closeEditor : undefined}
-                />
-              )}
               {tab === 'cand' && (
                 <PickTab token={token} numbers={data.numbers} />
               )}

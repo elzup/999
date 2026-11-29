@@ -2,7 +2,6 @@ import { h } from 'preact'
 import type { NumberEntry, RulesData } from '../data/schema'
 import type { TabVisibility } from '../data/storage'
 import StorageEstimatePanel from './StorageEstimatePanel'
-import TagPanel from './TagPanel'
 import RulesPanel from './RulesPanel'
 import RecallTab from './RecallTab'
 import ActivatePanel from './ActivatePanel'
@@ -22,7 +21,7 @@ type Props = {
   onSelectTab: (id: TabId) => void
 }
 
-type SubTab = 'tags' | 'rules' | 'recall' | 'stats' | 'tabs'
+type SubTab = 'rules' | 'recall' | 'stats' | 'tabs' | 'general'
 
 const SUB_KEY = 'subtab.misc'
 
@@ -41,14 +40,17 @@ function MiscTab({
   onVisibilityChange,
   onSelectTab,
 }: Props) {
-  // 一番使う «タブの表示» を下端 (親指側) に置き、上へ積む
-  const settings = (
+  const tabSettings = (
+    <TabVisibilityPanel
+      visibility={visibility}
+      onChange={onVisibilityChange}
+      onSelectTab={onSelectTab}
+    />
+  )
+
+  // 先頭のアクティベートを下端 (親指側) に置き、上へ積む
+  const general = (
     <div class="settings-top stack-up" style={{ '--stack-gap': '8px' }}>
-      <TabVisibilityPanel
-        visibility={visibility}
-        onChange={onVisibilityChange}
-        onSelectTab={onSelectTab}
-      />
       <ActivatePanel />
       <SheetSyncPanel />
       <div class="activate-panel">
@@ -81,11 +83,6 @@ function MiscTab({
       defaultId="tabs"
       tabs={[
         {
-          id: 'tags',
-          label: 'タグ',
-          render: () => <TagPanel numbers={numbers} />,
-        },
-        {
           id: 'rules',
           label: 'ルール',
           render: () => (rules ? <RulesPanel rules={rules} /> : <NoRules />),
@@ -105,7 +102,12 @@ function MiscTab({
         {
           id: 'tabs',
           label: 'タブ',
-          render: () => <Screen main={settings} />,
+          render: () => <Screen main={tabSettings} />,
+        },
+        {
+          id: 'general',
+          label: '一般',
+          render: () => <Screen main={general} />,
         },
       ]}
     />

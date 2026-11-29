@@ -446,11 +446,10 @@ export const VALID_TABS = [
   'slide',
   'bm',
   'hex',
-  'edit',
   'cand',
   'misc',
 ] as const
-export type TabId = (typeof VALID_TABS)[number]
+export type TabId = typeof VALID_TABS[number]
 
 export const BAR_TAB_LABELS: Record<TabId, string> = {
   num: '数字',
@@ -465,7 +464,25 @@ export const BAR_TAB_LABELS: Record<TabId, string> = {
   slide: 'スライド',
   bm: 'ブックマーク',
   hex: 'hex',
-  edit: '編集',
   cand: '候補',
   misc: '設定',
 }
+
+/** 設定 > タブ の分け方。先頭の組・先頭のタブほど下 (親指側) に置く */
+export const TAB_GROUPS: ReadonlyArray<{
+  id: 'daily' | 'subject' | 'other'
+  label: string
+  tabs: readonly TabId[]
+}> = [
+  {
+    id: 'daily',
+    label: 'よく使う',
+    tabs: ['num', 'tag', 'date', 'card', 'cand', 'bm'],
+  },
+  {
+    id: 'subject',
+    label: '暗記の題材',
+    tabs: ['pi', 'year', 'weekday', 'kuku', 'gogen', 'hex'],
+  },
+  { id: 'other', label: 'ほか', tabs: ['slide', 'misc'] },
+]

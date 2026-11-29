@@ -15,11 +15,9 @@ type Props = {
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
-  /** 詳細の «編集»。«全体» と同じく編集タブで開く */
-  onEditWord?: (num: string) => void
 }
 
-function NumMapTab({ numbers, bookmarks, onToggleBm, onEditWord }: Props) {
+function NumMapTab({ numbers, bookmarks, onToggleBm }: Props) {
   const [hundred, setHundred] = useState<number>(1)
 
   const build = useCallback(
@@ -80,7 +78,6 @@ function NumMapTab({ numbers, bookmarks, onToggleBm, onEditWord }: Props) {
           : `${hundred}00〜${hundred}99 ・ 絵は代表①`
       }
       controls={selector}
-      onEditWord={onEditWord}
     />
   )
 }

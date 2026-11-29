@@ -12,7 +12,6 @@ type Props = {
   onToggleBm: (key: string) => void
   rules?: RulesData
   yomiUse?: YomiUse
-  onEditWord?: (num: string, slot?: string) => void
 }
 
 // グループ (d2) は Tab Bar の «タグ» に移した (QA-0116)
@@ -24,7 +23,6 @@ function NumGroupTab({
   onToggleBm,
   rules,
   yomiUse,
-  onEditWord,
 }: Props) {
   return (
     <SubTabGroup<SubTab>
@@ -38,7 +36,6 @@ function NumGroupTab({
               numbers={numbers}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}
-              onEditWord={onEditWord}
             />
           ),
         },
@@ -57,7 +54,6 @@ function NumGroupTab({
               numbers={numbers}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}
-              onEditWord={onEditWord}
             />
           ),
         },

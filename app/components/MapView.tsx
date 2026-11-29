@@ -37,7 +37,6 @@ type Props = {
   /** dock の最下段 (サブタブの直上) に差し込む追加コントロール (マップ切替など) */
   controls?: ComponentChildren
   /** 詳細の «編集»。省略時は NumberContext (今のタブに重ねて開く) */
-  onEditWord?: (num: string) => void
 }
 
 const GROUP_LABEL: Record<string, string> = { up: 'up', down: 'down' }
@@ -87,7 +86,6 @@ function MapView({
   build,
   hint,
   controls,
-  onEditWord,
   hundred,
 }: Props) {
   const {
@@ -111,7 +109,7 @@ function MapView({
   const { selected: sel, toggle, clear, nav } = useSelection(order)
 
   const selEntry = useMemo(
-    () => (sel ? (numbers.find((n) => n.num === sel) ?? null) : null),
+    () => (sel ? numbers.find((n) => n.num === sel) ?? null : null),
     [sel, numbers]
   )
 
@@ -122,7 +120,6 @@ function MapView({
         d={selEntry}
         bookmarks={bookmarks}
         onToggleBm={onToggleBm}
-        onEdit={onEditWord ? () => onEditWord(selEntry.num) : undefined}
       />
     </DetailSheet>
   ) : null
@@ -131,8 +128,8 @@ function MapView({
     repState === 'loading'
       ? '代表を読み込み中…'
       : repState === 'error'
-        ? '代表を読めないので人の 1 番手で表示中'
-        : null
+      ? '代表を読めないので人の 1 番手で表示中'
+      : null
 
   // 代表が確定していない番号の数 (タイル右上の印と同じ)
   const unconfirmed = order.filter(

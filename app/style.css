@@ -3,9 +3,7 @@
    local() で済みダウンロードしない */
 @font-face {
   font-family: 'Droid Sans Mono';
-  src:
-    local('Droid Sans Mono'),
-    local('DroidSansMono'),
+  src: local('Droid Sans Mono'), local('DroidSansMono'),
     url('./fonts/DroidSansMono.ttf') format('truetype');
   font-display: swap;
 }
@@ -48,8 +46,7 @@ body {
   color: var(--text);
   /* Windows では -apple-system / Helvetica Neue が無く、既定の日本語フォントに
      落ちて英数字の字形が崩れる。英数字は Segoe UI、かなは Yu Gothic UI / Meiryo */
-  font-family:
-    -apple-system, 'Helvetica Neue', 'Segoe UI', 'Hiragino Sans',
+  font-family: -apple-system, 'Helvetica Neue', 'Segoe UI', 'Hiragino Sans',
     'Yu Gothic UI', Meiryo, sans-serif;
   font-size: 14px;
   height: 100%;
@@ -241,9 +238,7 @@ body {
   color: var(--text2);
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    background 0.12s,
-    color 0.12s;
+  transition: background 0.12s, color 0.12s;
   -webkit-tap-highlight-color: transparent;
 }
 .ico:hover {
@@ -1273,180 +1268,6 @@ body {
   color: var(--accent);
   border-top-color: var(--accent);
 }
-.tag-empty {
-  padding: 16px 8px;
-  color: var(--text2);
-  text-align: center;
-}
-.tag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.tag-row {
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 8px;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.tag-row.active {
-  border-color: var(--accent);
-  background: var(--accent2);
-}
-.tag-name {
-  font-weight: 700;
-  color: var(--accent);
-}
-.tag-count {
-  font-family: var(--font-mono);
-  font-weight: 700;
-}
-.tag-meta {
-  grid-column: 1 / -1;
-  font-size: 11px;
-  color: var(--text2);
-}
-.tag-detail-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.tag-detail-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.tag-detail-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--accent);
-}
-.tag-detail-sub {
-  font-size: 12px;
-  color: var(--text2);
-}
-.tag-num-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.tag-num-chip {
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text);
-}
-.tag-occ-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.tag-occ-row {
-  display: grid;
-  grid-template-columns: 42px 28px 1fr;
-  gap: 6px 8px;
-  align-items: center;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
-}
-.tag-occ-row:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-.tag-occ-num {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--accent);
-}
-.tag-occ-cat {
-  font-size: 10px;
-  padding: 2px 4px;
-  border-radius: 4px;
-  text-align: center;
-  color: var(--text);
-  background: var(--surface2);
-}
-.tag-occ-cat.hito {
-  border: 1px solid #60a5fa44;
-}
-.tag-occ-cat.mono {
-  border: 1px solid #4ade8044;
-}
-.tag-occ-cat.gainen {
-  border: 1px solid #fbbf2444;
-}
-.tag-occ-base {
-  font-weight: 600;
-  color: var(--text);
-}
-.tag-occ-raw {
-  grid-column: 3;
-  font-size: 11px;
-  color: var(--text2);
-}
-/* 設定 > タグ (TagPanel)。.tag-row はグループ > タグ一覧と名前を共有しているので
-   tp- で上書きして、指で押しやすく読みやすい大きさにする */
-.tp-list .tag-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  min-height: 52px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.tp-list .tag-row.active {
-  border-color: var(--accent);
-  background: var(--accent2);
-}
-.tp-list .tag-name {
-  font-size: 17px;
-}
-.tp-list .tag-count {
-  font-size: 15px;
-}
-.tp-list .tag-meta {
-  font-size: 13px;
-}
-.tp-detail .tag-detail-title {
-  font-size: 22px;
-}
-.tp-detail .tag-detail-sub {
-  font-size: 14px;
-}
-.tp-detail .card-edit-label {
-  font-size: 14px;
-}
-.tp-detail .card-edit-row input {
-  font-size: 16px;
-  padding: 10px 12px;
-}
-.tp-detail .tag-num-chip {
-  font-size: 14px;
-  padding: 5px 10px;
-}
-.tp-detail .tag-occ-row {
-  grid-template-columns: 48px 32px 1fr;
-  font-size: 15px;
-}
-.tp-detail .tag-occ-cat {
-  font-size: 12px;
-}
-
 /* D3 (3桁テスト) */
 .d3-grid {
   display: grid;
@@ -5196,63 +5017,75 @@ button.activate-link {
 }
 
 /* --- Tab visibility settings --- */
-.tab-visibility-desc {
-  color: var(--text2);
-  font-size: 13px;
-  margin: 12px 12px 0;
-  line-height: 1.5;
+.tab-groups {
+  padding: 10px 12px;
 }
-.tab-visibility-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+/* --tone は組の色。見出しとアイコンだけに使い、名前は on/off で明暗を付ける */
+.tab-group.is-daily {
+  --tone: var(--accent);
+}
+.tab-group.is-subject {
+  --tone: #38bdf8;
+}
+.tab-group.is-other {
+  --tone: #94a3b8;
+}
+.tab-group-title {
+  color: var(--tone);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  margin: 0 2px 4px;
 }
 .tab-visibility-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  min-height: 46px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0;
   overflow: hidden;
 }
 .tab-visibility-row:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent2);
 }
-.tab-visibility-row.disabled {
-  opacity: 0.7;
-}
-.tab-visibility-label {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-}
-.tab-visibility-note {
-  display: block;
-  font-size: 12px;
-  color: var(--text2);
-  margin-top: 4px;
-}
 .tab-visibility-open {
   flex: 1;
+  min-width: 0;
   align-self: stretch;
-  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 0 0 9px;
   border: 0;
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
+.tab-visibility-open svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--tone);
+}
 .tab-visibility-open:focus-visible {
   outline: none;
 }
+.tab-visibility-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tab-visibility-row.off .tab-visibility-label {
+  color: var(--text2);
+}
 .toggle-switch {
   position: relative;
-  width: 48px;
-  height: 28px;
+  width: 36px;
+  height: 21px;
   background: var(--surface2);
   border-radius: 999px;
   cursor: pointer;
@@ -5260,7 +5093,13 @@ button.activate-link {
   transition: background 0.2s;
   flex-shrink: 0;
   padding: 0;
-  margin-right: 14px;
+  margin: 0 7px 0 4px;
+}
+/* 見た目は小さいまま、指で押せる範囲だけセルの高さまで広げる */
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  inset: -12px -7px;
 }
 .toggle-switch.on {
   background: var(--accent);
@@ -5271,17 +5110,17 @@ button.activate-link {
 }
 .toggle-knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 22px;
-  height: 22px;
+  top: 1px;
+  left: 1px;
+  width: 17px;
+  height: 17px;
   background: var(--text);
   border-radius: 50%;
   transition: transform 0.2s;
   display: block;
 }
 .toggle-switch.on .toggle-knob {
-  transform: translateX(20px);
+  transform: translateX(15px);
 }
 
 /* rankey (3桁の内訳記法)。記号ごとの色で質を読ませる。src/rankey.js 参照 */
@@ -6277,7 +6116,7 @@ button.is-failed {
   overflow-y: visible;
 }
 
-/* ===== group: number-misc (NumberTab / MapView / NumMapTab / TagPanel / RecallTab / CellWords) ===== */
+/* ===== group: number-misc (NumberTab / MapView / NumMapTab / RecallTab / CellWords) ===== */
 
 /* NumberTab: 絞り込み中の桁パターン (旧 .sticky-empty 内のインライン style) */
 .nt-filter-label {
@@ -6299,11 +6138,6 @@ button.is-failed {
   padding: 0;
   border-top: 0;
   background: none;
-}
-
-/* TagPanel: panel に入れた詳細カードの外側余白 (panel 自体は余白を持たない) */
-.tag-panel-detail {
-  padding: 8px;
 }
 
 /* RecallTab: 旧 .recall-split-detail の代わり。語の一覧は下から積むので
@@ -6499,9 +6333,7 @@ button.is-failed {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
 /* 溝の中の hover は文字色だけ (板が浮くのは選んだものだけにする) */
 .seg-opt:hover {
@@ -6513,9 +6345,7 @@ button.is-failed {
   background: var(--surface2);
   color: var(--text);
   font-weight: 700;
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 50%),
-    inset 0 0 0 1px var(--border);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 50%), inset 0 0 0 1px var(--border);
 }
 .seg-opt:focus-visible {
   outline: 2px solid var(--accent);
@@ -6842,9 +6672,7 @@ button.is-failed {
 .wl-img-btn.save-saved {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
-  transition:
-    box-shadow 0.4s,
-    border-color 0.4s;
+  transition: box-shadow 0.4s, border-color 0.4s;
 }
 .rep-card.save-error,
 .rp-row.save-error,
@@ -7157,7 +6985,7 @@ img[data-concept] {
   font: inherit;
   text-align: left;
 }
-/* 設定 > タグ の一覧はグループ画面のカードの小さい版。スマホで 5 列、名前と件数も縮める */
+/* タグ一覧の S はカードの小さい版。スマホで 5 列、名前と件数も縮める */
 .grid-up.md-grid.md-mini > * {
   flex-basis: min(96px, calc((100% - 4 * var(--gap)) / 5));
 }
@@ -7406,8 +7234,7 @@ img[data-concept] {
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   pointer-events: none;
   /* 三分割の線 (構図の目安) */
-  background-image:
-    linear-gradient(
+  background-image: linear-gradient(
       to right,
       transparent calc(33.33% - 0.5px),
       rgba(255, 255, 255, 0.35) calc(33.33% - 0.5px),

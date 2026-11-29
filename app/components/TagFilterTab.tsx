@@ -88,21 +88,15 @@ type TagListProps = {
   rows: TagRow[]
   onPick: (tag: string) => void
   isMini?: boolean
-  selectedTag?: string | null
 }
 
-// md カードの小さい版 (チップス)。設定 > タグ とタグ内の表示で共用する
+// md カードの小さい版 (チップス)。タグ一覧の S とタグ内の表示で共用する
 const gridClass = (isMini: boolean) =>
   'grid-up md-grid' + (isMini ? ' md-mini' : '')
 const gridGap = (isMini: boolean) => ({ '--gap': isMini ? '4px' : '6px' })
 
 // 番号の md カードと同じ並べ方。語の多いタグほど下 (親指側)
-export function TagList({
-  rows,
-  onPick,
-  isMini = false,
-  selectedTag = null,
-}: TagListProps) {
+function TagList({ rows, onPick, isMini = false }: TagListProps) {
   if (rows.length === 0)
     return <div class="screen-empty">該当するタグがありません</div>
   return (
@@ -115,7 +109,6 @@ export function TagList({
           short={row.name}
           count={row.count}
           cand={row.cand}
-          selected={selectedTag === row.tag}
           onSelect={() => onPick(row.tag)}
         />
       ))}
