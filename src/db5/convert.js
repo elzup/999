@@ -18,6 +18,7 @@ const ATTR_WORKS = [
 // ユーザーが決めた扱い (2026-11-29): 589 チャクチは作品を残す。632 むには身内と作品の別の word
 const SPLIT_BY_PEG = { 'dec:632': 'むに' }
 
+const ORDER_BASE = Date.parse('2026-01-01T00:00:00.000Z')
 const sha = (seed) => createHash('sha1').update(seed).digest('hex').slice(0, 12)
 const assignmentId = (pegId, category, wordId) =>
   `a_${sha(`${pegId}|${category}|${wordId}`)}`
@@ -422,7 +423,11 @@ export function convert(data, { hexRoles = {} } = {}) {
       peg_categories: pegCategories,
       works,
       words: words.map(({ from: _f, ...w }) => w),
-      assignments: assignments.map(({ image_url: _i, ...a }) => a),
+      assignments: assignments.map(({ image_url: _i, order_hint, ...a }) => ({
+        ...a,
+        // 登録した時刻の記録は無い。元の並び (枠の順) が残るように時刻を作る
+        created_at: new Date(ORDER_BASE + order_hint).toISOString(),
+      })),
       word_marks: wordMarks,
       assignment_marks: built.assignmentMarks,
       images: imaged.images,
