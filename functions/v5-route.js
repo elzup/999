@@ -95,6 +95,9 @@ const bad = (status, error) => reply(status, { ok: false, error })
 
 const viewOf = (view, tables, peg, cat) => ({
   ...view.pegView(tables, peg, cat),
+  categories: tables.peg_categories
+    .filter((r) => r.peg_id === peg)
+    .map((r) => r.category),
   bookmarked: tables.bookmarks.some((b) => b.peg_id === peg),
 })
 
