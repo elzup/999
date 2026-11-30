@@ -16,6 +16,7 @@ export function Segmented<Id extends string>({
   value,
   onChange,
   cols,
+  disabled,
 }: {
   /** 左に出す見出し。省略時は出さない */
   label?: string
@@ -26,6 +27,8 @@ export function Segmented<Id extends string>({
   onChange: (id: Id) => void
   /** 1 行に並べる数。省略時は全部を 1 行 */
   cols?: number
+  /** 今は切り替えられない (理由は呼ぶ側が近くに書く) */
+  disabled?: boolean
 }) {
   const seg = (
     <div
@@ -39,6 +42,7 @@ export function Segmented<Id extends string>({
           key={opt.id}
           type="button"
           role="radio"
+          disabled={disabled}
           aria-checked={value === opt.id}
           class={'seg-opt' + (value === opt.id ? ' active' : '')}
           onClick={() => onChange(opt.id)}

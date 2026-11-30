@@ -5236,6 +5236,17 @@ button.activate-link {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+/* 番号送り (− 076 ＋) はいちばん押すので大きくする。追加・保存は上の寸法のまま */
+.nd-step {
+  min-width: 64px;
+  min-height: 52px;
+  font-size: 26px;
+}
+.dock-bar .nd-jump {
+  width: 4.2em;
+  min-height: 52px;
+  font-size: 26px;
+}
 /* 閉じる・読み直すは枠も背景も持たない。編集の操作より目立たせない */
 .nd-ghost {
   padding: 6px 8px;
@@ -6575,6 +6586,83 @@ button.is-failed {
 .nd-move-btn:disabled,
 .nd-del:disabled {
   opacity: 0.4;
+}
+.nd-read-as {
+  font-family: var(--font-mono);
+  color: var(--text2);
+}
+.nd-menu {
+  position: relative;
+}
+.nd-menu > .nd-del.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.nd-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 13em;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.nd-menu-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.nd-menu-side small {
+  font-size: 11px;
+  color: var(--text2);
+}
+.seg-opt:disabled,
+.seg-opt:disabled:hover {
+  opacity: 0.4;
+  cursor: default;
+}
+.nd-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nd-menu-item:hover,
+.nd-menu-item:focus-visible {
+  color: var(--text);
+  background: var(--surface2);
+}
+.nd-menu-item.danger {
+  color: var(--bad);
+}
+.nd-menu-item.danger:hover,
+.nd-menu-item.danger:focus-visible {
+  color: var(--bad);
+  background: var(--surface2);
+}
+.nd-menu-item:disabled,
+.nd-menu-item:disabled:hover {
+  color: var(--text2);
+  background: transparent;
+  cursor: default;
+}
+.nd-menu-item small {
+  font-size: 11px;
+  color: var(--text2);
 }
 .nd-move {
   display: flex;

@@ -306,6 +306,30 @@ export function slotsFromRows(
 }
 
 /**
+ * 1 枠の語を、反対の側 (人 ⇄ 物) の末尾へ移した slots。移す先が埋まっていれば null。
+ * 語の欄 (画像・確定時点の語・タグ違いの画像) はそのまま運ぶ。代表と評価は値 (語 + よみ) で
+ * 持っているので付いて回り、画像の置き場はサーバが語とよみを突き合わせて動かす
+ */
+export function switchSideSlots(
+  rows: SlotRow[],
+  source: NumberDoc,
+  slot: string
+): Record<string, NumberSlot> | null {
+  const target = rows.find((row) => row.slot === slot)
+  if (!target) return null
+  const family = slot.startsWith('wm') ? 'wh' : 'wm'
+  const rest = slotsFromRows(
+    rows.filter((row) => row.slot !== slot),
+    source
+  )
+  const count = Object.keys(rest).filter((key) => key.startsWith(family)).length
+  if (count >= 3) return null
+  const moved = slotsFromRows([target], source)
+  const value = Object.values(moved)[0]
+  return value ? { ...rest, [`${family}${count + 1}`]: value } : null
+}
+
+/**
  * 保存済みの行に、未保存の編集を重ねた表示行。
  *
  * 保存済みスロットを走査するだけだと、«候補を追加» で作った新しいスロットの

@@ -137,6 +137,7 @@ function DateTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
     <DetailSheet nav={nav} onClose={() => setSelected(null)}>
       <NumDetailPanel
         d={selectedDay.entry}
+        readAs="date"
         bookmarks={bookmarks}
         onToggleBm={onToggleBm}
       />

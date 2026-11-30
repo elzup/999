@@ -53,3 +53,16 @@ export function buildDateEntries(
     entry: byNum.get(dd.key) ?? emptyEntry(dd.key),
   }))
 }
+
+/** 番号の見出しを何として見せるか。開いた元の画面が指定する */
+export type ReadAs = 'date' | 'time'
+
+/**
+ * 番号の見出しの表記。指定が無ければ数字のまま、日付は MM-DD、時刻は HH:mm。
+ * 3 桁は 1 桁の月・時 (123 → 01-23 / 01:23)、4 桁は 2 桁の月・時
+ */
+export function headingOf(key: string, readAs?: ReadAs): string {
+  if (!readAs) return key
+  const head = key.slice(0, -2).padStart(2, '0')
+  return head + (readAs === 'date' ? '-' : ':') + key.slice(-2)
+}

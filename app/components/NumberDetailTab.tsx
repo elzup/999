@@ -6,6 +6,8 @@
 // 操作を 1 番号ぶんの 1 画面に集める。読み書きは numbers/{num} だけを見る。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { headingOf, type ReadAs } from '../lib/dateKeys'
+import { Segmented } from './Segmented'
 import { fetchNumber, type PatchOp } from '../lib/numberApi'
 import {
   applyDraftEdit,
@@ -22,6 +24,7 @@ import {
   repStatus,
   repPickOp,
   slotRows,
+  switchSideSlots,
   slotsFromRows,
   splitRows,
   type SlotRow,
@@ -96,6 +99,7 @@ const saveClass = (mark?: SaveMark) => (mark ? ' save-' + mark : '')
 const NOTICE_MS = 2000
 
 export default function NumberDetailTab({
+  readAs,
   token,
   initialNum = '000',
   focusSlot,
@@ -103,6 +107,8 @@ export default function NumberDetailTab({
   rules,
   onClose,
 }: {
+  /** 日付・時刻の画面から開いたとき、その表記を番号の横に出す */
+  readAs?: ReadAs
   token: string
   /** 読みルール。かなが番号の読みになっているかの確認と、付け替え先の提案に使う */
   rules?: RulesData
@@ -399,6 +405,29 @@ export default function NumberDetailTab({
               setMoving((prev) => (prev === card.key ? null : card.key))
             }
             onMove={(to) => moveWord(row, to)}
+            switchTo={
+              switchSideSlots(rows, doc, row.slot)
+                ? row.slot.startsWith('wm')
+                  ? '人'
+                  : '物'
+                : null
+            }
+            onSwitchSide={() => {
+              if (imageBusy) {
+                setNote(IMAGE_BUSY)
+                return
+              }
+              const slots = switchSideSlots(rows, doc, row.slot)
+              if (!slots) return
+              const side = row.slot.startsWith('wm') ? '人' : '物'
+              // slots は最終形を送るので、他の枠の未保存の編集も一緒に保存される
+              sendAll(
+                [{ op: 'slots', slots }],
+                dirty
+                  ? `${side}に変え、未保存の変更も保存しました`
+                  : `${side}に変えました`
+              )
+            }}
             focused={
               card.slot === focusSlot &&
               cards.find((c) => c.slot === card.slot) === card
@@ -524,6 +553,9 @@ export default function NumberDetailTab({
         <button class="nd-step" onClick={() => step(1)} aria-label="次の番号">
           ＋
         </button>
+        {readAs ? (
+          <span class="nd-read-as">{headingOf(num, readAs)}</span>
+        ) : null}
         {/* 詳細カードの ★ と同じブックマーク (キーも同じ n:番号) */}
         {ctx?.onToggleBm ? (
           <button
@@ -666,6 +698,8 @@ function SlotCard({
   moveOpen,
   onToggleMove,
   onMove,
+  switchTo,
+  onSwitchSide,
   focused,
   repMark,
   rateMark,
@@ -697,6 +731,9 @@ function SlotCard({
   moveOpen: boolean
   onToggleMove: () => void
   onMove: (to: string) => void
+  /** 人 ⇄ 物 の切り替え先。反対の側が埋まっていれば null */
+  switchTo: '人' | '物' | null
+  onSwitchSide: () => void
   focused: boolean
   /** 保存の状態 (黄 = 保存待ち / 緑 = 保存済み / 赤 = 失敗)。押せなくはしない */
   repMark?: SaveMark
@@ -736,7 +773,7 @@ function SlotCard({
   const graded = row.rankey
     ? grade(num, row.kana, row.rankey, /#g\b/.test(row.word))
     : null
-  // タグ違いのカードは枠ごと移すと他のタグの語まで動くので、ここからは移さない
+  // タグ違いのカードは枠ごと移すと他のタグの語まで動くので、ここからは移さない (⚠ の目印から開くとき)
   const canMove = !pending && !row.variant && !imageBusy
   // 選び直した画像は配信データにまだ無いので、詳細の語の行と同じく override で見せる。
   // タグ違いのカードは «旧スロット#タグ» の枠の画像 (枠の画像とは別物)
@@ -857,32 +894,39 @@ function SlotCard({
             onInput={(event) => onEdit({ kana: event.currentTarget.value })}
           />
         </div>
-        <button
-          class={'nd-del nd-move-btn' + (moveOpen ? ' on' : '')}
-          disabled={!canMove}
-          onClick={onToggleMove}
-          aria-expanded={moveOpen}
-          title={
+        <CardMenu
+          side={row.slot.startsWith('wm') ? 'm' : 'h'}
+          // 切り替えられないときは、理由をセグメントの下に出す
+          sideWhy={
             row.variant
-              ? 'タグ違いの語は移せません (枠ごと移すと他のタグの語も動く)'
-              : imageBusy
-              ? '画像の保存を送り終えると移せます'
+              ? 'タグ違いの語は変えられません'
               : pending
-              ? '保存してから移せます'
-              : '別の番号へ移す'
+                ? '保存してから変えられます'
+                : !switchTo
+                  ? '反対の側が埋まっています'
+                  : null
           }
-        >
-          ⇄
-        </button>
-        <button
-          class="nd-del"
-          onClick={onDelete}
-          title={
-            row.variant ? `#${row.variant} の語だけ外す` : 'この候補を削除'
-          }
-        >
-          ×
-        </button>
+          onSwitchSide={onSwitchSide}
+          items={[
+            {
+              label: '別の番号へ移す',
+              why: row.variant
+                ? 'タグ違いの語は移せません'
+                : imageBusy
+                  ? '画像の保存を送り終えると移せます'
+                  : pending
+                    ? '保存してから移せます'
+                    : null,
+              onSelect: onToggleMove,
+            },
+            {
+              label: row.variant ? `#${row.variant} の語を外す` : '削除',
+              why: null,
+              danger: true,
+              onSelect: onDelete,
+            },
+          ]}
+        />
       </div>
       <TagRow
         word={row.word}
@@ -950,6 +994,102 @@ function SlotCard({
         )}
       </div>
     </li>
+  )
+}
+
+type MenuItem = {
+  label: string
+  /** 選べない理由。null なら選べる */
+  why: string | null
+  danger?: boolean
+  onSelect: () => void
+}
+
+/** たまにしか使わない操作をまとめる «⋯»。外を押すか Esc で閉じる */
+function CardMenu({
+  side,
+  sideWhy,
+  onSwitchSide,
+  items,
+}: {
+  /** 今の側。h = 人 (wh)、m = 物 (wm) */
+  side: 'h' | 'm'
+  sideWhy: string | null
+  onSwitchSide: () => void
+  items: MenuItem[]
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return
+      if (
+        event.type === 'pointerdown' &&
+        box.current?.contains(event.target as Node)
+      )
+        return
+      setIsOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [isOpen])
+
+  return (
+    <div class="nd-menu" ref={box}>
+      <button
+        type="button"
+        class={'nd-del' + (isOpen ? ' on' : '')}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label="その他の操作"
+        title="その他の操作"
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        ⋯
+      </button>
+      {isOpen ? (
+        <div class="nd-menu-pop" role="menu">
+          <div class="nd-menu-side">
+            <Segmented
+              ariaLabel="人か物か"
+              options={[
+                { id: 'h', label: '人' },
+                { id: 'm', label: '物' },
+              ]}
+              value={side}
+              disabled={sideWhy !== null}
+              onChange={(next) => {
+                if (next === side) return
+                setIsOpen(false)
+                onSwitchSide()
+              }}
+            />
+            {sideWhy ? <small>{sideWhy}</small> : null}
+          </div>
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              class={'nd-menu-item' + (item.danger ? ' danger' : '')}
+              disabled={item.why !== null}
+              onClick={() => {
+                setIsOpen(false)
+                item.onSelect()
+              }}
+            >
+              {item.label}
+              {item.why ? <small>{item.why}</small> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }
 

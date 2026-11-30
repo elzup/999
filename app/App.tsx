@@ -30,6 +30,7 @@ import {
   yearDeck,
 } from './components/slideDecks'
 import NumberDetailTab from './components/NumberDetailTab'
+import type { ReadAs } from './lib/dateKeys'
 import LockedScreen from './components/LockedScreen'
 import { consumeEditorTokenFromUrl } from './lib/editorAuth'
 import { refreshSessionToken } from './lib/passkeyApi'
@@ -273,10 +274,12 @@ export function App() {
   const [overlayEdit, setOverlayEdit] = useState<{
     num: string
     slot?: string
+    readAs?: ReadAs
   } | null>(null)
   const overlayEditNum = overlayEdit?.num ?? null
   const openOverlayEditor = useCallback(
-    (num: string, slot?: string) => setOverlayEdit({ num, slot }),
+    (num: string, slot?: string, readAs?: ReadAs) =>
+      setOverlayEdit({ num, slot, readAs }),
     []
   )
   // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードはストアから読む: symbolStore.ts)。
@@ -474,6 +477,7 @@ export function App() {
                   token={token}
                   initialNum={overlayEditNum}
                   focusSlot={overlayEdit?.slot}
+                  readAs={overlayEdit?.readAs}
                   numbers={data.numbers}
                   rules={data.rules}
                   onClose={closeOverlayEditor}

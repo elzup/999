@@ -29,6 +29,7 @@ import {
 } from '../lib/imagePicker'
 import ImagePickerSheet from './ImagePickerSheet'
 import TierCover from './TierCover'
+import { headingOf, type ReadAs } from '../lib/dateKeys'
 
 type Props = {
   d: NumberEntry
@@ -40,6 +41,8 @@ type Props = {
    * openEditor (今のタブに重ねて開く) を使うので、どのタブでも鉛筆が出る
    */
   onEdit?: () => void
+  /** 日付・時刻の画面から開いたとき、見出しをその表記にする */
+  readAs?: ReadAs
 }
 
 type WordRow = {
@@ -235,7 +238,9 @@ function NumDetailPanel(props: Props) {
   const tagNames = useLongTagNames()
   const bookmarks = props.bookmarks ?? ctx?.bookmarks
   const onToggleBm = props.onToggleBm ?? ctx?.onToggleBm
-  const onEdit = props.onEdit ?? (ctx ? () => ctx.openEditor(d.num) : undefined)
+  const onEdit =
+    props.onEdit ??
+    (ctx ? () => ctx.openEditor(d.num, undefined, props.readAs) : undefined)
   const bmKey = 'n:' + d.num
   const isBm = bookmarks ? bookmarks.has(bmKey) : false
   // 代表①② と確定状態 (編集画面で選ぶもの)。読めるまでは枠の順で出す
@@ -285,7 +290,7 @@ function NumDetailPanel(props: Props) {
       <div class="detail-row1">
         {/* 番号の下に代表の確定状態。編集画面の代表欄と同じ文言・色 */}
         <div class="detail-idcol">
-          <span class="detail-id">{d.num}</span>
+          <span class="detail-id">{headingOf(d.num, props.readAs)}</span>
           {rep ? (
             <span class={'detail-rep ' + rep.status}>
               {REP_STATUS_LABEL[rep.status]}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { headingOf } from '../lib/dateKeys'
 import type { NumberDoc } from '../lib/numberApi'
 import {
   applyDraftEdit,
@@ -14,6 +15,7 @@ import {
   ratingOf,
   repRankOf,
   slotRows,
+  switchSideSlots,
   slotsFromRows,
   swapRepPicks,
   setRepPick,
@@ -631,5 +633,46 @@ describe('carryOverOps', () => {
 
   it('変えていなければ何も送らない', () => {
     expect(carryOverOps(base, rows('鯉'))).toEqual([])
+  })
+})
+
+describe('switchSideSlots (人 ⇄ 物)', () => {
+  const doc = {
+    num: '100',
+    slots: {
+      wh1: { word: 'トマス', kana: 'とます', imageUrl: 'u1' },
+      wh2: { word: 'いま', kana: 'いま', imageUrl: '' },
+      wm1: { word: 'イオン', kana: 'いおん', imageUrl: 'u3' },
+    },
+  }
+
+  it('反対の側の末尾へ画像ごと移し、元の側は詰める', () => {
+    expect(switchSideSlots(slotRows(doc), doc, 'wh1')).toEqual({
+      wh1: { word: 'いま', kana: 'いま', imageUrl: '' },
+      wm1: { word: 'イオン', kana: 'いおん', imageUrl: 'u3' },
+      wm2: { word: 'トマス', kana: 'とます', imageUrl: 'u1' },
+    })
+  })
+
+  it('反対の側が 3 つ埋まっていれば移さない', () => {
+    const full = {
+      num: '100',
+      slots: {
+        ...doc.slots,
+        wm2: { word: 'b', kana: 'b', imageUrl: '' },
+        wm3: { word: 'c', kana: 'c', imageUrl: '' },
+      },
+    }
+    expect(switchSideSlots(slotRows(full), full, 'wh1')).toBeNull()
+  })
+})
+
+describe('headingOf (番号の見出し)', () => {
+  it('指定が無ければ数字、日付は MM-DD、時刻は HH:mm', () => {
+    expect(headingOf('123')).toBe('123')
+    expect(headingOf('123', 'date')).toBe('01-23')
+    expect(headingOf('1230', 'date')).toBe('12-30')
+    expect(headingOf('123', 'time')).toBe('01:23')
+    expect(headingOf('1105', 'time')).toBe('11:05')
   })
 })
