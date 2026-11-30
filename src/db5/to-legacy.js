@@ -1,6 +1,11 @@
 // 新しい表 → 今の形 (記号 / 語)。画面と API を変えずに読み先だけ移すための層 (convert.js の逆向き)。
-// 並びは合意どおり 代表の順位 → 評価 → 登録順 で決め直し、欄の位置は保存しない
-import { byOrder } from './view.js'
+// 欄の位置は保存しない。今の形の並び (枠の順) は登録順で決める。
+// 代表・評価で並べ直すと、代表を選ぶたびに枠がずれ、押した語が別の位置へ動いて見える
+// (代表 → 評価 → 登録順 の並びは新しい画面 (view.js の pegView) だけで使う)
+
+const byCreated = (a, b) =>
+  String(a.created_at).localeCompare(String(b.created_at)) ||
+  a.id.localeCompare(b.id)
 
 const LEGACY_ROLE = { person: 'person', object: 'thing', action: 'action' }
 const ATTR_CODES = new Set(['g', 'i'])
@@ -59,7 +64,7 @@ export function toLegacyWords(t) {
 function linksOf(rows, symbolId, words, roles, marks) {
   const counts = new Map()
   const isHex = symbolId.startsWith('hex:')
-  return [...rows].sort(byOrder).map((a) => {
+  return [...rows].sort(byCreated).map((a) => {
     const role = isHex ? 'hex' : LEGACY_ROLE[roles.get(a.word_id)]
     const order = counts.get(role) ?? 0
     counts.set(role, order + 1)

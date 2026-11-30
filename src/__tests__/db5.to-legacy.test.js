@@ -52,10 +52,10 @@ describe('番号の文書', () => {
     symbols.find((s) => s.id === 'num:009'),
     words
   )
-  it('作品タグ付きの表記と、代表を先頭にした並びになる', () => {
+  it('作品タグ付きの表記と、登録順の並びになる (代表を選んでも枠は動かない)', () => {
     expect(doc.hito).toBe('真姫#ml')
-    expect(doc.mono).toBe('薪,木')
-    expect(doc.slots.wm1.word).toBe('薪')
+    expect(doc.mono).toBe('木,薪')
+    expect(doc.slots.wm2.word).toBe('薪')
   })
   it('代表と確定の印が残る', () => {
     expect(doc.rep.confirmed).toBe(true)
