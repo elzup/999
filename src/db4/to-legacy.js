@@ -21,11 +21,11 @@ function refOf(items, wordId, wordsById) {
   // 出典 2 つの項目の 1 語を指す代表は、その 1 語分の表記で返す (P7-4)
   const w =
     item.links.length > 1
-      ? variantOf(
+      ? (variantOf(
           item,
           item.links.find((l) => l.wordId === wordId),
           wordsById
-        ) ?? item.notation
+        ) ?? item.notation)
       : item.notation
   return { ...(item.kana !== undefined ? { k: item.kana } : {}), w }
 }
@@ -62,10 +62,8 @@ function sideOf(symbol, items, { role, prefix }, wordsById) {
         {
           word: item?.notation ?? '',
           kana: item?.kana ?? kana?.kana ?? '',
-          ...(first &&
-          ('imageUrl' in first || wordsById?.[first.wordId]?.imageUrl)
-            ? { imageUrl: imageOf(first, wordsById) }
-            : {}),
+          // 検証 (validateNumberDoc) が枠ごとに string を要求する。画像が無ければ空文字
+          imageUrl: (first && imageOf(first, wordsById)) ?? '',
           ...(first?.slotExtras ?? kana?.slotExtras ?? {}),
         },
       ],

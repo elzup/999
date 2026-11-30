@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { toNumberDoc } from '../db4/to-legacy.js'
 import { convert } from '../db5/convert.js'
+import { validateNumberDoc } from '../firestore/number-doc.js'
 import { legacySymbolId, toLegacySymbols } from '../db5/to-legacy.js'
 
 const word = (docId, text, extra = {}) => ({
@@ -60,5 +61,11 @@ describe('番号の文書', () => {
     expect(doc.rep.confirmed).toBe(true)
     expect(doc.rep.picks).toHaveLength(1)
     expect(doc.rep.picks[0].w).toBe('薪')
+  })
+  it('画像の無い語の枠も imageUrl を空文字で持ち、保存前の検証を通る', () => {
+    expect(doc.slots.wm2.imageUrl).toBe('')
+    expect(validateNumberDoc('009', { ...doc, source: 'console' })).toEqual({
+      ok: true,
+    })
   })
 })
