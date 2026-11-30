@@ -6,7 +6,9 @@
 // 入力: .metarc/rankey-catalog.data.json (DB の語。scripts/rankey-catalog.mjs --db で作る)
 //       functions/private/data.json (rules と 概念タグ #g)
 // 型の並びは .metarc/score-order.html v11 (D-0131) の 20 項目。点はまだ付けず、順位で比べる (仮)
+// patternsOf / better は tier-score skill (.claude/skills/tier-score) も import する
 import { readFileSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { rankey } from '../src/rankey.js'
 
 /** 型の並び (上ほど良い)。D-0126〜D-0131 */
@@ -32,6 +34,34 @@ export const ORDER = [
   ['omit', '語中の長音・撥音・直音を読まない'],
   ['concept', '概念タグの語'],
 ]
+
+/**
+ * 型の呼び名 (D-0233)。«[ww] パターン» のように呼び、順位の番号では呼ばない。
+ * rankey の記号 (src/rankey.js の冒頭) で表せるものはその記号、rankey では別の型と同じ記号になって
+ * 番号の形でしか分かれないものだけ用語を当てる。[|n] は余りが ん か ー だけ (接尾 n / -)
+ */
+export const PATTERN_KEY = {
+  double: 'ww',
+  zeroDouble: '先頭桁 00 直音',
+  youon: 'x',
+  sokuon: 't',
+  zeroFill: '__',
+  zeroXY: '_',
+  regular3: 'AAA',
+  sokuon2: 'tw',
+  jiDouble: '6X ジ拗音',
+  restSoft: '|n',
+  mix: '|m',
+  rest1: '|.',
+  omitSokuon: '!ｯ',
+  rest2: '|..',
+  zeroRead: '先頭桁 0 読み',
+  zeroHalf: '先頭桁 00 片省略',
+  halfOverflow: 'v',
+  half: 'h',
+  omit: '!',
+  concept: 'g',
+}
 const RANK = Object.fromEntries(ORDER.map(([id], i) => [id, i + 1]))
 const TIER_PT = { A: 1, B: 0.8, C: 0.6 }
 const MAX_IDEAS = 8
@@ -84,8 +114,9 @@ export function patternsOf(num, kana, rk, isConcept) {
   if (zeros === 1) hits.add(num[1] === '0' ? 'zeroHalf' : 'zeroXY')
   if (num[0] === '0' && zeros === 0 && toks[0]?.kind === 'single')
     hits.add('zeroRead')
+  // 1 桁 × 桁数ぶんの拍。時刻の 4 桁 (1259) も同じ型に数える (3 桁の番号では従来どおり 3)
   if (
-    toks.length === 3 &&
+    toks.length === num.length &&
     toks.every((t) => t.kind === 'single') &&
     num[0] !== '0'
   )
@@ -107,7 +138,7 @@ export function patternsOf(num, kana, rk, isConcept) {
 }
 
 /** 良い方が先: 一番悪い型が上 → 1 桁の拍の格が高い → 拍が少ない */
-const better = (a, b) =>
+export const better = (a, b) =>
   a.worst - b.worst ||
   b.tier - a.tier ||
   [...a.kana].length - [...b.kana].length
@@ -196,7 +227,7 @@ function main() {
   const html = tpl.replace(
     '/*@@DATA@@*/',
     () =>
-      `const ORDER = ${JSON.stringify(ORDER)}\nconst LIST = ${JSON.stringify(list)}\nconst GRID = ${JSON.stringify(grid)}\nconst BUILT = ${JSON.stringify(new Date().toISOString().slice(0, 16))}`
+      `const ORDER = ${JSON.stringify(ORDER)}\nconst PATTERN_KEY = ${JSON.stringify(PATTERN_KEY)}\nconst LIST = ${JSON.stringify(list)}\nconst GRID = ${JSON.stringify(grid)}\nconst BUILT = ${JSON.stringify(new Date().toISOString().slice(0, 16))}`
   )
   writeFileSync('.metarc/worst-rank.html', html)
   const c = [0, 1, 2, 3].map((f) => list.filter((r) => r.fill === f).length)
@@ -205,4 +236,5 @@ function main() {
   )
 }
 
-main()
+// import されたとき (tier-score) は判定関数だけ使うので、ページは作らない
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main()

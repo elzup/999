@@ -146,12 +146,13 @@ function skipsOf(kana) {
  * @param {string} kana 読み
  * @param {string} _num 3桁の番号 (使わない。D-0118 からよみの記法だけで決める。呼び出し側の形を保つため残す)
  * @param {string} word 語 (余りの算出用。省略可)
+ * @param {number} target 本体の桁数。時刻の 4 桁 (12:59 = 1259) を読むときだけ 4 にする
  */
-export function rankey(kana, _num, word = '') {
+export function rankey(kana, _num, word = '', target = TARGET) {
   let omitAt = -1
   let detail
   try {
-    detail = score(kana, TARGET)
+    detail = score(kana, target)
   } catch {
     return null
   }
@@ -199,14 +200,14 @@ export function rankey(kana, _num, word = '') {
   }
 
   // 先頭0の省略: 3桁に足りない分を _ で埋める
-  const shortBy = TARGET - detail.digits.length
+  const shortBy = target - detail.digits.length
   const head = shortBy > 0 ? '_'.repeat(shortBy) : ''
 
   // 3 桁 + 3 桁の中に置いた省略記号の数までが本体
   let width = 0
   let bodyLen = 0
   for (const mark of marks) {
-    if (width >= TARGET && mark !== '!') break
+    if (width >= target && mark !== '!') break
     if (mark !== '!') width += 1
     bodyLen += 1
   }

@@ -292,7 +292,8 @@
         font-family: var(--mono);
         font-size: 10px;
         color: var(--text2);
-        width: 2.4em;
+        min-width: 2.4em;
+        margin-right: 4px;
       }
       @media (max-width: 520px) {
         summary {
@@ -310,8 +311,8 @@
       <p class="lead">
         番号を悪い順に並べています。開くと、ティアカバーの格子
         (登録語の通るマス)
-        と、表から作った良い当て方が出ます。語の良し悪しは、その語に当たる型のうち一番悪い型の順位で比べます
-        (並べ替えページの 20 項目、D-0131)。順位が同じなら、1 桁の拍の格 (core 1
+        と、表から作った良い当て方が出ます。語の良し悪しは、その語に当たる型のうち一番悪い型で比べます
+        (並べ替えページの 20 項目の並び、D-0131。型は [ww] のような呼び名で書く: D-0233)。一番悪い型が同じなら、1 桁の拍の格 (core 1
         / sub 0.8 / bad 0.6 の平均)
         が高い方を良いとします。点はまだ付けていないので仮の並びです。<span
           class="tagm"
@@ -346,7 +347,7 @@
     <script>
       /*@@DATA@@*/
       const NAME = Object.fromEntries(
-        ORDER.map(([id, name], i) => [id, `${i + 1}. ${name}`])
+        ORDER.map(([id, name]) => [id, `[${PATTERN_KEY[id]}] ${name}`])
       )
       const FILL = ['語なし', '人だけ', '物だけ', '両方']
       const esc = (s) =>
@@ -451,11 +452,11 @@
 
       function itemList(items, withKind) {
         if (!items.length) return '<p class="lead">なし</p>'
-        return `<ul class="items">${items.map((w) => `<li><span class="rankno">${w.worst}</span>${withKind ? `<span class="tag${w.kind}">${w.kind === 'm' ? '物' : '人'}</span>` : ''}<b>${esc(w.word ?? w.kana)}</b>${w.word ? ` <span class="k">${esc(w.kana)}</span>` : ''} <span class="rk">${esc(w.rk)}</span> <span class="pat">${w.ids.map((id) => esc(NAME[id])).join(' · ')} / 格 ${w.tier}</span></li>`).join('')}</ul>`
+        return `<ul class="items">${items.map((w) => `<li><span class="rankno">${esc(`[${PATTERN_KEY[w.ids.at(-1) ?? 'double']}]`)}</span>${withKind ? `<span class="tag${w.kind}">${w.kind === 'm' ? '物' : '人'}</span>` : ''}<b>${esc(w.word ?? w.kana)}</b>${w.word ? ` <span class="k">${esc(w.kana)}</span>` : ''} <span class="rk">${esc(w.rk)}</span> <span class="pat">${w.ids.map((id) => esc(NAME[id])).join(' · ')} / 格 ${w.tier}</span></li>`).join('')}</ul>`
       }
 
       function detail(r) {
-        return `<div class="detail"><h3>ティアカバー</h3>${coverTable(r)}<h3>登録語 (良い順。左の数字は一番悪い型の順位)</h3>${itemList(r.words, true)}<h3>良い当て方 (表から作った読み。語ではない)</h3>${itemList(
+        return `<div class="detail"><h3>ティアカバー</h3>${coverTable(r)}<h3>登録語 (良い順。左は一番悪い型)</h3>${itemList(r.words, true)}<h3>良い当て方 (表から作った読み。語ではない)</h3>${itemList(
           r.ideas.map((x) => ({ ...x, word: null })),
           false
         )}</div>`
