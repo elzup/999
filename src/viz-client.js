@@ -800,17 +800,11 @@ function DigitKanaAllocBar({ alloc, digit, label, colorMap }) {
   const kanaMap = alloc[digit] || {}
   const entries = Object.entries(kanaMap).sort((a, b) => b[1] - a[1])
   const total = entries.reduce((s, [, c]) => s + c, 0)
-  if (total === 0)
-    return html`
-      <div className="da-bar-row">
-        <span className="da-pos-label">${label}</span>
-        <div className="da-stacked-bg"><div className="da-empty">-</div></div>
-      </div>
-    `
   return html`
-    <div className="da-bar-row">
-      <span className="da-pos-label">${label}</span>
+    <div className="da-bar-col">
+      <span className="da-bar-total">${total || '\u00a0'}</span>
       <div className="da-stacked-bg">
+        ${total === 0 && html`<div className="da-empty">-</div>`}
         ${entries.map(([kana, cnt]) => {
           const pct = (cnt / total) * 100
           const color = colorMap[kana] || '#555'
@@ -818,17 +812,18 @@ function DigitKanaAllocBar({ alloc, digit, label, colorMap }) {
             <div
               className="da-seg"
               key=${kana}
-              style=${{ width: pct + '%', background: color }}
+              style=${{ height: pct + '%', background: color }}
               title=${kana + ' ' + cnt + ' (' + pct.toFixed(0) + '%)'}
             >
               <span className="da-seg-label"
-                >${pct >= 10 ? kana : ''}${pct >= 24 ? ' ' + cnt : ''}</span
+                >${pct >= 7 ? kana : ''}${pct >= 14 &&
+                html`<span className="da-seg-cnt">${cnt}</span>`}</span
               >
             </div>
           `
         })}
       </div>
-      <span className="da-bar-total">${total}</span>
+      <span className="da-pos-label">${label}</span>
     </div>
   `
 }

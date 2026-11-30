@@ -655,38 +655,34 @@ h2 {
 }
 
 /* Digit Kana Allocation */
+/* 数字ごとに1カード。百・十・一を縦の積み上げ棒として XYZ の順に横へ並べる */
 .digit-alloc-wrap {
   margin: 16px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 16px 12px;
 }
 .da-digit-group {
   display: flex;
-  gap: 10px;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 .da-digit-label {
   font-size: 20px;
   font-weight: bold;
   color: #fff;
-  width: 28px;
   text-align: center;
-  flex-shrink: 0;
 }
 .da-digit-bars {
-  flex: 1;
-  min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 4px;
 }
 .da-digit-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  width: 140px;
-  flex-shrink: 0;
+  gap: 2px 6px;
   font-size: 12px;
 }
 .da-legend-item {
@@ -701,35 +697,33 @@ h2 {
   border-radius: 2px;
   display: inline-block;
 }
-.da-bar-row {
+.da-bar-col {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
   min-width: 0;
 }
 .da-pos-label {
-  width: 16px;
   text-align: center;
   color: #888;
   font-size: 13px;
   font-weight: bold;
-  flex-shrink: 0;
 }
 .da-stacked-bg {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
+  height: 220px;
   background: #15171e;
   border-radius: 4px;
   display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 .da-seg {
-  height: 100%;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 1px;
+  min-height: 1px;
   cursor: default;
   transition: opacity 0.15s;
 }
@@ -739,23 +733,27 @@ h2 {
 .da-seg-label {
   font-size: 11px;
   font-weight: bold;
+  line-height: 1.15;
   color: #000;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: clip;
+}
+.da-seg-cnt {
+  display: block;
+  font-size: 10px;
+  font-weight: normal;
 }
 .da-bar-total {
   color: #888;
-  font-size: 12px;
-  width: 28px;
-  flex-shrink: 0;
+  font-size: 11px;
+  text-align: center;
 }
 .da-empty {
   color: #444;
   text-align: center;
   font-size: 13px;
-  line-height: 32px;
-  width: 100%;
+  margin: auto;
 }
 
 /* ─── Rule Violations ─── */
@@ -884,10 +882,5 @@ h2 {
   }
   .rule-columns {
     gap: 16px;
-  }
-  /* 3本横並びだとバーが細すぎるので縦積みに戻す */
-  .da-digit-bars {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
   }
 }
