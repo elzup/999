@@ -796,9 +796,14 @@ const DA_COLORS = [
   '#e879f9', '#67e8f9', '#fca5a5', '#bef264', '#fdba74',
 ]
 
-function DigitKanaAllocBar({ alloc, digit, label, colorMap }) {
+const DA_TIER_ORDER = ['core', 'sub', 'bad']
+
+function DigitKanaAllocBar({ alloc, digit, label, colorMap, order }) {
   const kanaMap = alloc[digit] || {}
-  const entries = Object.entries(kanaMap).sort((a, b) => b[1] - a[1])
+  // 3 本とも同じ並び (tier 順) で積む
+  const entries = order
+    .filter((kana) => kanaMap[kana] > 0)
+    .map((kana) => [kana, kanaMap[kana]])
   const total = entries.reduce((s, [, c]) => s + c, 0)
   return html`
     <div className="da-bar-col">
@@ -829,6 +834,7 @@ function DigitKanaAllocBar({ alloc, digit, label, colorMap }) {
 
 function DigitKanaAlloc({ ruleStats }) {
   const allocAll = ruleStats.digitKanaAlloc || []
+  const kanaTier = ruleStats.kanaTier || {}
   const posLabels = ['百', '十', '一']
 
   // 数字ごとに全桁のかなを集約し、固定色マップを作成
@@ -841,19 +847,26 @@ function DigitKanaAlloc({ ruleStats }) {
           merged[kana] = (merged[kana] || 0) + cnt
         }
       }
-      const sorted = Object.entries(merged).sort((a, b) => b[1] - a[1])
+      // 表の tier 順 (core → sub → bad → 1 桁表に無いかな)、同じ tier 内は多い順
+      const rank = (kana) => {
+        const i = DA_TIER_ORDER.indexOf(kanaTier[kana])
+        return i < 0 ? DA_TIER_ORDER.length : i
+      }
+      const sorted = Object.entries(merged).sort(
+        (a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]
+      )
       const colorMap = {}
       sorted.forEach(([kana], i) => {
         colorMap[kana] = DA_COLORS[i % DA_COLORS.length]
       })
-      return { colorMap, legend: sorted }
+      return { colorMap, legend: sorted, order: sorted.map(([kana]) => kana) }
     })
-  }, [allocAll])
+  }, [allocAll, kanaTier])
 
   return html`
     <div className="digit-alloc-wrap">
       ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => {
-        const { colorMap, legend } = digitColorMaps[digit]
+        const { colorMap, legend, order } = digitColorMaps[digit]
         return html`
           <div className="da-digit-group" key=${digit}>
             <div className="da-digit-label">${digit}</div>
@@ -866,6 +879,7 @@ function DigitKanaAlloc({ ruleStats }) {
                     digit=${digit}
                     label=${label}
                     colorMap=${colorMap}
+                    order=${order}
                   />
                 `
               )}

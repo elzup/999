@@ -8,7 +8,7 @@ import {
   isKanaOnly,
   normalizeForCompare,
 } from './words.js'
-import { scoreWithLabel } from './scorer.js'
+import { scoreWithLabel, getTier } from './scorer.js'
 import { kataToHira } from './table.js'
 import { tokenLabel } from './firestore/app-entry.js'
 
@@ -197,6 +197,18 @@ function buildData(filename = 'words.tsv') {
     return row
   })
 
+  // 割り当て図を表の tier 順 (core → sub → bad) に並べるための かな→tier。
+  // 2 文字の読みなど 1 桁表に無いかなは入れない (図では末尾に回る)
+  const kanaTier = {}
+  for (const digits of digitKanaAlloc) {
+    for (const alloc of Object.values(digits)) {
+      for (const kana of Object.keys(alloc)) {
+        const tier = [...kana].length === 1 ? getTier(kana) : null
+        if (tier) kanaTier[kana] = tier
+      }
+    }
+  }
+
   const ruleStats = {
     patterns,
     tokenTypes,
@@ -204,6 +216,7 @@ function buildData(filename = 'words.tsv') {
     scoredCount,
     kanaUsage,
     digitKanaAlloc,
+    kanaTier,
     violations,
   }
   return { data, ruleStats }
