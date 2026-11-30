@@ -195,3 +195,16 @@ describe('buildYomiWordQuestions', () => {
     expect(buildYomiWordQuestions([], 0, () => 0)).toEqual([])
   })
 })
+
+describe('頭が 2 桁のかなの長音', () => {
+  it('«すー» «ゆー» は出さず、«るー» は出す', () => {
+    const rules = {
+      ...makeRules(),
+      longMatrix: [[['すー', 'ゆー', 'るー']]],
+    }
+    const long = buildYomiItems(rules, undefined).filter(
+      (item) => item.kind === 'long'
+    )
+    expect(long.map((item) => item.kana)).toEqual(['るー'])
+  })
+})

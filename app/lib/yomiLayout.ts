@@ -1,4 +1,5 @@
 // 2文字読みのセルを五十音表のように並べる。行 = 頭の音 (拗音・外来音は頭のかな、長音は行)、列 = 段 (あいうえお)。
+import { encode } from '../../src/encoder.js'
 import type { YomiItem } from './yomiDrill'
 
 export const VOWEL_LABELS = ['あ', 'い', 'う', 'え', 'お'] as const
@@ -90,4 +91,21 @@ export function layoutYomi(items: YomiItem[]): {
     .sort(([, a], [, b]) => a.order - b.order)
     .map(([key, r]) => ({ key, label: r.label, cells: r.cells }))
   return { rows, unplaced }
+}
+
+/**
+ * 長音を母音でつづった書き方 (ふー → ふう)。同じ数字に読めるものだけ返す
+ * (すう は す=33 と読んで すー=37 と違うので出さない)
+ */
+export function vowelSpelling(kana: string, digits: string): string | null {
+  const [head, tail] = [...kana]
+  if (tail !== 'ー') return null
+  const pos = posOf(head)
+  if (pos === Number.MAX_SAFE_INTEGER) return null
+  const spelled = head + VOWEL_LABELS[pos % VOWEL_COUNT]
+  try {
+    return encode(spelled).digits === digits ? spelled : null
+  } catch {
+    return null // 表に無い並びは併記しない
+  }
 }

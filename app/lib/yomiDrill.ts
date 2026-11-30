@@ -1,3 +1,4 @@
+import { encode } from '../../src/encoder.js'
 import type {
   NumberEntry,
   RulesData,
@@ -31,6 +32,10 @@ export const YOMI_SCOPE_LABEL: Record<YomiScope, string> = {
 
 const isTwoChar = (kana: string) => [...kana].length === 2
 
+// «すー» «ゆー» のように、頭のかなだけで 2 桁になる長音は出さない (半指定の «スう» で読むもの)
+const isTwoDigitHead = (kana: string) =>
+  encode([...kana][0]).digits.length === 2
+
 function fromMatrix(
   matrix: string[][][],
   kind: YomiKind,
@@ -63,7 +68,9 @@ export function buildYomiItems(
   if (!rules) return []
   return [
     ...fromMatrix(rules.doubleMatrix, 'youon', yomiUse),
-    ...fromMatrix(rules.longMatrix, 'long', yomiUse),
+    ...fromMatrix(rules.longMatrix, 'long', yomiUse).filter(
+      (item) => !isTwoDigitHead(item.kana)
+    ),
   ]
 }
 

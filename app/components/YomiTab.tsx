@@ -23,7 +23,7 @@ import {
   type YomiItem,
   type YomiScope,
 } from '../lib/yomiDrill'
-import { layoutYomi, VOWEL_LABELS } from '../lib/yomiLayout'
+import { layoutYomi, vowelSpelling, VOWEL_LABELS } from '../lib/yomiLayout'
 
 type Props = {
   numbers: NumberEntry[]
@@ -369,6 +369,7 @@ function YomiCell({
   onToggle: () => void
 }) {
   const used = item.nums.length > 0
+  const spelled = vowelSpelling(item.kana, item.digits)
   // 割当 0 は «まだ使っていない読み»。一覧で使用中と見分けられるよう沈める。
   // 開いたときは選択中と分かるよう濃さを戻す
   const isInactive = !used && !open
@@ -388,10 +389,15 @@ function YomiCell({
       }}
     >
       <div style={{ fontSize: 20, fontWeight: 700 }}>{item.kana}</div>
+      {spelled ? (
+        <div style={{ fontSize: 13, color: 'var(--text2)' }}>{spelled}</div>
+      ) : null}
       <div
         style={{
           fontFamily: 'var(--font-mono)',
-          fontSize: 14,
+          fontSize: 28,
+          fontWeight: 700,
+          lineHeight: 1.15,
           color: used ? 'var(--accent)' : 'var(--text2)',
         }}
       >

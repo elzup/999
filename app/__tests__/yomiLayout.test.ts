@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { layoutYomi, placeYomi } from '../lib/yomiLayout'
+import { vowelSpelling } from '../lib/yomiLayout'
 import type { YomiItem } from '../lib/yomiDrill'
 
 const item = (kana: string, kind: YomiItem['kind'] = 'youon'): YomiItem => ({
@@ -52,5 +53,16 @@ describe('layoutYomi', () => {
     const { rows, unplaced } = layoutYomi([item('しん'), item('しゃ')])
     expect(rows).toHaveLength(1)
     expect(unplaced.map((u) => u.kana)).toEqual(['しん'])
+  })
+})
+
+describe('vowelSpelling (長音の母音つづり)', () => {
+  it('同じ数字になるものだけ併記する', () => {
+    expect(vowelSpelling('ふー', '27')).toBe('ふう')
+    expect(vowelSpelling('にー', '21')).toBe('にい')
+    expect(vowelSpelling('かー', '98')).toBe('かあ')
+    expect(vowelSpelling('こー', '50')).toBe('こお')
+    expect(vowelSpelling('すー', '37')).toBeNull()
+    expect(vowelSpelling('ちゃ', '58')).toBeNull()
   })
 })
