@@ -647,6 +647,38 @@ body {
   -webkit-touch-callout: none;
   touch-action: manipulation;
 }
+/* カードの中に置くとき (悪い順の画面、T-3: D-0238): 図は左で枠は図にぴったり、右に凡例。
+   縦に並ぶ親の中で stretch + aspect-ratio: 1 のままだと、枠が幅いっぱいの正方形になり余白だらけになる */
+.tc-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tc-inline .tier-cover {
+  align-self: auto;
+  aspect-ratio: auto;
+  padding: 6px;
+}
+.tc-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--text2);
+}
+.tc-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.tc-legend .kind-h {
+  background: var(--kind-h);
+}
+.tc-legend .kind-m {
+  background: var(--kind-m);
+}
 /* 長押しの間だけ、ミニ表示の上に通常サイズを出す (TierCover.tsx が位置を決める) */
 .tier-cover-pop {
   position: fixed;
@@ -5135,6 +5167,17 @@ button.activate-link {
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
+/* rankey の当たる型の所 (D-0234)。一番悪い型は格の色 (style で渡す) に暗い字、ほかの当たる型は薄い地 */
+.rk .rk-mark {
+  border-radius: 3px;
+}
+.rk .rk-mark.is-worst,
+.rk .rk-mark.is-worst > span {
+  color: #111;
+}
+.rk .rk-mark.is-weak {
+  background: rgba(255, 255, 255, 0.12);
+}
 .rk .rk-a {
   color: #34d399;
 }
@@ -6462,18 +6505,18 @@ button.is-failed {
   padding: 0 4px;
   border-radius: 4px;
   color: #111;
-  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* 格バッジ: 一番悪い型の短い名前 (余・跨 など、D-0236)。漢字なので本文の字体で */
 .rp-rating {
   padding: 0 4px;
   border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .rp-rating.is-none {
   color: #666;
@@ -7760,21 +7803,32 @@ img[data-concept] {
   font-size: 12px;
   min-width: 0;
 }
-.wr-no {
-  font: 10px var(--font-mono);
+/* 悪い順のページ送り (Dock、D-0238): ‹ 前 / 何番目か / 次 ›。端のページでは押せない側を薄く */
+.wr-pager {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wr-pager .filter-btn {
+  flex: 1 1 0;
+}
+.wr-pager .filter-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wr-pager-range {
+  flex: 1.4 1 0;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text2);
-  width: 1.8em;
-  flex-shrink: 0;
 }
 .wr-kana {
   color: var(--text2);
 }
-.wr-rk {
-  font: 11px var(--font-mono);
-}
 .wr-line .wr-pat {
   flex-basis: 100%;
-  padding-left: calc(1.8em + 8px);
 }
 .wr-line.is-bad {
   opacity: 0.6;

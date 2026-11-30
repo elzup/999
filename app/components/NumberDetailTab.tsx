@@ -63,6 +63,7 @@ import {
 import type { SaveMark } from '../lib/opQueue'
 import Rankey from './Rankey'
 import GradeBadge from './GradeBadge'
+import { grade } from '../lib/worstRank'
 import { repMark as rankMark } from '../lib/repMark'
 import Screen, { DockBar, QuitButton } from './Screen'
 import { IconStar, IconStarOutline } from './Icons'
@@ -731,6 +732,10 @@ function SlotCard({
     : null
   const suspicious =
     check?.status === 'mismatch' || check?.status === 'unreadable'
+  // 格 (悪い順と同じ判定)。rankey の塗りとバッジで同じ採点を使う
+  const graded = row.rankey
+    ? grade(num, row.kana, row.rankey, /#g\b/.test(row.word))
+    : null
   // タグ違いのカードは枠ごと移すと他のタグの語まで動くので、ここからは移さない
   const canMove = !pending && !row.variant && !imageBusy
   // 選び直した画像は配信データにまだ無いので、詳細の語の行と同じく override で見せる。
@@ -896,15 +901,12 @@ function SlotCard({
       ) : null}
 
       <div class="nd-card-foot">
-        {row.rankey && !pending ? <Rankey value={row.rankey} /> : null}
-        {/* 格 (悪い順と同じ判定: D-0171)。pt は画面に出さない */}
-        {row.rankey && !pending ? (
-          <GradeBadge
-            num={num}
-            kana={row.kana}
-            rankey={row.rankey}
-            word={row.word}
-          />
+        {/* rankey の当たる所を塗り、格のバッジに一番悪い型の短い名前 (悪い順と同じ判定: D-0171 / D-0234)。pt は画面に出さない */}
+        {graded && !pending ? (
+          <>
+            <Rankey value={graded.rankey} graded={graded} />
+            <GradeBadge graded={graded} />
+          </>
         ) : null}
         {pending ? (
           <span class="nd-pending-note">

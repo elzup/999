@@ -121,7 +121,16 @@ function restCells(words: CoverWord[]) {
   return [...byRow].map(([row, rests]) => ({ row, kana: rests.join('・') }))
 }
 
-function CoverSvg({ cover, size: s }: { cover: Cover; size: Size }) {
+/** scale は描いた後の拡大だけ (格子・線の比率は size のまま)。viewBox はそのままで幅と高さを掛ける */
+function CoverSvg({
+  cover,
+  size: s,
+  scale = 1,
+}: {
+  cover: Cover
+  size: Size
+  scale?: number
+}) {
   const g = geometry(cover.rows, s)
   const used = new Set(cover.words.flatMap((w) => w.nodes.map(nodeKey)))
   const rests = restCells(cover.words)
@@ -169,8 +178,8 @@ function CoverSvg({ cover, size: s }: { cover: Cover; size: Size }) {
 
   return (
     <svg
-      width={g.width}
-      height={g.height}
+      width={g.width * scale}
+      height={g.height * scale}
       viewBox={`0 0 ${g.width} ${g.height}`}
       role="img"
     >
@@ -323,9 +332,15 @@ function useSideSquare(side: HTMLElement | null, isShown: boolean) {
   return sq
 }
 
-type Props = { d: NumberEntry }
+type Props = {
+  d: NumberEntry
+  /** ミニ表示の倍率。カードの中に置くときに大きめにする (悪い順の画面は 1.5: D-0238) */
+  scale?: number
+  /** 図の右に線の色の凡例 (人 / 物) と «長押しで拡大» を出す。詳細パネルの右端の枠では出さない */
+  legend?: boolean
+}
 
-function TierCover({ d }: Props) {
+function TierCover({ d, scale = 1, legend = false }: Props) {
   const tables = useReadingTables()
   const cover = useMemo(
     () => (tables ? buildTierCover(tables, d) : null),
@@ -350,7 +365,7 @@ function TierCover({ d }: Props) {
       title={label}
       {...handlers}
     >
-      <CoverSvg cover={cover} size={MINI} />
+      <CoverSvg cover={cover} size={MINI} scale={scale} />
       {rect
         ? createPortal(
             <div
@@ -368,7 +383,24 @@ function TierCover({ d }: Props) {
     </div>
   )
   // 詳細パネルの枠の中なら ★ / 編集 の行と最下段をまたぐ右端へ。積む面ではカードの中、ボタンの横
-  return side ? createPortal(body, side) : body
+  if (side) return createPortal(body, side)
+  if (!legend) return body
+  return (
+    <div class="tc-inline">
+      {body}
+      <div class="tc-legend">
+        <span>
+          <i class="kind-h" />
+          人の語
+        </span>
+        <span>
+          <i class="kind-m" />
+          物の語
+        </span>
+        <span>長押しで拡大</span>
+      </div>
+    </div>
+  )
 }
 
 export default TierCover

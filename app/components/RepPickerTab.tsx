@@ -52,7 +52,7 @@ import {
   scrollToNum,
 } from '../lib/pickPosition'
 import TaggedWord from './TaggedWord'
-import WorstRankView from './WorstRankView'
+import WorstRankView, { WorstPager } from './WorstRankView'
 import Rankey from './Rankey'
 import { repMark } from '../lib/repMark'
 import GradeBadge from './GradeBadge'
@@ -121,7 +121,7 @@ function PickChip({
         <TaggedWord word={row.word} short />
         <span class="rp-grade-line">
           {graded ? <GradeBadge graded={graded} /> : null}
-          {graded ? <Rankey value={graded.rankey} /> : null}
+          {graded ? <Rankey value={graded.rankey} graded={graded} /> : null}
           <span
             class={
               'rp-rating' +
@@ -212,6 +212,8 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   const [view, setView] = useState<View>(() =>
     loadSubTab(VIEW_KEY, VIEWS, 'rows')
   )
+  // 悪い順のページ (0 始まり)。ページ送りは Dock に置くので一覧の外で持つ
+  const [worstPage, setWorstPage] = useState(0)
 
   // 書き込みはアプリで 1 本の保存キューに積む (編集画面と同じ)。押した瞬間に黄、
   // 保存できたら緑。通信できなくても捨てずに送り直す。どのボタンもロックしない
@@ -389,6 +391,7 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
         docs={statsDocs}
         entries={entries}
         loadedHundreds={statsLoaded}
+        page={worstPage}
       />
     ) : view === 'stats' ? (
       <RepStats docs={statsDocs} loadedHundreds={statsLoaded} />
@@ -454,6 +457,10 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
             ) : null}
           </span>
         </DockRow>
+      ) : null}
+      {/* 悪い順のページ送り (D-0238)。1000 番号を読み終えるまで並びが決まらないので出さない */}
+      {view === 'worst' && statsLoaded >= 10 ? (
+        <WorstPager page={worstPage} onPage={setWorstPage} />
       ) : null}
       {isWholeView(view) ? null : (
         <>

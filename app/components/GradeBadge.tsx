@@ -1,7 +1,13 @@
-// 語の格 (悪い順と同じ判定: worstRank.ts) を色付きの番号で出す (D-0171)。
-// 番号 = 当たる型のうち一番悪い型の順位 (1〜20、小さいほど良い)。触れると型の名前が出る
+// 語の格 (悪い順と同じ判定: worstRank.ts) を色付きのバッジで出す (D-0171)。
+// 文字は一番悪い型の短い名前 (余・跨 など、D-0236)。順位の番号は出さない (D-0233)。触れると «[|.] 語末の余り: 1 拍»
 import { gradeColor } from '../lib/gradeColor'
-import { grade, patternName, type Graded } from '../lib/worstRank'
+import {
+  grade,
+  patternName,
+  patternShort,
+  worstIdOf,
+  type Graded,
+} from '../lib/worstRank'
 
 type Props =
   | { graded: Graded }
@@ -15,13 +21,14 @@ const gradedOf = (props: Props): Graded =>
 function GradeBadge(props: Props) {
   if (!('graded' in props) && !props.rankey) return null
   const g = gradedOf(props)
+  const id = worstIdOf(g)
   return (
     <span
       class="grade-badge"
       style={{ background: gradeColor(g.worst) }}
-      title={patternName(g.ids[g.ids.length - 1] ?? 'double')}
+      title={patternName(id)}
     >
-      {g.worst}
+      {patternShort(id)}
     </span>
   )
 }

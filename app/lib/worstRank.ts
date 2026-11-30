@@ -34,11 +34,71 @@ export const PATTERN_ORDER = [
 ] as const
 
 export type PatternId = (typeof PATTERN_ORDER)[number][0]
+// 並びの順位。良し悪しを比べるためだけに使い、画面には出さない (D-0233)
 const RANK = Object.fromEntries(
   PATTERN_ORDER.map(([id], i) => [id, i + 1])
 ) as Record<PatternId, number>
+
+/**
+ * 型の呼び名 (D-0233)。«[ww] パターン» と呼ぶ。rankey の記号で表せるものはその記号、
+ * rankey では別の型と同じ記号になる 4 つだけ用語。scripts/worst-rank.mjs の PATTERN_KEY と同じ
+ */
+export const PATTERN_KEY: Record<PatternId, string> = {
+  double: 'ww',
+  zeroDouble: '先頭桁 00 直音',
+  youon: 'x',
+  sokuon: 't',
+  zeroFill: '__',
+  zeroXY: '_',
+  regular3: 'AAA',
+  sokuon2: 'tw',
+  jiDouble: '6X ジ拗音',
+  restSoft: '|n',
+  mix: '|m',
+  rest1: '|.',
+  omitSokuon: '!ｯ',
+  rest2: '|..',
+  zeroRead: '先頭桁 0 読み',
+  zeroHalf: '先頭桁 00 片省略',
+  halfOverflow: 'v',
+  half: 'h',
+  omit: '!',
+  concept: 'g',
+}
+
+/** 格バッジに出す短い名前 (D-0236)。漢字 1〜2 字で、0 は «零» と書く */
+export const PATTERN_SHORT: Record<PatternId, string> = {
+  double: '直',
+  zeroDouble: '零直',
+  youon: '拗',
+  sokuon: '促',
+  zeroFill: '零零',
+  zeroXY: '零省',
+  regular3: '単',
+  sokuon2: '促二',
+  jiDouble: 'ジ拗',
+  restSoft: '余ン',
+  mix: '混',
+  rest1: '余',
+  omitSokuon: '抜促',
+  rest2: '余多',
+  zeroRead: '零読',
+  zeroHalf: '零片',
+  halfOverflow: '跨',
+  half: '半',
+  omit: '抜',
+  concept: '概',
+}
+
+/** «[|.] 語末の余り: 1 拍» の形 */
 export const patternName = (id: PatternId) =>
-  `${RANK[id]}. ${PATTERN_ORDER[RANK[id] - 1][1]}`
+  `[${PATTERN_KEY[id]}] ${PATTERN_ORDER[RANK[id] - 1][1]}`
+
+export const patternShort = (id: PatternId) => PATTERN_SHORT[id]
+
+/** 語の一番悪い型。当たる型が無い語は一番良い型と同じに扱う (grade の worst と同じ) */
+export const worstIdOf = (g: { ids: readonly PatternId[] }): PatternId =>
+  g.ids[g.ids.length - 1] ?? 'double'
 
 /** 1 桁の拍の格の点 (D-0130)。A/B/C = core/sub/bad */
 const TIER_PT: Record<string, number> = { A: 1, B: 0.8, C: 0.6 }
