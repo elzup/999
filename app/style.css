@@ -6500,6 +6500,7 @@ button.is-failed {
   padding: 0 4px;
   font-size: 10px;
 }
+/* 格バッジ: 一番悪い型の短い名前 (余・跨 など、D-0236)。漢字なので本文の字体で */
 .grade-badge {
   min-width: 18px;
   padding: 0 4px;
@@ -6508,15 +6509,14 @@ button.is-failed {
   font-size: 10px;
   font-weight: 700;
   text-align: center;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-/* 格バッジ: 一番悪い型の短い名前 (余・跨 など、D-0236)。漢字なので本文の字体で */
 .rp-rating {
   padding: 0 4px;
   border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .rp-rating.is-none {
   color: #666;
@@ -7715,6 +7715,27 @@ img[data-concept] {
   font-size: 11px;
   color: var(--text2);
 }
+/* 悪い順のページ送り (Dock、D-0238): ‹ 前 / 何番目か / 次 ›。端のページでは押せない側を薄く */
+.wr-pager {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wr-pager .filter-btn {
+  flex: 1 1 0;
+}
+.wr-pager .filter-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wr-pager-range {
+  flex: 1.4 1 0;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text2);
+}
 .wr-list {
   list-style: none;
   margin: 0;
@@ -7802,27 +7823,6 @@ img[data-concept] {
   gap: 2px 8px;
   font-size: 12px;
   min-width: 0;
-}
-/* 悪い順のページ送り (Dock、D-0238): ‹ 前 / 何番目か / 次 ›。端のページでは押せない側を薄く */
-.wr-pager {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.wr-pager .filter-btn {
-  flex: 1 1 0;
-}
-.wr-pager .filter-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.wr-pager-range {
-  flex: 1.4 1 0;
-  text-align: center;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text2);
 }
 .wr-kana {
   color: var(--text2);
