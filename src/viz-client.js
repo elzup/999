@@ -816,8 +816,7 @@ function DigitKanaAllocBar({ alloc, digit, label, colorMap }) {
               title=${kana + ' ' + cnt + ' (' + pct.toFixed(0) + '%)'}
             >
               <span className="da-seg-label"
-                >${pct >= 7 ? kana : ''}${pct >= 14 &&
-                html`<span className="da-seg-cnt">${cnt}</span>`}</span
+                >${pct >= 17 ? kana : ''}</span
               >
             </div>
           `

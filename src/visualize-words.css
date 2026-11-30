@@ -659,17 +659,17 @@ h2 {
 .digit-alloc-wrap {
   margin: 16px 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-  gap: 16px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 84px));
+  gap: 12px 10px;
 }
 .da-digit-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 .da-digit-label {
-  font-size: 20px;
+  font-size: 14px;
   font-weight: bold;
   color: #fff;
   text-align: center;
@@ -677,23 +677,23 @@ h2 {
 .da-digit-bars {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
 }
 .da-digit-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 6px;
-  font-size: 12px;
+  gap: 1px 4px;
+  font-size: 10px;
 }
 .da-legend-item {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   color: #ccc;
 }
 .da-legend-swatch {
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   display: inline-block;
 }
@@ -701,19 +701,19 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 .da-pos-label {
   text-align: center;
   color: #888;
-  font-size: 13px;
+  font-size: 10px;
   font-weight: bold;
 }
 .da-stacked-bg {
-  height: 220px;
+  height: 72px;
   background: #15171e;
-  border-radius: 4px;
+  border-radius: 3px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -731,28 +731,23 @@ h2 {
   opacity: 0.8;
 }
 .da-seg-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: bold;
-  line-height: 1.15;
+  line-height: 1;
   color: #000;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
 }
-.da-seg-cnt {
-  display: block;
-  font-size: 10px;
-  font-weight: normal;
-}
 .da-bar-total {
   color: #888;
-  font-size: 11px;
+  font-size: 9px;
   text-align: center;
 }
 .da-empty {
   color: #444;
   text-align: center;
-  font-size: 13px;
+  font-size: 10px;
   margin: auto;
 }
 
