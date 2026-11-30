@@ -77,6 +77,31 @@ describe('書き', () => {
     const docs = await createDb4Reader(store).readNumbers(['009'])
     expect(docs['009'].mono.split(',').sort()).toEqual(['木', '薪'].sort())
   })
+  it('写し (snapshots) は送った並びでなく、表から読み直した並びで書く', async () => {
+    const { db, store } = await setup()
+    await store.runTransaction(async (tx) => {
+      const snap = await tx.get(store.collection('symbols').doc('num:009'))
+      const symbol = snap.data()
+      tx.set(store.collection('words').doc('w_new'), { text: '薪', labels: [] })
+      // 足した語を物の 1 番目に置いて送る (表は位置を持たないので、読むと後ろに来る)
+      tx.set(store.collection('symbols').doc('num:009'), {
+        ...symbol,
+        links: [
+          symbol.links[0],
+          { wordId: 'w_new', role: 'thing', order: 0, kana: 'まき' },
+          { ...symbol.links[1], order: 1 },
+        ],
+      })
+      tx.set(store.collection('snapshots').doc('num_0'), {
+        docs: { '009': { num: '009', mono: '薪,木' } },
+      })
+    })
+    const read = (await createDb4Reader(store).readNumbers(['009']))['009']
+    const written = db.data.get('snapshots').get('num_0').docs['009']
+    expect(read.mono).toBe('木,薪')
+    expect(written.mono).toBe(read.mono)
+    expect(written.slots).toEqual(read.slots)
+  })
   it('今の形のコレクションには何も書かない', async () => {
     const { db } = await setup()
     expect(db.data.get('symbols')).toBeUndefined()

@@ -7,7 +7,8 @@ import {
   slotIdOfAssignment,
 } from './slot-store.js'
 import { collectionOf, loadPegs } from './store.js'
-import { rowKey } from './tables.js'
+import { SNAPSHOTS, snapshotEntryOf, snapshotIdOf } from '../db4/snapshot.js'
+import { applyChanges, rowKey } from './tables.js'
 import { toLegacySymbols, toLegacyWords } from './to-legacy.js'
 import { targetOf, writeBack } from './write-back.js'
 
@@ -245,7 +246,25 @@ export function legacyStore(db, { now = () => new Date().toISOString() } = {}) {
     )
   }
 
+  // 写し (snapshots) の文書への参照 → 文書 ID。書き込みを表から作り直した中身に差し替えるため
+  const snapshotRefs = new WeakMap()
   const collection = (name) => {
+    if (name === SNAPSHOTS) {
+      const col = db.collection(name)
+      const doc = (id) => {
+        const ref = col.doc(id)
+        snapshotRefs.set(ref, id)
+        return ref
+      }
+      // 他の操作 (get / where) はそのまま通す
+      return new Proxy(col, {
+        get: (target, key) => {
+          if (key === 'doc') return doc
+          const value = target[key]
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+    }
     if (!VIRTUAL.has(name)) return db.collection(name)
     const query = virtualQuery(name)
     const self = (target) => ({
@@ -279,14 +298,28 @@ export function legacyStore(db, { now = () => new Date().toISOString() } = {}) {
           set: (ref, data) =>
             ref.virtual
               ? pending.push({ name: ref.virtual, id: ref.id, data })
-              : direct.push(() => tx.set(ref, data)),
+              : direct.push({ ref, data }),
           delete: (ref) =>
             ref.virtual
               ? pending.push({ name: ref.virtual, id: ref.id, data: null })
-              : direct.push(() => tx.delete(ref)),
+              : direct.push({ ref, data: null }),
         })
-        if (pending.length) await flush(db, tx, pending, now())
-        for (const write of direct) write()
+        const rebuilt = pending.length
+          ? await flush(db, tx, pending, now())
+          : new Map()
+        for (const { ref, data } of direct) {
+          if (data === null) {
+            tx.delete(ref)
+            continue
+          }
+          // 写しは画面が送った並びで作られている。表から読み直した並び (API が返す形) にそろえる。
+          // ずれると画像の対象 (枠の名前) が API の文書と食い違い、画像の保存が «id/slot が不正» で落ちる
+          const entries = rebuilt.get(snapshotRefs.get(ref))
+          tx.set(
+            ref,
+            entries ? { ...data, docs: { ...data.docs, ...entries } } : data
+          )
+        }
         return result
       }),
   }
@@ -372,4 +405,20 @@ async function flush(db, tx, pending, at) {
   }
   for (const id of orphaned)
     tx.delete(db.collection(collectionOf('words')).doc(id))
+  return snapshotEntries(applyChanges(tables, changes), symbols)
+}
+
+/** 書いた後の表から、書いた記号の写しの中身を作る。@returns Map<写しの ID, { key: 旧の形 }> */
+function snapshotEntries(tables, symbols) {
+  const ids = symbols.map((p) => p.id)
+  const { symbols: built, words } = toLegacySymbols(tables, ids)
+  const wanted = new Set(ids)
+  const out = new Map()
+  for (const symbol of built.filter((s) => wanted.has(s.id))) {
+    const snapId = snapshotIdOf(symbol.id)
+    const entry = snapId && snapshotEntryOf(symbol, words)
+    if (!entry) continue
+    out.set(snapId, { ...(out.get(snapId) ?? {}), [entry[0]]: entry[1] })
+  }
+  return out
 }
