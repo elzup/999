@@ -5,6 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "sync": "node src/sync-sheet.js",
     "push": "node src/push-sheet.js",
     "push:tags": "node src/push-tags-sheet.js",
@@ -68,9 +70,10 @@
     "pre-commit": "npx lint-staged"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx,json,css,md,html,yml,yaml}": "prettier --write"
+    "*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css}": "biome format --write --no-errors-on-unmatched"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.7",
     "@google-cloud/storage": "^8.4.0",
     "@preact/preset-vite": "^2.10.3",
     "fast-check": "^4.9.0",

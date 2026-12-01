@@ -118,7 +118,7 @@ export const LONG_DIGIT = parseDoubleDigitTsv(LONG_DIGIT_TSV)
 // Dakuten normalization (code-defined, not data)
 // ---------------------------------------------------------------------------
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DAKUTEN_MAP = {
   // ひらがな濁音
   が:'か', ぎ:'き', ぐ:'く', げ:'け', ご:'こ',
@@ -140,7 +140,7 @@ const DAKUTEN_MAP = {
 
 // ジャ行は濁点を外さずに 6 行で読む (rule-changelog §5)。じぇ・ぢゃ行も同じ音なので 6 行。
 // 表に無いと濁点を外して しぇ=49 等で読んでしまい、ジェシーが 494 で通っていた
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DAKUTEN_YOUON_EXCEPTIONS = {
   じゃ:'じゃ', じゅ:'じゅ', じょ:'じょ', じぇ:'じぇ',
   ジャ:'ジャ', ジュ:'ジュ', ジョ:'ジョ', ジェ:'ジェ',
@@ -169,7 +169,7 @@ export function kataToHira(ch) {
   return KATA_TO_HIRA[ch] ?? ch
 }
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const SMALL_VOWEL_MAP = {
   ぁ:'あ', ぃ:'い', ぅ:'う', ぇ:'え', ぉ:'お',
 }

@@ -49,7 +49,7 @@ export function tablesFromRules(rules: RulesData): ReadingTables {
 
 // ---- 正規化 (src/table.js と同じ) ----
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DAKUTEN_MAP: Record<string, string> = {
   が:'か', ぎ:'き', ぐ:'く', げ:'け', ご:'こ',
   ざ:'さ', じ:'し', ず:'す', ぜ:'せ', ぞ:'そ',
@@ -65,7 +65,7 @@ const DAKUTEN_MAP: Record<string, string> = {
 }
 
 // src/table.js と同じ。ジャ行・じぇ・ぢゃ行は濁点を外さずに 6 行で読む
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DAKUTEN_YOUON_EXCEPTIONS = new Set([
   'じゃ', 'じゅ', 'じょ', 'じぇ',
   'ジャ', 'ジュ', 'ジョ', 'ジェ',
@@ -73,7 +73,7 @@ const DAKUTEN_YOUON_EXCEPTIONS = new Set([
   'ヂャ', 'ヂュ', 'ヂョ', 'ヂェ',
 ])
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const SMALL_VOWEL_MAP: Record<string, string> = {
   ぁ:'あ', ぃ:'い', ぅ:'う', ぇ:'え', ぉ:'お',
 }

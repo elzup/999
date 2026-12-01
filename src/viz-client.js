@@ -789,7 +789,7 @@ function KanaUsage({ ruleStats }) {
   `
 }
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DA_COLORS = [
   '#4ade80', '#7dd3fc', '#fbbf24', '#c4b5fd', '#f87171',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#94a3b8',

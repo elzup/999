@@ -5,7 +5,7 @@ import {
   kataToHira,
 } from './table.js'
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const GOJUON = [
   'あ', 'い', 'う', 'え', 'お',
   'か', 'き', 'く', 'け', 'こ',
@@ -19,7 +19,7 @@ const GOJUON = [
   'わ',
 ]
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const DAKUON = [
   'が', 'ぎ', 'ぐ', 'げ', 'ご',
   'ざ', 'じ', 'ず', 'ぜ', 'ぞ',
@@ -27,10 +27,10 @@ const DAKUON = [
   'ば', 'び', 'ぶ', 'べ', 'ぼ',
 ]
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const HANDAKUON = ['ぱ', 'ぴ', 'ぷ', 'ぺ', 'ぽ']
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const YOUON_BASE = ['き', 'し', 'ち', 'に', 'ひ', 'み', 'り']
 const YOUON_SUFFIXES = ['ゃ', 'ゅ', 'ょ']
 

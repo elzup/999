@@ -12,7 +12,7 @@ function isSokuon(ch) {
   return ch === 'っ' || ch === 'ッ'
 }
 
-// prettier-ignore
+// biome-ignore format: 表の並びを保つ
 const SMALL_YYO = ['ゃ', 'ゅ', 'ょ', 'ャ', 'ュ', 'ョ']
 
 /** 拗音4ルール: ○(ゃ|ゅ|ょ)(う|ん)○ → う/んを省略して3桁にする */

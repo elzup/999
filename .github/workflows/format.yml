@@ -1,0 +1,23 @@
+# 整形が biome の書式どおりかを確かめる。
+# コミット時の整形 (lint-staged) は飛ばされることがあるので、ここで崩れを見つける。
+# 画面のデプロイ (deploy-hosting.yml) とは別にして、整形の崩れでデプロイを止めない。
+name: Format
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  biome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版は package-lock.json の @biomejs/biome に合わせて自動で選ばれる
+      - uses: biomejs/setup-biome@v2
+
+      - run: biome ci .
