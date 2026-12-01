@@ -168,7 +168,7 @@ function summarize({ plans, missingRows, missingDocs, duplicates }) {
   }
 }
 
-const latest = (a, b) => (!a ? b ?? null : !b ? a : a > b ? a : b)
+const latest = (a, b) => (!a ? (b ?? null) : !b ? a : a > b ? a : b)
 
 /**
  * シートと DB の指紋と «内容の最終更新»。同期の書き込み時刻とは別に持つ (D-0027)。
@@ -200,7 +200,7 @@ function nextSources({ prev, forms, docs, base, now, result }) {
       // シートには内容の更新時刻が無いので、指紋が動いたのを見た回の時刻で代える
       contentUpdatedAt:
         prev?.sheet?.fingerprint === sheetFp
-          ? prev.sheet.contentUpdatedAt ?? null
+          ? (prev.sheet.contentUpdatedAt ?? null)
           : now,
     },
     db: { fingerprint: fingerprint(dbForms), contentUpdatedAt: dbLatest },

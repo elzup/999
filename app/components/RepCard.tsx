@@ -131,8 +131,8 @@ function RepCard({ doc, entry, mark, onPick, onConfirm, onOpen }: Props) {
               {status === 'confirmed'
                 ? '確定済み'
                 : hasPicks
-                ? 'この代表で確定'
-                : '既定 (①②) で確定'}
+                  ? 'この代表で確定'
+                  : '既定 (①②) で確定'}
             </span>
           </button>
         )}

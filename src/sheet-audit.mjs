@@ -137,10 +137,10 @@ for (let r = 1; r < rows.length; r++) {
       flag === 'missing'
         ? 'missing'
         : flag === 'digit'
-        ? 'digit'
-        : flag === 'read'
-        ? 'read'
-        : 'sokuon3'
+          ? 'digit'
+          : flag === 'read'
+            ? 'read'
+            : 'sokuon3'
     ]++
     if (checkCur.includes('[x]')) {
       markSkipFilled++

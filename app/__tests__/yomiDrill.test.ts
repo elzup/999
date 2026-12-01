@@ -120,7 +120,7 @@ describe('usageNote', () => {
 })
 
 const entry = (num: string, w1: string, w2 = '') =>
-  ({ num, w1, w1k: '', w2, w2k: '' } as unknown as NumberEntry)
+  ({ num, w1, w1k: '', w2, w2k: '' }) as unknown as NumberEntry
 
 describe('yomiWordPool', () => {
   const numbers = [

@@ -449,7 +449,7 @@ export const VALID_TABS = [
   'cand',
   'misc',
 ] as const
-export type TabId = typeof VALID_TABS[number]
+export type TabId = (typeof VALID_TABS)[number]
 
 export const BAR_TAB_LABELS: Record<TabId, string> = {
   num: '数字',

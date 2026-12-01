@@ -23,9 +23,11 @@ const definiteErrors = []
 
 for (const entry of entries) {
   const v1 = isDefinitelyWrong(entry.w1, entry.w1k)
-  if (v1) definiteErrors.push({ num: entry.num, side: 'w1', ...v1, w: entry.w1 })
+  if (v1)
+    definiteErrors.push({ num: entry.num, side: 'w1', ...v1, w: entry.w1 })
   const v2 = isDefinitelyWrong(entry.w2, entry.w2k)
-  if (v2) definiteErrors.push({ num: entry.num, side: 'w2', ...v2, w: entry.w2 })
+  if (v2)
+    definiteErrors.push({ num: entry.num, side: 'w2', ...v2, w: entry.w2 })
 }
 
 console.log(`=== Definite Kana Errors (${definiteErrors.length}) ===`)

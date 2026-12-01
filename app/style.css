@@ -3,7 +3,9 @@
    local() で済みダウンロードしない */
 @font-face {
   font-family: 'Droid Sans Mono';
-  src: local('Droid Sans Mono'), local('DroidSansMono'),
+  src:
+    local('Droid Sans Mono'),
+    local('DroidSansMono'),
     url('./fonts/DroidSansMono.ttf') format('truetype');
   font-display: swap;
 }
@@ -46,7 +48,8 @@ body {
   color: var(--text);
   /* Windows では -apple-system / Helvetica Neue が無く、既定の日本語フォントに
      落ちて英数字の字形が崩れる。英数字は Segoe UI、かなは Yu Gothic UI / Meiryo */
-  font-family: -apple-system, 'Helvetica Neue', 'Segoe UI', 'Hiragino Sans',
+  font-family:
+    -apple-system, 'Helvetica Neue', 'Segoe UI', 'Hiragino Sans',
     'Yu Gothic UI', Meiryo, sans-serif;
   font-size: 14px;
   height: 100%;
@@ -238,7 +241,9 @@ body {
   color: var(--text2);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
   -webkit-tap-highlight-color: transparent;
 }
 .ico:hover {
@@ -1244,7 +1249,7 @@ body {
   padding: 4px 0;
 }
 .d2-cell {
-  aspect-ratio: 2/1;
+  aspect-ratio: 2 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1637,7 +1642,7 @@ body {
   margin: 0 auto;
 }
 .pi-choice-opt {
-  aspect-ratio: 5/2;
+  aspect-ratio: 5 / 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6387,7 +6392,9 @@ button.is-failed {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 /* 溝の中の hover は文字色だけ (板が浮くのは選んだものだけにする) */
 .seg-opt:hover {
@@ -6399,7 +6406,9 @@ button.is-failed {
   background: var(--surface2);
   color: var(--text);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 50%), inset 0 0 0 1px var(--border);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 50%),
+    inset 0 0 0 1px var(--border);
 }
 .seg-opt:focus-visible {
   outline: 2px solid var(--accent);
@@ -6803,7 +6812,9 @@ button.is-failed {
 .wl-img-btn.save-saved {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
-  transition: box-shadow 0.4s, border-color 0.4s;
+  transition:
+    box-shadow 0.4s,
+    border-color 0.4s;
 }
 .rep-card.save-error,
 .rp-row.save-error,
@@ -7060,7 +7071,7 @@ img[data-concept] {
   background: rgba(0, 0, 0, 0.62);
   color: #fff;
   /* 数字と名前は UI 候補 C-2 (24px / 16px)。14px / 12px では一覧で読みにくかった */
-  font: 800 24px/1.2 var(--font-mono);
+  font: 800 24px / 1.2 var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .md-card-word {
@@ -7365,7 +7376,8 @@ img[data-concept] {
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   pointer-events: none;
   /* 三分割の線 (構図の目安) */
-  background-image: linear-gradient(
+  background-image:
+    linear-gradient(
       to right,
       transparent calc(33.33% - 0.5px),
       rgba(255, 255, 255, 0.35) calc(33.33% - 0.5px),

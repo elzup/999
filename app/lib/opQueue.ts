@@ -347,10 +347,13 @@ export class NumberOpQueue {
   private retryLater() {
     if (this.retryTimer) return
     const attempt = Math.max(1, ...this.attempts.values())
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null
-      this.kick()
-    }, (this.deps.backoffMs ?? defaultBackoff)(attempt))
+    this.retryTimer = setTimeout(
+      () => {
+        this.retryTimer = null
+        this.kick()
+      },
+      (this.deps.backoffMs ?? defaultBackoff)(attempt)
+    )
   }
 
   private accept(doc: NumberDoc) {

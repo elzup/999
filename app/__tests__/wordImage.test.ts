@@ -27,8 +27,8 @@ describe('wordImage', () => {
     expect(
       wordImage('https://example.com/a.jpg', 34, '重力#gx')
     ).not.toHaveProperty('data-concept')
-    expect(wordImage('https://example.com/a.jpg', 34, '重力')).not.toHaveProperty(
-      'data-concept'
-    )
+    expect(
+      wordImage('https://example.com/a.jpg', 34, '重力')
+    ).not.toHaveProperty('data-concept')
   })
 })

@@ -3,7 +3,7 @@ import { isCompleteRow, splitDrafts } from '../lib/editorDraft'
 import type { SlotRow } from '../lib/numberDetail'
 
 const row = (slot: string, word: string, kana: string) =>
-  ({ key: slot, slot, word, kana } as SlotRow)
+  ({ key: slot, slot, word, kana }) as SlotRow
 
 describe('splitDrafts', () => {
   it('語とよみが揃った枠は送り、揃っていない枠は残す', () => {

@@ -29,7 +29,7 @@ export function writeWordsMeta(entries, now = new Date().toISOString()) {
   const meta = {
     fingerprint: fp,
     contentUpdatedAt:
-      prev?.fingerprint === fp ? prev.contentUpdatedAt ?? now : now,
+      prev?.fingerprint === fp ? (prev.contentUpdatedAt ?? now) : now,
     syncedAt: now,
   }
   writeFileSync(WORDS_META_PATH, JSON.stringify(meta, null, 2) + '\n')

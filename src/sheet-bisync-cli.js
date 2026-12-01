@@ -244,10 +244,10 @@ function showHundreds(state) {
       r.result === '衝突'
         ? COLORS.bad(r.result)
         : r.result === '待ち'
-        ? COLORS.warn(r.result)
-        : r.from
-        ? COLORS[r.from](r.result)
-        : COLORS.dim(r.result)
+          ? COLORS.warn(r.result)
+          : r.from
+            ? COLORS[r.from](r.result)
+            : COLORS.dim(r.result)
     log(` ${r.hundred}  ${cell('sheet', r.sheet)}${cell('db', r.db)}${result}`)
   }
 }

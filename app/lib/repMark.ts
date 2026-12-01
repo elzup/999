@@ -3,4 +3,4 @@ const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
 
 /** 1 → ①、20 まで丸数字、それより先は (21)。0 (代表でない) は空 */
 export const repMark = (rank: number) =>
-  rank <= 0 ? '' : CIRCLED[rank - 1] ?? `(${rank})`
+  rank <= 0 ? '' : (CIRCLED[rank - 1] ?? `(${rank})`)

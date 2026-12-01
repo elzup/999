@@ -109,7 +109,7 @@ function MapView({
   const { selected: sel, toggle, clear, nav } = useSelection(order)
 
   const selEntry = useMemo(
-    () => (sel ? numbers.find((n) => n.num === sel) ?? null : null),
+    () => (sel ? (numbers.find((n) => n.num === sel) ?? null) : null),
     [sel, numbers]
   )
 
@@ -128,8 +128,8 @@ function MapView({
     repState === 'loading'
       ? '代表を読み込み中…'
       : repState === 'error'
-      ? '代表を読めないので人の 1 番手で表示中'
-      : null
+        ? '代表を読めないので人の 1 番手で表示中'
+        : null
 
   // 代表が確定していない番号の数 (タイル右上の印と同じ)
   const unconfirmed = order.filter(

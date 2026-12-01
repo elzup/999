@@ -15,7 +15,7 @@ const entry = (num: string, w1 = ''): NumberEntry =>
     catScore: null,
     w1Score: null,
     w2Score: null,
-  } as NumberEntry)
+  }) as NumberEntry
 
 describe('dateKey', () => {
   it('月はそのまま、日は2桁ゼロ埋め', () => {

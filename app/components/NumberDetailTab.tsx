@@ -253,12 +253,12 @@ export default function NumberDetailTab({
   const notice = loading
     ? '読み込み中…'
     : note.failed
-    ? note.status
-    : pendingCount
-    ? `保存待ち ${pendingCount}${
-        retrying ? ' ・通信待ち (つながったら送ります)' : ''
-      }`
-    : note.status
+      ? note.status
+      : pendingCount
+        ? `保存待ち ${pendingCount}${
+            retrying ? ' ・通信待ち (つながったら送ります)' : ''
+          }`
+        : note.status
   const changed = doc ? changedSlots(doc, drafts) : []
   const dirty = changed.length > 0
 
@@ -602,10 +602,10 @@ export default function NumberDetailTab({
                 repState === 'stale'
                   ? '代表にした語が今の候補にありません。①② で選び直してください'
                   : repState === 'held'
-                  ? '押すと今の代表で確定します'
-                  : repState === 'open'
-                  ? '候補の ①② を押すと代表に決まります'
-                  : '①② を押すと代表を変更・解除できます'
+                    ? '押すと今の代表で確定します'
+                    : repState === 'open'
+                      ? '候補の ①② を押すと代表に決まります'
+                      : '①② を押すと代表を変更・解除できます'
               }
               onClick={() =>
                 send(
@@ -846,8 +846,8 @@ function SlotCard({
                 ? '確定時点の語と違う画像 (押すと選び直す)'
                 : '画像を選び直す'
               : settling
-              ? '保存待ちの変更を送り終えると画像を選べます'
-              : '保存すると画像を選べます'
+                ? '保存待ちの変更を送り終えると画像を選べます'
+                : '保存すると画像を選べます'
           }
         >
           {imageUrl ? (

@@ -56,19 +56,22 @@ describe('parseCardsTsv', () => {
   })
 
   it('skips rows with invalid mark', () => {
-    const tsv = 'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nXX\ttest\t\t1\t\t\t\t\t'
+    const tsv =
+      'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nXX\ttest\t\t1\t\t\t\t\t'
     expect(parseCardsTsv(tsv)).toHaveLength(0)
   })
 
   it('handles variant suit emojis without variation selector', () => {
-    const tsv = 'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nA♠\ttest\t\t1\t\t\t\t\t'
+    const tsv =
+      'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nA♠\ttest\t\t1\t\t\t\t\t'
     const result = parseCardsTsv(tsv)
     expect(result).toHaveLength(1)
     expect(result[0].suit).toBe('S')
   })
 
   it('clamps score to max 3', () => {
-    const tsv = 'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nA♠️\talpha\t\t9\t\t\t\t\t'
+    const tsv =
+      'mark\tperson\taction_p\tscore_p\tobject\taction_o\tscore_o\taction\tscore_a\nA♠️\talpha\t\t9\t\t\t\t\t'
     const result = parseCardsTsv(tsv)
     expect(result[0].personScore).toBe(3)
   })

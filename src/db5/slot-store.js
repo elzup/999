@@ -113,7 +113,7 @@ function rowsOf(doc, wordId) {
       query: doc.candidate?.query ?? null,
       status: doc.candidate?.status ?? null,
       rejected_urls: doc.candidate?.rejectedUrls ?? [],
-      redo_reason: doc.redo ? doc.redo.reason ?? '' : null,
+      redo_reason: doc.redo ? (doc.redo.reason ?? '') : null,
     },
   }
 }

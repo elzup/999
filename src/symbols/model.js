@@ -170,7 +170,7 @@ function listsFromLinks(links, words, listLengths = {}) {
       const own = links.filter((l) => words[l.wordId]?.category === category)
       const length = own.reduce(
         (max, l) => Math.max(max, l.order + 1),
-        own.length ? listLengths[category] ?? 0 : 0
+        own.length ? (listLengths[category] ?? 0) : 0
       )
       const cells = Array.from({ length }, (_, order) => {
         const parts = own

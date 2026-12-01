@@ -166,7 +166,7 @@ function buildAssignments(data, ctx) {
         ROLE_OF[link.role] ??
         hints.get(link.wordId) ??
         (symbol.kind === 'hex'
-          ? ctx.hexRoles[symbol.docId.slice(4)] ?? null
+          ? (ctx.hexRoles[symbol.docId.slice(4)] ?? null)
           : null)
       const isSplit =
         SPLIT_BY_PEG[pegId] === old.text &&
@@ -420,7 +420,7 @@ function buildImages(data, assignments, words, works) {
         query: c.query ?? null,
         status: c.status ?? null,
         rejected_urls: c.rejectedUrls ?? [],
-        redo_reason: slot.redo ? slot.redo.reason ?? '' : null,
+        redo_reason: slot.redo ? (slot.redo.reason ?? '') : null,
       })
   }
   // 置き場に画像が無い語は、語が持っていた画像を使う

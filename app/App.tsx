@@ -531,19 +531,19 @@ function LoadingScreen({ progress }: { progress: AppDataProgress }) {
     progress.phase === 'downloading' && progress.totalBytes
       ? progress.loadedBytes / progress.totalBytes
       : progress.phase === 'parsing'
-      ? 1
-      : null
+        ? 1
+        : null
 
   const label =
     progress.phase === 'connecting'
       ? 'サーバーに接続中…'
       : progress.phase === 'downloading'
-      ? progress.totalBytes
-        ? `辞書データを受信中… ${Math.round(
-            (progress.loadedBytes / progress.totalBytes) * 100
-          )}%`
-        : `辞書データを受信中… ${formatKb(progress.loadedBytes)}`
-      : '辞書データを展開中…'
+        ? progress.totalBytes
+          ? `辞書データを受信中… ${Math.round(
+              (progress.loadedBytes / progress.totalBytes) * 100
+            )}%`
+          : `辞書データを受信中… ${formatKb(progress.loadedBytes)}`
+        : '辞書データを展開中…'
 
   return (
     <div class="loading-screen">

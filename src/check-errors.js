@@ -6,7 +6,9 @@ const scored = entries.map(scoreEntry)
 const w1Errors = scored.filter((e) => e.w1Error)
 const w2Errors = scored.filter((e) => e.w2Error)
 
-console.log(`=== Encode Errors (w1: ${w1Errors.length}, w2: ${w2Errors.length}) ===`)
+console.log(
+  `=== Encode Errors (w1: ${w1Errors.length}, w2: ${w2Errors.length}) ===`
+)
 for (const e of w1Errors) {
   console.log(`  ${e.num} w1: ${e.w1k}`)
 }

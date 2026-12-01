@@ -31,7 +31,7 @@ const entry = (over: Partial<NumberEntry>): NumberEntry =>
     w1Score: null,
     w2Score: null,
     ...over,
-  } as NumberEntry)
+  }) as NumberEntry
 
 const KAREN = 'カレン#res#ｺｰﾄﾞｷﾞｱｽ'
 

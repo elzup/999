@@ -158,10 +158,10 @@ export function nearMatch({ word, role, symbol, near, usageOf: usage }) {
           ? 0
           : 1
         : fams.has('person')
-        ? 0
-        : fams.has('thing')
-        ? 1
-        : 2,
+          ? 0
+          : fams.has('thing')
+            ? 1
+            : 2,
       // タグの価値の代わりに、使われている数の多い語
       -(usage.get(w.id)?.length ?? 0),
     ]

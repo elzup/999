@@ -80,10 +80,10 @@ export function hundredTable(state) {
     const result = conflicts.some((c) => c.num[0] === h)
       ? '衝突'
       : pending.some((num) => num[0] === h)
-      ? '待ち'
-      : row.synced
-      ? `${SIDE_LABELS[row.synced.from]} ${shortJst(row.synced.at)}`
-      : '—'
+        ? '待ち'
+        : row.synced
+          ? `${SIDE_LABELS[row.synced.from]} ${shortJst(row.synced.at)}`
+          : '—'
     return {
       hundred: `${h}00`,
       sheet: shortJst(sheetAt),

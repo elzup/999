@@ -137,8 +137,10 @@ export function syncNumber({
     // この記号の語の書き換え (タグを外す等) はそのまま反映する
     const isNear = !prevById.has(id) && Boolean(prev)
     const source = isNear ? word.source || prev.source : word.source
-    const labels = isNear ? union(prev.labels, word.labels) : word.labels ?? []
-    const attrs = isNear ? union(prev.attrs, word.attrs) : word.attrs ?? []
+    const labels = isNear
+      ? union(prev.labels, word.labels)
+      : (word.labels ?? [])
+    const attrs = isNear ? union(prev.attrs, word.attrs) : (word.attrs ?? [])
     // 語の性質 (属性・語のラベル) もこの記号の表記から決める (D-0177)。変わったら語を書き直す
     const marksOf = (w) => JSON.stringify([w?.attrs ?? [], w?.labels ?? []])
     const isSame =

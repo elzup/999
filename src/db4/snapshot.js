@@ -17,10 +17,10 @@ export const snapshotIdOf = (symbolId) =>
   symbolId.startsWith('num:')
     ? `num_${symbolId.slice('num:'.length, 'num:'.length + 1)}`
     : symbolId.startsWith('date:')
-    ? DATES_SNAPSHOT
-    : symbolId.startsWith('card:')
-    ? CARDS_SNAPSHOT
-    : null
+      ? DATES_SNAPSHOT
+      : symbolId.startsWith('card:')
+        ? CARDS_SNAPSHOT
+        : null
 
 /** 記号 1 つ → 写しに入れる (キー, 旧の形)。番号・日付・カードだけ */
 export function snapshotEntryOf(symbol, wordsById) {

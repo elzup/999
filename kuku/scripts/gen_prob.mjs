@@ -14,7 +14,8 @@ const KUKU_JSON = join(ROOT, 'app/data/kuku.json')
 // core[digit] = そのdigitの core かな (第一候補)
 const core = {}
 for (const [kana, digit] of Object.entries(SINGLE_DIGIT)) {
-  if (SINGLE_TIER[kana] === 'core' && core[digit] === undefined) core[digit] = kana
+  if (SINGLE_TIER[kana] === 'core' && core[digit] === undefined)
+    core[digit] = kana
 }
 
 // doubleMatrix[a][b] = 2桁(10a+b)の読み候補 (登録順)
@@ -50,6 +51,9 @@ for (const it of items) {
 
 writeFileSync(KUKU_JSON, JSON.stringify(items))
 console.log(`updated ${items.length} items -> ${KUKU_JSON}`)
-console.log('samples:', items.slice(0, 3).map((x) => `${x.expr} ${x.prob}`))
+console.log(
+  'samples:',
+  items.slice(0, 3).map((x) => `${x.expr} ${x.prob}`)
+)
 const s444 = items.find((x) => x.expr.startsWith('44x4='))
 console.log('44x4:', s444 && s444.prob)

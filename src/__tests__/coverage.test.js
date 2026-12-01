@@ -12,9 +12,7 @@ describe('generateCoverage', () => {
       ...coverage.youon,
       ...coverage.exceptions,
     ]
-    const uncovered = allEntries
-      .filter((e) => !e.covered)
-      .map((e) => e.kana)
+    const uncovered = allEntries.filter((e) => !e.covered).map((e) => e.kana)
     expect(uncovered).toMatchSnapshot()
   })
 

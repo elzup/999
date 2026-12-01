@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url'
 
 const dataDir = join(dirname(fileURLToPath(import.meta.url)), 'data')
 const tsv = readFileSync(join(dataDir, 'cards.tsv'), 'utf8')
-const lines = tsv.split('\n').slice(1).filter((l) => l.trim())
+const lines = tsv
+  .split('\n')
+  .slice(1)
+  .filter((l) => l.trim())
 
 const suits = ['S', 'H', 'C', 'D']
 const grouped = {}

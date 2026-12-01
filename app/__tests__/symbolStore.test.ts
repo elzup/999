@@ -21,7 +21,7 @@ const doc = (over: Partial<NumberDoc> & Record<string, unknown> = {}) =>
     rep: { picks: [], confirmed: false },
     updatedAt: '2026-11-26T00:00:00.000Z',
     ...over,
-  } as NumberDoc)
+  }) as NumberDoc
 
 const snapshot = (over: Partial<QueueSnapshot> = {}): QueueSnapshot => ({
   base: [],

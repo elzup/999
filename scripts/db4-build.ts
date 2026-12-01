@@ -341,7 +341,7 @@ if (args['rename-roles']) {
 // タグの名前は sync/tagNames (スプレッドシートから取っていたもの) から持ってくる
 if (args.tags) {
   const names = (await call('/sync/tagNames').catch(() => null))?.fields
-  const nameOf = names ? fromFields(names).names ?? {} : {}
+  const nameOf = names ? (fromFields(names).names ?? {}) : {}
   const codes = [
     ...new Set([
       ...oldWords.map((w) => w.source).filter(Boolean),

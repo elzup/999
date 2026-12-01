@@ -64,14 +64,14 @@ async function main() {
   const db = OFFLINE
     ? null
     : token
-    ? connectRest({ projectId: projectIdOf(), token })
-    : connect()
+      ? connectRest({ projectId: projectIdOf(), token })
+      : connect()
   log(
     OFFLINE
       ? '=== offline (DB に繋がずプランだけ出す) ==='
       : APPLY
-      ? '=== 適用モード ==='
-      : '=== dry-run (--apply で書き込み) ==='
+        ? '=== 適用モード ==='
+        : '=== dry-run (--apply で書き込み) ==='
   )
 
   const existing = db ? await db.readAllNumbers() : {}
@@ -102,8 +102,8 @@ async function main() {
     const target = APPLY
       ? await db.readAllNumbers()
       : OFFLINE
-      ? Object.fromEntries(syncPlan.writes.map((w) => [w.num, w.doc]))
-      : existing
+        ? Object.fromEntries(syncPlan.writes.map((w) => [w.num, w.doc]))
+        : existing
     const plan = planRepMigration({ store, existing: target, now })
     const checked = reconcile(plan, store)
     log('\n[migrate] word-rep.json -> numbers')
@@ -124,8 +124,8 @@ async function main() {
       APPLY
         ? await db.readAllNumbers()
         : OFFLINE
-        ? Object.fromEntries(syncPlan.writes.map((w) => [w.num, w.doc]))
-        : existing
+          ? Object.fromEntries(syncPlan.writes.map((w) => [w.num, w.doc]))
+          : existing
     )
     log('\n[bundles] 読み込み用チャンク再構築')
     if (docs.length === 0) {

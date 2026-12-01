@@ -118,10 +118,10 @@ export function extractGoro(toks, P) {
   const kind = fused
     ? 'fused'
     : omitted
-    ? 'partial'
-    : items.length === 1 && items[0].span === 2
-    ? 'double'
-    : 'single'
+      ? 'partial'
+      : items.length === 1 && items[0].span === 2
+        ? 'double'
+        : 'single'
   return { key, kind }
 }
 

@@ -135,14 +135,14 @@ const summaryResolvers = {
       t === 0
         ? 'sg-0'
         : t <= 50
-        ? 'sg-1'
-        : t <= 100
-        ? 'sg-2'
-        : t <= 200
-        ? 'sg-3'
-        : t <= 350
-        ? 'sg-4'
-        : 'sg-5'
+          ? 'sg-1'
+          : t <= 100
+            ? 'sg-2'
+            : t <= 200
+              ? 'sg-3'
+              : t <= 350
+                ? 'sg-4'
+                : 'sg-5'
     return { label: t > 0 ? '' + t : '', cls }
   },
   encode: (items) => {
@@ -153,12 +153,12 @@ const summaryResolvers = {
       avg < ENC_AVG_T.t1
         ? 'sg-1'
         : avg < ENC_AVG_T.t2
-        ? 'sg-2'
-        : avg < ENC_AVG_T.t3
-        ? 'sg-3'
-        : avg < ENC_AVG_T.t4
-        ? 'sg-4'
-        : 'sg-5'
+          ? 'sg-2'
+          : avg < ENC_AVG_T.t3
+            ? 'sg-3'
+            : avg < ENC_AVG_T.t4
+              ? 'sg-4'
+              : 'sg-5'
     return { label: avg.toFixed(1), cls }
   },
 }
@@ -557,8 +557,8 @@ const SummaryHeatmapTable = memo(function SummaryHeatmapTable({
     sumMode === 'yz'
       ? (r) => 'Y=' + r
       : sumMode === 'both'
-      ? (r) => r
-      : (r) => r
+        ? (r) => r
+        : (r) => r
   const colLabel =
     sumMode === 'yz' ? (c) => c : sumMode === 'both' ? (c) => c : (c) => c
 
@@ -643,8 +643,9 @@ function RuleCharts({ ruleStats }) {
               </div>
             `
           })}
-          ${ruleStats.youon4Count > 0 &&
-          html`
+          ${
+            ruleStats.youon4Count > 0 &&
+            html`
             <div className="rule-row" style=${{ marginTop: '8px' }}>
               <span className="rule-label" style=${{ color: '#fbbf24' }}
                 >拗音4省略</span
@@ -654,7 +655,8 @@ function RuleCharts({ ruleStats }) {
                 (${((ruleStats.youon4Count / scored) * 100).toFixed(1)}%)
               </span>
             </div>
-          `}
+          `
+          }
         </div>
       </div>
       <div className="rule-col">
@@ -767,8 +769,9 @@ function KanaUsage({ ruleStats }) {
           `
         })}
       </table>
-      ${others.length > 0 &&
-      html`
+      ${
+        others.length > 0 &&
+        html`
         <div style=${{ marginTop: '12px' }}>
           <h3 style=${{ color: '#ccc', fontSize: '14px', margin: '0 0 6px' }}>
             その他
@@ -784,7 +787,8 @@ function KanaUsage({ ruleStats }) {
             )}
           </div>
         </div>
-      `}
+      `
+      }
     </div>
   `
 }
@@ -981,25 +985,27 @@ function ViolationsPanel({ ruleStats }) {
               <span className="vio-count">${sec.items.length}</span>
             </div>
             <div className="vio-desc">${sec.desc}</div>
-            ${sec.items.length === 0
-              ? html`<div className="vio-ok">違反なし ✓</div>`
-              : html`
+            ${
+              sec.items.length === 0
+                ? html`<div className="vio-ok">違反なし ✓</div>`
+                : html`
                   <div className="vio-list">
-                    ${sec.items
-                      .slice(0, 50)
-                      .map(
-                        (it, i) => html`
+                    ${sec.items.slice(0, 50).map(
+                      (it, i) => html`
                           <div className="vio-row" key=${i}>
                             ${sec.render(it)}
                           </div>
                         `
-                      )}
-                    ${sec.items.length > 50 &&
-                    html`<div className="vio-more">
+                    )}
+                    ${
+                      sec.items.length > 50 &&
+                      html`<div className="vio-more">
                       他 ${sec.items.length - 50} 件
-                    </div>`}
+                    </div>`
+                    }
                   </div>
-                `}
+                `
+            }
           </div>
         `
       )}
@@ -1026,72 +1032,88 @@ function Tooltip({ d, x, y }) {
   const w1ScoreEl = d.w1Error
     ? html`<span className="tt-red">ERROR</span>`
     : d.w1Score !== null
-    ? html`<span className="tt-green">${d.w1Score}</span>`
-    : html`<span className="tt-gray">-</span>`
+      ? html`<span className="tt-green">${d.w1Score}</span>`
+      : html`<span className="tt-gray">-</span>`
   const w2ScoreEl = d.w2Error
     ? html`<span className="tt-red">ERROR</span>`
     : d.w2Score !== null
-    ? html`<span className="tt-green">${d.w2Score}</span>`
-    : html`<span className="tt-gray">-</span>`
+      ? html`<span className="tt-green">${d.w2Score}</span>`
+      : html`<span className="tt-gray">-</span>`
   return html`
     <div className="tooltip" ref=${ref} style=${{ display: 'block' }}>
       <div className="tt-num">${d.num}</div>
-      ${d.hito &&
-      html`<div className="tt-row">
+      ${
+        d.hito &&
+        html`<div className="tt-row">
         <span className="tt-label">人: </span
         ><span className="tt-val">${d.hito}</span> ${' '}<span
           className="tt-label"
           >(${d.hitoCnt}×8=${d.hitoCnt * 8})</span
         >
-      </div>`}
-      ${d.mono &&
-      html`<div className="tt-row">
+      </div>`
+      }
+      ${
+        d.mono &&
+        html`<div className="tt-row">
         <span className="tt-label">物: </span
         ><span className="tt-val">${d.mono}</span> ${' '}<span
           className="tt-label"
           >(${d.monoCnt}×10=${d.monoCnt * 10})</span
         >
-      </div>`}
-      ${d.gainen &&
-      html`<div className="tt-row">
+      </div>`
+      }
+      ${
+        d.gainen &&
+        html`<div className="tt-row">
         <span className="tt-label">概念: </span
         ><span className="tt-val">${d.gainen}</span> ${' '}<span
           className="tt-label"
           >(${d.gainenCnt}×4=${d.gainenCnt * 4})</span
         >
-      </div>`}
+      </div>`
+      }
       <div className="tt-row">
         <span className="tt-label">Cat Score: </span>
         <span className="tt-score tt-green">${d.catScore}</span>
       </div>
-      ${d.w1 &&
-      html`
+      ${
+        d.w1 &&
+        html`
         <div className="tt-row">
           <span className="tt-label">w1: </span
           ><span className="tt-val">${d.w1}</span>
         </div>
-        ${d.w1k &&
-        html`<div className="tt-row">
+        ${
+          d.w1k &&
+          html`<div className="tt-row">
           <span className="tt-label">w1k: </span
           ><span className="tt-kana">${d.w1k}</span>
           ${' → '}${w1ScoreEl}
-          ${d.w1Pattern &&
-          html`${' '}<span className="tt-label">[${d.w1Pattern}]</span>`}
-        </div>`}
-      `}
-      ${d.w2 &&
-      html`
+          ${
+            d.w1Pattern &&
+            html`${' '}<span className="tt-label">[${d.w1Pattern}]</span>`
+          }
+        </div>`
+        }
+      `
+      }
+      ${
+        d.w2 &&
+        html`
         <div className="tt-row">
           <span className="tt-label">w2: </span
           ><span className="tt-val">${d.w2}</span>
         </div>
-        ${d.w2k &&
-        html`<div className="tt-row">
+        ${
+          d.w2k &&
+          html`<div className="tt-row">
           <span className="tt-label">w2k: </span
           ><span className="tt-kana">${d.w2k}</span>
           ${' → '}${w2ScoreEl}
-        </div>`}
-      `}
+        </div>`
+        }
+      `
+      }
     </div>
   `
 }
@@ -1241,8 +1263,10 @@ function App() {
       <p className="subtitle">変換ルールに沿っているかのチェック結果</p>
       <${ViolationsPanel} ruleStats=${ruleStats} />
 
-      ${tooltip &&
-      html`<${Tooltip} d=${tooltip.d} x=${tooltip.x} y=${tooltip.y} />`}
+      ${
+        tooltip &&
+        html`<${Tooltip} d=${tooltip.d} x=${tooltip.x} y=${tooltip.y} />`
+      }
     </div>
   `
 }

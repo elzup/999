@@ -35,7 +35,16 @@ writeFileSync(SC + '/rules.json', JSON.stringify(out))
 console.log(
   'core:',
   JSON.stringify(
-    Object.fromEntries([...Array(10)].map((_, d) => [d, singleByDigit[d].core[0]]))
+    Object.fromEntries(
+      [...Array(10)].map((_, d) => [d, singleByDigit[d].core[0]])
+    )
   )
 )
-console.log('12->', out.doubleMatrix[1][2], '56->', out.doubleMatrix[5][6], '24->', out.doubleMatrix[2][4])
+console.log(
+  '12->',
+  out.doubleMatrix[1][2],
+  '56->',
+  out.doubleMatrix[5][6],
+  '24->',
+  out.doubleMatrix[2][4]
+)
