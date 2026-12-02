@@ -24,6 +24,16 @@ type Props = {
   onClick?: (e: MouseEvent) => void
 }
 
+// 上へまだ続きがあるか。column-reverse (既定) は scrollTop が下端で 0、上へ行くほど負。
+// 上端から始める画面 (column) は scrollTop が上端で 0
+function markOverflow(el: HTMLElement) {
+  const reverse = getComputedStyle(el).flexDirection === 'column-reverse'
+  const hiddenAbove = reverse
+    ? el.scrollHeight - el.clientHeight - Math.abs(el.scrollTop) > 1
+    : el.scrollTop > 1
+  el.classList.toggle('is-overflow', hiddenAbove)
+}
+
 function Screen({ main, panel, dock, isTest, class: extra, onClick }: Props) {
   const cls = ['screen', isTest ? 'test-screen' : '', extra ?? '']
     .filter(Boolean)
@@ -43,18 +53,10 @@ function Screen({ main, panel, dock, isTest, class: extra, onClick }: Props) {
       current.scrollIntoView({ block: 'nearest' })
     }
     lastCurrent.current = current
-    // column-reverse なので scrollTop は下端で 0、上へ行くほど負になる
-    const hiddenAbove =
-      el.scrollHeight - el.clientHeight - Math.abs(el.scrollTop) > 1
-    el.classList.toggle('is-overflow', hiddenAbove)
+    markOverflow(el)
   })
 
-  const onScroll = (e: Event) => {
-    const el = e.currentTarget as HTMLDivElement
-    const hiddenAbove =
-      el.scrollHeight - el.clientHeight - Math.abs(el.scrollTop) > 1
-    el.classList.toggle('is-overflow', hiddenAbove)
-  }
+  const onScroll = (e: Event) => markOverflow(e.currentTarget as HTMLDivElement)
 
   return (
     <div class={cls} onClick={onClick}>

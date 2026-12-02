@@ -2873,6 +2873,31 @@ body {
   font-size: 11px;
   font-family: var(--font-mono);
 }
+/* テスト中に開く解説 (ChoiceQuiz の renderExplain)。戻るボタンは親指の位置に大きく */
+/* 解説は読むもの。頭 (日付と答え) から見えるよう、ここだけ上端から始める */
+.quiz-explain .screen-main {
+  flex-direction: column;
+}
+.quiz-explain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiz-return-btn {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quiz-return-btn:active {
+  background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+}
+
 /* 曜日テスト: 選択肢が 7 つ (日〜土) なので 1 つずつ低くし、A〜G の記号は出さない */
 .quiz-screen.is-weekday .cm-choice-list {
   gap: 6px;

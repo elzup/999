@@ -5,6 +5,7 @@ import {
   createWeekdayQuiz,
   MONTH_CODES,
   WEEKDAY_NAMES_JA,
+  type WeekdayQuestion,
   type WeekdayResult,
 } from '../lib/weekday'
 import type { Record as TestRecord } from '../data/schema'
@@ -85,16 +86,25 @@ function WeekdayExplanation({ result }: { result: WeekdayResult }) {
   )
 }
 
-function buildWeekdayQuestions(): ChoiceQuestion[] {
-  return createWeekdayQuiz(10).map((q) => ({
-    prompt: q.date,
-    answer: WEEKDAY_NAMES_JA[q.result.weekdayIndex],
-    // 日曜から縦 1 列 (並びは毎問同じ)
-    choices: [...WEEKDAY_NAMES_JA],
-  }))
+function buildWeekdayRun(id: number): QuizRun {
+  const source = createWeekdayQuiz(10)
+  return {
+    id,
+    source,
+    questions: source.map((q) => ({
+      prompt: q.date,
+      answer: WEEKDAY_NAMES_JA[q.result.weekdayIndex],
+      // 日曜から縦 1 列 (並びは毎問同じ)
+      choices: [...WEEKDAY_NAMES_JA],
+    })),
+  }
 }
 
-type QuizRun = { questions: ChoiceQuestion[]; id: number }
+type QuizRun = {
+  questions: ChoiceQuestion[]
+  source: WeekdayQuestion[]
+  id: number
+}
 
 function WeekdayCalcTab() {
   const [viewMode, setViewMode] = useState<ViewMode>('explain')
@@ -130,10 +140,7 @@ function WeekdayCalcTab() {
 
   const startQuiz = useCallback(() => {
     setSummary(null)
-    setRun((prev) => ({
-      questions: buildWeekdayQuestions(),
-      id: (prev?.id ?? 0) + 1,
-    }))
+    setRun((prev) => buildWeekdayRun((prev?.id ?? 0) + 1))
   }, [])
 
   const onComplete = useCallback((s: QuizSummary) => {
@@ -191,6 +198,9 @@ function WeekdayCalcTab() {
         questions={run.questions}
         screenClass="is-weekday"
         promptClass="weekday-quiz-face"
+        renderExplain={(i) => (
+          <WeekdayExplanation result={run.source[i].result} />
+        )}
         onQuit={() => setRun(null)}
         onComplete={onComplete}
       />

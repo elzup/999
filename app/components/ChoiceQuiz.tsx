@@ -1,4 +1,12 @@
-import { useEffect, useReducer, useCallback, useRef } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
+import {
+  useEffect,
+  useReducer,
+  useCallback,
+  useRef,
+  useState,
+} from 'preact/hooks'
+import { useBackGuard } from '../lib/useBackGuard'
 import { vibrate } from '../lib/haptics'
 import type { ReviewItem } from './ReviewPanel'
 import TestNavBar from './TestNavBar'
@@ -35,6 +43,11 @@ type Props = {
   promptClass?: string
   /** 画面 (quiz-screen) の追加クラス。選択肢の数が多い画面の詰め方などに使う */
   screenClass?: string
+  /**
+   * 問題 i の解説。渡すと «解説» ボタンが出る (答えた直後はその問題、
+   * 次の問題に進んでいれば 1 つ前の問題)。開いている間は時計と自動送りを止める。
+   */
+  renderExplain?: (index: number) => ComponentChildren
 }
 
 // 自動送りのディレイ。正解はサクサク、誤答は正解を読めるよう少し長く。
@@ -93,6 +106,7 @@ function ChoiceQuiz({
   onComplete,
   promptClass,
   screenClass,
+  renderExplain,
 }: Props) {
   const [state, dispatch] = useReducer(reducer, {
     idx: 0,
@@ -108,6 +122,10 @@ function ChoiceQuiz({
 
   const startRef = useRef(Date.now())
   const completedRef = useRef(false)
+  // 解説を開いている間は時計を止める。止めていた時間を足しておき、記録から引く
+  const pausedMsRef = useRef(0)
+  const [explainIdx, setExplainIdx] = useState<number | null>(null)
+  const explainOpenedAt = useRef(0)
 
   const pick = useCallback(
     (choice: string) => {
@@ -135,11 +153,11 @@ function ChoiceQuiz({
 
   // 回答後、一定時間で自動送り。誤答は長め。アンマウント/再回答で解除。
   useEffect(() => {
-    if (picked === null || finished) return
+    if (picked === null || finished || explainIdx !== null) return
     const correct = picked === q.answer
     const timer = setTimeout(advance, correct ? DELAY_CORRECT : DELAY_WRONG)
     return () => clearTimeout(timer)
-  }, [picked, finished, q, advance])
+  }, [picked, finished, q, advance, explainIdx])
 
   // 全問終了時に1回だけ集計を通知
   useEffect(() => {
@@ -148,16 +166,53 @@ function ChoiceQuiz({
     onComplete?.({
       score,
       total: questions.length,
-      time: Math.round((Date.now() - startRef.current) / 1000),
+      time: Math.round(
+        (Date.now() - startRef.current - pausedMsRef.current) / 1000
+      ),
       reviews: applyMarks(reviews, marks),
     })
   }, [finished, score, reviews, marks, questions.length, onComplete])
+
+  const openExplain = useCallback((i: number) => {
+    explainOpenedAt.current = Date.now()
+    setExplainIdx(i)
+  }, [])
+  // 戻ったらすぐ競技に戻す: 答えを見ていた問題ならそのまま次へ送る
+  const closeExplain = useCallback(() => {
+    pausedMsRef.current += Date.now() - explainOpenedAt.current
+    setExplainIdx(null)
+    if (picked !== null) advance()
+  }, [picked, advance])
+  useBackGuard(explainIdx !== null, closeExplain)
 
   // 全問終了後は独自の結果画面を出さず、呼び出し側が ReviewPanel を自動表示する
   // (年号/年コード/カード/π と同じ「終了→結果オーバーレイ自動表示」の流れに統一)。
   if (finished) return null
 
   const revealed = picked !== null
+  // 解説の対象: 答えた直後はその問題、次へ進んでいれば 1 つ前の問題
+  const explainTarget = revealed ? idx : idx - 1
+
+  if (renderExplain && explainIdx !== null) {
+    return (
+      <Screen
+        isTest
+        class="quiz-screen quiz-explain"
+        main={<div class="quiz-explain-body">{renderExplain(explainIdx)}</div>}
+        dock={
+          <>
+            <DockBar
+              title={`解説 Q${explainIdx + 1}`}
+              sub="時計は止まっています"
+            />
+            <button class="quiz-return-btn" onClick={closeExplain}>
+              ▶ テストに戻る
+            </button>
+          </>
+        }
+      />
+    )
+  }
 
   // 回答表示中は画面のどこをタップしても次へ進む。終了は送らずに閉じる
   // (QuitButton は押下イベントをそのまま渡してくる)
@@ -191,6 +246,19 @@ function ChoiceQuiz({
             title={title}
             sub={`${score}正解 · ${idx + 1}/${questions.length}`}
           >
+            {renderExplain ? (
+              <button
+                class="rec-btn"
+                disabled={explainTarget < 0}
+                onClick={(e) => {
+                  // 回答表示中は画面のタップで次へ進むので、ここで止める
+                  e.stopPropagation()
+                  openExplain(explainTarget)
+                }}
+              >
+                解説{explainTarget >= 0 ? ` Q${explainTarget + 1}` : ''}
+              </button>
+            ) : null}
             <MarkButton
               on={marks.has(q.prompt)}
               onToggle={() => toggleMark(q.prompt)}
