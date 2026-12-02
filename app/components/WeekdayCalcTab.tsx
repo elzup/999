@@ -26,94 +26,103 @@ function todayString() {
   )}/${String(now.getDate()).padStart(2, '0')}`
 }
 
-// 暗算の手順そのまま: 世紀 + 年コード + 月コード + 日 → mod 7 で曜日。
-// floor(y/4) などの中間値は出さない。横 1 列に大きく並べる
-function WeekdayCodeRow({ result }: { result: WeekdayResult }) {
+const MONTH_CODE_LIST = Object.entries(MONTH_CODES).map(([m, code]) => ({
+  month: Number(m),
+  code,
+}))
+
+// 暗算で見るのは «入力 → コード» の組だけ: 上2桁→世紀、下2桁→年、月→月、日、
+// 合計→答え。floor(y/4) などの中間値は出さず、横 1 列に大きく並べる
+function WeekdayPairs({ result }: { result: WeekdayResult }) {
   const step = (name: string) =>
     result.steps.find((s) => s.name === name)?.value ?? 0
   const century = step('century')
   const yearCode = step('yearCode')
-  const month = step('month')
+  // 閏年の 1・2 月は -1 補正。-1 になる 1 月は 6 と出す (足して mod 7 は同じ)
+  const month = (step('month') + 7) % 7
   const total = century + yearCode + month + result.day
-  const terms = [
+  const pairs = [
     {
       key: 'c',
-      label: `${Math.floor(result.year / 100) * 100}`,
-      value: century,
+      label: '上2桁',
+      input: String(Math.floor(result.year / 100)),
+      code: century,
     },
     {
       key: 'y',
-      label: `'${String(step('year')).padStart(2, '0')}`,
-      value: yearCode,
+      label: '下2桁',
+      input: String(result.year % 100).padStart(2, '0'),
+      code: yearCode,
     },
     {
       key: 'm',
-      label: `${result.month}月${result.leapAdjust !== 0 ? ' 閏-1' : ''}`,
-      value: month,
+      label: '月',
+      input: `${result.month}月`,
+      code: month,
+      note: result.leapAdjust !== 0 ? '閏 −1' : '',
     },
-    { key: 'd', label: '日', value: result.day },
+    { key: 'd', label: '日', input: String(result.day), code: result.day },
   ]
   return (
-    <div class="weekday-code-row">
-      {terms.map((t, i) => (
+    <div class="weekday-pairs">
+      {pairs.map((p, i) => (
         <>
-          {i > 0 ? <span class="weekday-code-op">+</span> : null}
-          <div key={t.key} class="weekday-code-cell">
-            <span class="weekday-code-label">{t.label}</span>
-            <span class="weekday-code-value">{t.value}</span>
+          {i > 0 ? <span class="weekday-pair-op">+</span> : null}
+          <div key={p.key} class="weekday-pair">
+            <span class="weekday-pair-label">{p.label}</span>
+            <span class="weekday-pair-in">{p.input}</span>
+            <span class="weekday-pair-arrow">↓</span>
+            <span class="weekday-pair-code">{p.code}</span>
+            <span class="weekday-pair-note">{p.note ?? ''}</span>
           </div>
         </>
       ))}
-      <span class="weekday-code-op">=</span>
-      <div class="weekday-code-cell is-answer">
-        <span class="weekday-code-label">{total}</span>
-        <span class="weekday-code-value">{result.weekdayJa}</span>
+      <span class="weekday-pair-op">=</span>
+      <div class="weekday-pair is-answer">
+        <span class="weekday-pair-label">合計</span>
+        <span class="weekday-pair-in">{total}</span>
+        <span class="weekday-pair-arrow">↓</span>
+        <span class="weekday-pair-code">{result.weekdayJa}</span>
+        <span class="weekday-pair-note" />
       </div>
     </div>
   )
 }
 
-function WeekdayExplanation({
-  result,
-  showRefs = true,
-}: {
-  result: WeekdayResult
-  /** 月コード表など。テスト中の解説では出さない (縦に伸びるだけ) */
-  showRefs?: boolean
-}) {
+// 月コード表。月とコードの 2 行 × 12 列で、その問題の月の列だけ黄で出す
+function MonthCodeTable({ month }: { month: number }) {
+  const hl = (m: number) => (m === month ? 'is-on' : undefined)
+  return (
+    <div class="weekday-code-table">
+      <div class="weekday-code-table-row">
+        <span>月</span>
+        {MONTH_CODE_LIST.map((c) => (
+          <span key={c.month} class={hl(c.month)}>
+            {c.month}
+          </span>
+        ))}
+      </div>
+      <div class="weekday-code-table-row">
+        <span>コード</span>
+        {MONTH_CODE_LIST.map((c) => (
+          <span key={c.month} class={hl(c.month)}>
+            {c.code}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function WeekdayExplanation({ result }: { result: WeekdayResult }) {
   return (
     <div class="weekday-panel">
       <div class="weekday-result-head">
         <div class="weekday-date">{result.input}</div>
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
-
-      <WeekdayCodeRow result={result} />
-
-      {showRefs ? (
-        <div class="weekday-reference-grid">
-          <div class="weekday-ref-card">
-            <div class="weekday-ref-title">曜日 index</div>
-            <div class="weekday-ref-row">
-              {WEEKDAY_NAMES_JA.map((name, index) => (
-                <span key={name} class="weekday-ref-chip">
-                  {index}:{name}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div class="weekday-ref-card">
-            <div class="weekday-ref-title">月コード</div>
-            <div class="weekday-ref-row">
-              {Object.entries(MONTH_CODES).map(([month, code]) => (
-                <span key={month} class="weekday-ref-chip">
-                  {month}月:{code}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <WeekdayPairs result={result} />
+      <MonthCodeTable month={result.month} />
     </div>
   )
 }
@@ -231,7 +240,7 @@ function WeekdayCalcTab() {
         screenClass="is-weekday"
         promptClass="weekday-quiz-face"
         renderExplain={(i) => (
-          <WeekdayExplanation result={run.source[i].result} showRefs={false} />
+          <WeekdayExplanation result={run.source[i].result} />
         )}
         onQuit={() => setRun(null)}
         onComplete={onComplete}
