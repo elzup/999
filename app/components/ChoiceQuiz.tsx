@@ -33,6 +33,8 @@ type Props = {
   onComplete?: (summary: QuizSummary) => void
   /** 問題表示の追加クラス(例: 等幅にしたい等) */
   promptClass?: string
+  /** 画面 (quiz-screen) の追加クラス。選択肢の数が多い画面の詰め方などに使う */
+  screenClass?: string
 }
 
 // 自動送りのディレイ。正解はサクサク、誤答は正解を読めるよう少し長く。
@@ -90,6 +92,7 @@ function ChoiceQuiz({
   onQuit,
   onComplete,
   promptClass,
+  screenClass,
 }: Props) {
   const [state, dispatch] = useReducer(reducer, {
     idx: 0,
@@ -167,7 +170,7 @@ function ChoiceQuiz({
     <Screen
       onClick={revealed ? advance : undefined}
       isTest
-      class="quiz-screen is-choice"
+      class={'quiz-screen is-choice' + (screenClass ? ' ' + screenClass : '')}
       main={
         <div class="cm-quiz-wrap">
           <div class="cm-card-prompt">

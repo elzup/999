@@ -2873,138 +2873,20 @@ body {
   font-size: 11px;
   font-family: var(--font-mono);
 }
-.weekday-test-summary {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px;
-}
-.weekday-test-title {
-  font-size: 16px;
-  font-weight: bold;
-}
-.weekday-test-sub {
-  font-size: 12px;
-  color: var(--text2);
-}
-.weekday-timer {
-  font-size: 13px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-}
-.weekday-current-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 12px;
-  text-align: center;
-}
-.weekday-current-card.done {
-  border-color: var(--accent);
-}
-.weekday-current-no {
-  font-size: 12px;
-  color: var(--text2);
-  margin-bottom: 6px;
-  font-family: var(--font-mono);
-}
-.weekday-current-date {
-  font-size: 28px;
-  font-weight: bold;
-  font-family: var(--font-mono);
-  color: var(--accent);
-}
-.weekday-current-help {
-  font-size: 12px;
-  color: var(--text2);
-  margin-top: 6px;
-}
-.weekday-answer-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+/* 曜日テスト: 選択肢が 7 つ (日〜土) なので 1 つずつ低くし、A〜G の記号は出さない */
+.quiz-screen.is-weekday .cm-choice-list {
   gap: 6px;
 }
-.weekday-answer-btn {
-  height: 40px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-  min-width: 0;
+.quiz-screen.is-weekday .cm-choice-btn {
+  padding: 9px 14px;
+  justify-content: center;
+  text-align: center;
 }
-.weekday-answer-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+.quiz-screen.is-weekday .cm-choice-index {
+  display: none;
 }
-.weekday-answer-btn:active:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent2);
-  color: var(--accent);
-}
-.weekday-quiz-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.weekday-quiz-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.weekday-quiz-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.weekday-quiz-no {
-  font-size: 11px;
-  color: var(--text2);
+.quiz-screen.is-weekday .weekday-quiz-face {
   font-family: var(--font-mono);
-  min-width: 24px;
-}
-.weekday-quiz-date {
-  font-size: 15px;
-  font-weight: bold;
-  font-family: var(--font-mono);
-  color: var(--text);
-}
-.weekday-quiz-status {
-  font-size: 11px;
-  border-radius: 999px;
-  padding: 3px 8px;
-}
-.weekday-quiz-status.ok {
-  color: #4ade80;
-  background: #16653433;
-}
-.weekday-quiz-status.ng {
-  color: #fca5a5;
-  background: #7f1d1d33;
-}
-.weekday-quiz-picked {
-  font-size: 12px;
-  color: var(--text2);
-}
-.weekday-quiz-time {
-  font-size: 12px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  margin-left: auto;
-}
-.weekday-quiz-pending {
-  font-size: 12px;
-  color: var(--text2);
 }
 
 @media (min-width: 720px) {

@@ -1,28 +1,19 @@
 import { h } from 'preact'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useCallback, useState } from 'preact/hooks'
 import {
   calculateWeekday,
   createWeekdayQuiz,
   MONTH_CODES,
   WEEKDAY_NAMES_JA,
-  type WeekdayQuestion,
   type WeekdayResult,
 } from '../lib/weekday'
 import type { Record as TestRecord } from '../data/schema'
 import { loadWeekdayRecords, saveWeekdayRecords } from '../data/storage'
 import RecordPanel from './RecordPanel'
-import ReviewPanel, { type ReviewItem } from './ReviewPanel'
+import ReviewPanel from './ReviewPanel'
 import TestFeatureList from './TestFeatureList'
-import MarkButton from './MarkButton'
+import ChoiceQuiz, { type ChoiceQuestion, type QuizSummary } from './ChoiceQuiz'
 import Screen, { DockBar, DockRow } from './Screen'
-import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
-
-type Answer = {
-  questionId: string
-  selected: number
-  correct: boolean
-  elapsedMs: number
-}
 
 type ViewMode = 'explain' | 'test'
 
@@ -32,10 +23,6 @@ function todayString() {
     2,
     '0'
   )}/${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatMs(ms: number) {
-  return `${(ms / 1000).toFixed(2)}s`
 }
 
 function WeekdayExplanation({ result }: { result: WeekdayResult }) {
@@ -98,6 +85,17 @@ function WeekdayExplanation({ result }: { result: WeekdayResult }) {
   )
 }
 
+function buildWeekdayQuestions(): ChoiceQuestion[] {
+  return createWeekdayQuiz(10).map((q) => ({
+    prompt: q.date,
+    answer: WEEKDAY_NAMES_JA[q.result.weekdayIndex],
+    // 日曜から縦 1 列 (並びは毎問同じ)
+    choices: [...WEEKDAY_NAMES_JA],
+  }))
+}
+
+type QuizRun = { questions: ChoiceQuestion[]; id: number }
+
 function WeekdayCalcTab() {
   const [viewMode, setViewMode] = useState<ViewMode>('explain')
   const [dateInput, setDateInput] = useState(todayString())
@@ -105,68 +103,10 @@ function WeekdayCalcTab() {
     calculateWeekday(todayString())
   )
   const [error, setError] = useState('')
-  const [quiz, setQuiz] = useState<WeekdayQuestion[]>([])
-  const [answers, setAnswers] = useState<Answer[]>([])
-  const [quizStartedAt, setQuizStartedAt] = useState<number | null>(null)
-  const [questionStartedAt, setQuestionStartedAt] = useState<number | null>(
-    null
-  )
-  const [elapsedMs, setElapsedMs] = useState(0)
-  const timerRef = useRef<number | null>(null)
-  const [openExplanations, setOpenExplanations] = useState<
-    Record<string, boolean>
-  >({})
+  const [run, setRun] = useState<QuizRun | null>(null)
+  const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [records, setRecords] = useState<TestRecord[]>(loadWeekdayRecords)
   const [showRecords, setShowRecords] = useState(false)
-  const marks = useReviewMarks()
-
-  useEffect(() => {
-    if (
-      viewMode === 'test' &&
-      quiz.length > 0 &&
-      answers.length < quiz.length &&
-      quizStartedAt !== null
-    ) {
-      timerRef.current = window.setInterval(() => {
-        setElapsedMs(Date.now() - quizStartedAt)
-      }, 50)
-    }
-    return () => {
-      if (timerRef.current !== null) {
-        clearInterval(timerRef.current)
-        timerRef.current = null
-      }
-    }
-  }, [viewMode, quiz, answers.length, quizStartedAt])
-
-  const currentIndex = answers.length
-  const currentQuestion = quiz[currentIndex] ?? null
-  const answerMap = useMemo(() => {
-    const map = new Map<string, Answer>()
-    for (const answer of answers) map.set(answer.questionId, answer)
-    return map
-  }, [answers])
-
-  const lastScore = answers.filter((answer) => answer.correct).length
-  const finished = quiz.length > 0 && answers.length >= quiz.length
-
-  // 結果は他テストと同様に ReviewPanel ページで表示する。
-  const reviewItems = useMemo<ReviewItem[]>(
-    () =>
-      applyMarks(
-        quiz.map((q) => {
-          const a = answerMap.get(q.id)
-          return {
-            label: q.date,
-            correct: a?.correct ?? false,
-            userAnswer: a ? WEEKDAY_NAMES_JA[a.selected] : '—',
-            rightAnswer: `${q.result.weekdayJa}曜`,
-          }
-        }),
-        marks.marks
-      ),
-    [quiz, answerMap, marks.marks]
-  )
 
   const handleExplain = useCallback(() => {
     const next = calculateWeekday(dateInput)
@@ -189,62 +129,26 @@ function WeekdayCalcTab() {
   }, [])
 
   const startQuiz = useCallback(() => {
-    const nextQuiz = createWeekdayQuiz(10)
-    const now = Date.now()
-    setViewMode('test')
-    setQuiz(nextQuiz)
-    setAnswers([])
-    setQuizStartedAt(now)
-    setQuestionStartedAt(now)
-    setElapsedMs(0)
-    setOpenExplanations({})
-    marks.reset()
-  }, [marks.reset])
-
-  const handleAnswer = useCallback(
-    (selected: number) => {
-      if (!currentQuestion || questionStartedAt === null || finished) return
-      const elapsed = Date.now() - questionStartedAt
-      const nextAnswer: Answer = {
-        questionId: currentQuestion.id,
-        selected,
-        correct: selected === currentQuestion.result.weekdayIndex,
-        elapsedMs: elapsed,
-      }
-      const nextAnswers = [...answers, nextAnswer]
-      setAnswers(nextAnswers)
-      setQuestionStartedAt(Date.now())
-
-      if (nextAnswers.length >= quiz.length && quizStartedAt !== null) {
-        const score = nextAnswers.filter((a) => a.correct).length
-        const totalMs = Date.now() - quizStartedAt
-        const record: TestRecord = {
-          date: new Date().toISOString(),
-          score,
-          total: quiz.length,
-          time: Math.round(totalMs / 1000),
-        }
-        const newRecords = [record, ...records].slice(0, 50)
-        setRecords(newRecords)
-        saveWeekdayRecords(newRecords)
-      }
-    },
-    [
-      currentQuestion,
-      questionStartedAt,
-      finished,
-      answers,
-      quiz,
-      quizStartedAt,
-      records,
-    ]
-  )
-
-  const toggleExplanation = useCallback((questionId: string) => {
-    setOpenExplanations((prev) => ({
-      ...prev,
-      [questionId]: !prev[questionId],
+    setSummary(null)
+    setRun((prev) => ({
+      questions: buildWeekdayQuestions(),
+      id: (prev?.id ?? 0) + 1,
     }))
+  }, [])
+
+  const onComplete = useCallback((s: QuizSummary) => {
+    setSummary(s)
+    const record: TestRecord = {
+      date: new Date().toISOString(),
+      score: s.score,
+      total: s.total,
+      time: s.time,
+    }
+    setRecords((prev) => {
+      const next = [record, ...prev].slice(0, 50)
+      saveWeekdayRecords(next)
+      return next
+    })
   }, [])
 
   const deleteRecord = useCallback(
@@ -261,105 +165,42 @@ function WeekdayCalcTab() {
     saveWeekdayRecords([])
   }, [])
 
-  const isRunning = viewMode === 'test' && quiz.length > 0 && !finished
+  // 全問終了 → 結果オーバーレイを自動表示。閉じるとタブ表示に戻る (他テストと同じ流れ)
+  if (run && summary) {
+    return (
+      <ReviewPanel
+        title="曜日テスト"
+        score={summary.score}
+        total={summary.total}
+        time={summary.time}
+        items={summary.reviews}
+        onClose={() => {
+          setRun(null)
+          setSummary(null)
+        }}
+      />
+    )
+  }
+
+  // 回答中は共有の 4 択画面 (ChoiceQuiz) に任せる。Tab Bar・切り替えは出さない
+  if (run) {
+    return (
+      <ChoiceQuiz
+        key={run.id}
+        title="曜日テスト"
+        questions={run.questions}
+        screenClass="is-weekday"
+        promptClass="weekday-quiz-face"
+        onQuit={() => setRun(null)}
+        onComplete={onComplete}
+      />
+    )
+  }
 
   const explainMain = (
     <div class="weekday-explain-stack">
       {error ? <div class="weekday-error">{error}</div> : null}
       {result ? <WeekdayExplanation result={result} /> : null}
-    </div>
-  )
-
-  // 回答中の問題カードを dock (曜日ボタン) の直上に置き、一覧はその上へ積む
-  const testMain = (
-    <div class="stack-up" style={{ '--stack-gap': '8px' }}>
-      {quiz.length > 0 ? (
-        currentQuestion && !finished ? (
-          <div class="weekday-current-card">
-            <div class="weekday-current-no">Q{currentIndex + 1}</div>
-            <div class="weekday-current-date">{currentQuestion.date}</div>
-            <div class="weekday-current-help">日曜から縦1列で選択</div>
-          </div>
-        ) : (
-          <div class="weekday-current-card done">
-            <div class="weekday-current-date">完了</div>
-            <div class="weekday-current-help">
-              {lastScore}/10 正解 ・ 合計 {formatMs(elapsedMs)}
-            </div>
-          </div>
-        )
-      ) : null}
-
-      {quiz.length > 0 ? (
-        <div
-          class="weekday-quiz-list stack-up"
-          style={{ '--stack-gap': '8px' }}
-        >
-          {quiz.map((question, index) => {
-            const answer = answerMap.get(question.id)
-            const isOpen = !!openExplanations[question.id]
-            return (
-              <div key={question.id} class="weekday-quiz-card">
-                <div class="weekday-quiz-row">
-                  <span class="weekday-quiz-no">Q{index + 1}</span>
-                  <span class="weekday-quiz-date">{question.date}</span>
-                  {answer ? (
-                    <>
-                      <span
-                        class={
-                          'weekday-quiz-status ' +
-                          (answer.correct ? 'ok' : 'ng')
-                        }
-                      >
-                        {answer.correct ? '正解' : '不正解'}
-                      </span>
-                      <span class="weekday-quiz-picked">
-                        {WEEKDAY_NAMES_JA[answer.selected]} →{' '}
-                        {question.result.weekdayJa}
-                      </span>
-                      <span class="weekday-quiz-time">
-                        {formatMs(answer.elapsedMs)}
-                      </span>
-                      <button
-                        class="rec-btn"
-                        onClick={() => toggleExplanation(question.id)}
-                      >
-                        {isOpen ? '解説を閉じる' : '解説'}
-                      </button>
-                    </>
-                  ) : (
-                    <span class="weekday-quiz-pending">未回答</span>
-                  )}
-                </div>
-                {answer && isOpen ? (
-                  <WeekdayExplanation result={question.result} />
-                ) : null}
-              </div>
-            )
-          })}
-        </div>
-      ) : null}
-
-      <div class="weekday-test-summary">
-        <div>
-          <div class="weekday-test-title">曜日テスト</div>
-          <div class="weekday-test-sub">1500年から2500年のランダム10問</div>
-        </div>
-        <div
-          style={{
-            marginLeft: 'auto',
-            display: 'flex',
-            gap: '8px',
-            alignItems: 'center',
-          }}
-        >
-          {quiz.length > 0 ? (
-            <span class="weekday-timer">
-              {lastScore}/{answers.length} ・ {formatMs(elapsedMs)}
-            </span>
-          ) : null}
-        </div>
-      </div>
     </div>
   )
 
@@ -383,47 +224,24 @@ function WeekdayCalcTab() {
     </div>
   )
 
-  const testDock =
-    quiz.length === 0 ? (
-      <TestFeatureList
-        features={[
-          {
-            id: 'weekday-check',
-            title: '曜日テスト (10問)',
-            inputMethod: 'choice',
-            onStart: startQuiz,
-            hasRecords: records.length > 0,
-            onShowRecords: () => setShowRecords(true),
-          },
-        ]}
-      />
-    ) : (
-      <div class="weekday-answer-row">
-        {WEEKDAY_NAMES_JA.map((name, index) => {
-          const disabled = !currentQuestion || finished
-          return (
-            <button
-              key={name}
-              class="weekday-answer-btn"
-              disabled={disabled}
-              onClick={() => handleAnswer(index)}
-            >
-              {name}
-            </button>
-          )
-        })}
-      </div>
-    )
+  const testDock = (
+    <TestFeatureList
+      features={[
+        {
+          id: 'weekday-check',
+          title: '曜日テスト (10問)',
+          inputMethod: 'choice',
+          onStart: startQuiz,
+          hasRecords: records.length > 0,
+          onShowRecords: () => setShowRecords(true),
+        },
+      ]}
+    />
+  )
 
   const dock = (
     <>
       <DockBar title="曜日計算" sub="解説と10問テスト">
-        {isRunning && currentQuestion ? (
-          <MarkButton
-            on={marks.marks.has(currentQuestion.date)}
-            onToggle={() => marks.toggle(currentQuestion.date)}
-          />
-        ) : null}
         <button class="rec-btn" onClick={() => setShowRecords(true)}>
           記録{records.length > 0 ? `(${records.length})` : ''}
         </button>
@@ -444,20 +262,6 @@ function WeekdayCalcTab() {
       </DockRow>
       {viewMode === 'explain' ? explainDock : testDock}
 
-      {finished ? (
-        <ReviewPanel
-          title="曜日計算"
-          score={lastScore}
-          total={quiz.length}
-          time={Math.round(elapsedMs / 1000)}
-          items={reviewItems}
-          onClose={() => {
-            setQuiz([])
-            setAnswers([])
-          }}
-        />
-      ) : null}
-
       {showRecords ? (
         <RecordPanel
           title="曜日計算"
@@ -470,13 +274,8 @@ function WeekdayCalcTab() {
     </>
   )
 
-  // 回答中だけ Tab Bar ごと覆う (他テストと同じ)。解説 に切り替えると覆いが外れる
   return (
-    <Screen
-      isTest={isRunning}
-      main={viewMode === 'explain' ? explainMain : testMain}
-      dock={dock}
-    />
+    <Screen main={viewMode === 'explain' ? explainMain : null} dock={dock} />
   )
 }
 
