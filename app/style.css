@@ -5819,6 +5819,43 @@ button.is-failed {
 .screen-main-inner {
   padding: 8px;
 }
+/* 上にまだ続きがあるときは上端を薄く消す (Screen が .is-overflow を付け外しする) */
+.screen-main.is-overflow {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
+}
+/* テスト中は入力の最下段を画面の縁から少し離す。縁ぎりぎりは親指を曲げきって押しにくい */
+.test-screen .screen-dock {
+  padding-bottom: clamp(16px, 4vh, 36px);
+}
+/* 回答中の問題。下から並ぶグリッドでも一目で分かるよう塗りと光で出す (緑は正解に使っているので黄) */
+.test-screen .d3-check-cell.current,
+.test-screen .pi-check-cell.current,
+.test-screen .year-row.current {
+  position: relative;
+  z-index: 1;
+  border-color: var(--warn);
+  border-width: 2px;
+  background: color-mix(in srgb, var(--warn) 30%, var(--surface));
+  box-shadow:
+    0 0 0 2px var(--warn),
+    0 0 14px color-mix(in srgb, var(--warn) 70%, transparent);
+  animation: test-current-pulse 1.4s ease-in-out infinite;
+}
+@keyframes test-current-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--warn),
+      0 0 4px color-mix(in srgb, var(--warn) 40%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .test-screen .d3-check-cell.current,
+  .test-screen .pi-check-cell.current,
+  .test-screen .year-row.current {
+    animation: none;
+  }
+}
 .screen-panel {
   flex-shrink: 0;
   max-height: 56vh;
