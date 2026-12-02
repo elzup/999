@@ -2767,7 +2767,7 @@ body {
 .weekday-result-head {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
 }
 .weekday-date {
@@ -2784,65 +2784,44 @@ body {
   gap: 8px;
   align-items: baseline;
 }
-.weekday-answer-en {
-  font-size: 12px;
-  color: var(--text2);
-  font-family: var(--font-mono);
-  font-weight: normal;
-}
-.weekday-badges {
+/* 世紀 + 年 + 月 + 日 = 曜日 を横 1 列に。数字は大きく、出どころは上に小さく */
+.weekday-code-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 4px;
 }
-.weekday-badge {
+.weekday-code-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px;
+  border-radius: 8px;
   background: var(--surface2);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px 8px;
+}
+.weekday-code-cell.is-answer {
+  border-color: var(--accent);
+}
+.weekday-code-label {
   font-size: 11px;
   color: var(--text2);
-}
-.weekday-badge.warn {
-  color: var(--warn);
-  border-color: #fbbf2433;
-}
-.weekday-formula {
   font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text2);
-  background: var(--surface2);
-  border-radius: 8px;
-  padding: 8px 10px;
+  white-space: nowrap;
 }
-.weekday-step-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 8px;
-}
-.weekday-step-card {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-.weekday-step-label {
-  font-size: 11px;
-  color: var(--text2);
-  margin-bottom: 4px;
-}
-.weekday-step-value {
-  font-size: 22px;
+.weekday-code-value {
+  font-size: clamp(24px, 8vw, 36px);
   font-weight: bold;
   font-family: var(--font-mono);
   color: var(--accent);
-  margin-bottom: 4px;
+  line-height: 1.1;
 }
-.weekday-step-explain {
-  font-size: 11px;
+.weekday-code-op {
+  font-size: 18px;
   color: var(--text2);
-  line-height: 1.4;
+  padding-bottom: 10px;
 }
 .weekday-reference-grid {
   display: grid;
@@ -2874,10 +2853,6 @@ body {
   font-family: var(--font-mono);
 }
 /* テスト中に開く解説 (ChoiceQuiz の renderExplain)。戻るボタンは親指の位置に大きく */
-/* 解説は読むもの。頭 (日付と答え) から見えるよう、ここだけ上端から始める */
-.quiz-explain .screen-main {
-  flex-direction: column;
-}
 .quiz-explain-body {
   display: flex;
   flex-direction: column;
