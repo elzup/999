@@ -3659,6 +3659,23 @@ body {
   background: color-mix(in srgb, var(--ymap-c) 8%, var(--surface));
   border-style: dashed;
 }
+/* up / down の帯。外周だけ枠を描き、中のマスは細い仕切りで分ける */
+.ymap-strip {
+  display: grid;
+  min-width: 0;
+  border: 2.5px solid var(--ymap-c);
+  background: color-mix(in srgb, var(--ymap-c) 22%, var(--surface));
+  overflow: hidden;
+}
+.ymap-strip-slot {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+}
+.ymap-strip-slot + .ymap-strip-slot {
+  border-left: 1px solid color-mix(in srgb, var(--ymap-c) 35%, transparent);
+}
 .ymap-cell-label-wrap {
   position: relative;
   pointer-events: none;
