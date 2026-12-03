@@ -1,6 +1,7 @@
 import { h } from 'preact'
 import { useCallback, useState } from 'preact/hooks'
 import {
+  CENTURY_CODES,
   calculateWeekday,
   createWeekdayQuiz,
   MONTH_CODES,
@@ -40,7 +41,9 @@ function WeekdayPairs({ result }: { result: WeekdayResult }) {
   const yearCode = step('yearCode')
   // 閏年の 1・2 月は -1 補正。-1 になる 1 月は 6 と出す (足して mod 7 は同じ)
   const month = (step('month') + 7) % 7
-  const total = century + yearCode + month + result.day
+  // 日も 7 で割った余りにして足す (合計が小さく収まる)
+  const day = result.day % 7
+  const total = century + yearCode + month + day
   const pairs = [
     {
       key: 'c',
@@ -61,7 +64,7 @@ function WeekdayPairs({ result }: { result: WeekdayResult }) {
       code: month,
       note: result.leapAdjust !== 0 ? '閏 −1' : '',
     },
-    { key: 'd', label: '日', input: String(result.day), code: result.day },
+    { key: 'd', label: '日', input: String(result.day), code: day },
   ]
   return (
     <div class="weekday-pairs">
@@ -89,30 +92,48 @@ function WeekdayPairs({ result }: { result: WeekdayResult }) {
   )
 }
 
-// 月コード表。月とコードの 2 行 × 12 列で、その問題の月の列だけ黄で出す
-function MonthCodeTable({ month }: { month: number }) {
-  const hl = (m: number) => (m === month ? 'is-on' : undefined)
+// 1 行の表 (見出し行とコード行の 2 行)。その問題の列だけ黄で出す
+function CodeTable({
+  label,
+  rows,
+  on,
+}: {
+  label: string
+  rows: { key: string; code: number }[]
+  on: string
+}) {
+  const hl = (k: string) => (k === on ? 'is-on' : undefined)
   return (
-    <div class="weekday-code-table">
+    <div class="weekday-code-table" style={{ '--n': rows.length }}>
       <div class="weekday-code-table-row">
-        <span>月</span>
-        {MONTH_CODE_LIST.map((c) => (
-          <span key={c.month} class={hl(c.month)}>
-            {c.month}
+        <span>{label}</span>
+        {rows.map((r) => (
+          <span key={r.key} class={hl(r.key)}>
+            {r.key}
           </span>
         ))}
       </div>
       <div class="weekday-code-table-row">
         <span>コード</span>
-        {MONTH_CODE_LIST.map((c) => (
-          <span key={c.month} class={hl(c.month)}>
-            {c.code}
+        {rows.map((r) => (
+          <span key={r.key} class={hl(r.key)}>
+            {r.code}
           </span>
         ))}
       </div>
     </div>
   )
 }
+
+const MONTH_ROWS = MONTH_CODE_LIST.map((c) => ({
+  key: String(c.month),
+  code: c.code,
+}))
+// 世紀は上 2 桁 (15〜25) で引く
+const CENTURY_ROWS = Object.entries(CENTURY_CODES).map(([base, code]) => ({
+  key: String(Number(base) / 100),
+  code,
+}))
 
 function WeekdayExplanation({ result }: { result: WeekdayResult }) {
   return (
@@ -122,7 +143,12 @@ function WeekdayExplanation({ result }: { result: WeekdayResult }) {
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
       <WeekdayPairs result={result} />
-      <MonthCodeTable month={result.month} />
+      <CodeTable label="月" rows={MONTH_ROWS} on={String(result.month)} />
+      <CodeTable
+        label="世紀"
+        rows={CENTURY_ROWS}
+        on={String(Math.floor(result.year / 100))}
+      />
     </div>
   )
 }

@@ -2848,7 +2848,7 @@ body {
 }
 .weekday-code-table-row {
   display: grid;
-  grid-template-columns: 3.4em repeat(12, minmax(0, 1fr));
+  grid-template-columns: 3.4em repeat(var(--n, 12), minmax(0, 1fr));
 }
 .weekday-code-table-row > span {
   text-align: center;
