@@ -24,15 +24,45 @@ type Props = {
   onClick?: (e: MouseEvent) => void
 }
 
+// 上へまだ続きがあるか。column-reverse (既定) は scrollTop が下端で 0、上へ行くほど負。
+// 上端から始める画面 (column) は scrollTop が上端で 0
+function markOverflow(el: HTMLElement) {
+  const reverse = getComputedStyle(el).flexDirection === 'column-reverse'
+  const hiddenAbove = reverse
+    ? el.scrollHeight - el.clientHeight - Math.abs(el.scrollTop) > 1
+    : el.scrollTop > 1
+  el.classList.toggle('is-overflow', hiddenAbove)
+}
+
 function Screen({ main, panel, dock, isTest, class: extra, onClick }: Props) {
   const cls = ['screen', isTest ? 'test-screen' : '', extra ?? '']
     .filter(Boolean)
     .join(' ')
+  const mainRef = useRef<HTMLDivElement>(null)
+  const lastCurrent = useRef<Element | null>(null)
+
+  // 描くたびに 2 つ合わせる:
+  // - 回答中の問題 (.current) が見えていなければ見える所までスクロールする
+  // - 上へはみ出しているときだけ上端を薄く消す (.is-overflow)。続きが上にあると分かるように
+  useLayoutEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    // 問題が進んだときだけ動かす (タイマーの再描画で、自分で戻した位置を奪わない)
+    const current = el.querySelector<HTMLElement>('.current')
+    if (current && current !== lastCurrent.current) {
+      current.scrollIntoView({ block: 'nearest' })
+    }
+    lastCurrent.current = current
+    markOverflow(el)
+  })
+
+  const onScroll = (e: Event) => markOverflow(e.currentTarget as HTMLDivElement)
+
   return (
     <div class={cls} onClick={onClick}>
       {/* column-reverse のスクロール領域は初期位置が下端になる。中身を 1 つの
           子に包むので、中身自体の並び順は逆転しない */}
-      <div class="screen-main">
+      <div class="screen-main" ref={mainRef} onScroll={onScroll}>
         <div class="screen-main-inner">{main}</div>
       </div>
       {panel ? <div class="screen-panel">{panel}</div> : null}

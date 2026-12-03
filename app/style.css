@@ -2767,7 +2767,7 @@ body {
 .weekday-result-head {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
 }
 .weekday-date {
@@ -2784,233 +2784,129 @@ body {
   gap: 8px;
   align-items: baseline;
 }
-.weekday-answer-en {
-  font-size: 12px;
-  color: var(--text2);
-  font-family: var(--font-mono);
-  font-weight: normal;
-}
-.weekday-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-.weekday-badge {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 11px;
-  color: var(--text2);
-}
-.weekday-badge.warn {
-  color: var(--warn);
-  border-color: #fbbf2433;
-}
-.weekday-formula {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text2);
-  background: var(--surface2);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-.weekday-step-list {
+/* 入力 → コード の組を横 1 列に (上2桁 / 下2桁 / 月 / 日 / 合計)。コードは大きく */
+.weekday-pairs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 8px;
+  grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1.1fr;
+  align-items: end;
+  column-gap: 3px;
 }
-.weekday-step-card {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-.weekday-step-label {
-  font-size: 11px;
-  color: var(--text2);
-  margin-bottom: 4px;
-}
-.weekday-step-value {
-  font-size: 22px;
-  font-weight: bold;
-  font-family: var(--font-mono);
-  color: var(--accent);
-  margin-bottom: 4px;
-}
-.weekday-step-explain {
-  font-size: 11px;
-  color: var(--text2);
-  line-height: 1.4;
-}
-.weekday-reference-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.weekday-ref-card {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-.weekday-ref-title {
-  font-size: 11px;
-  color: var(--text2);
-  margin-bottom: 6px;
-}
-.weekday-ref-row {
+.weekday-pair {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.weekday-ref-chip {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-}
-.weekday-test-summary {
-  display: flex;
-  gap: 8px;
+  flex-direction: column;
   align-items: center;
-  background: var(--surface);
+  gap: 1px;
+  padding: 6px 0 4px;
+  border-radius: 9px;
+  background: var(--surface2);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px;
 }
-.weekday-test-title {
-  font-size: 16px;
-  font-weight: bold;
+.weekday-pair.is-answer {
+  border-color: var(--accent);
 }
-.weekday-test-sub {
-  font-size: 12px;
+.weekday-pair-label {
+  font-size: 10px;
   color: var(--text2);
 }
-.weekday-timer {
-  font-size: 13px;
-  color: var(--accent);
+.weekday-pair-in {
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: bold;
   font-family: var(--font-mono);
+  white-space: nowrap;
 }
-.weekday-current-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 12px;
+.weekday-pair-arrow {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text2);
+}
+.weekday-pair-code {
+  font-size: clamp(24px, 8vw, 32px);
+  line-height: 1.05;
+  font-weight: bold;
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+.weekday-pair-note {
+  font-size: 10px;
+  height: 12px;
+  color: var(--warn);
+}
+.weekday-pair-op {
+  font-size: 16px;
+  color: var(--text2);
+  padding-bottom: 18px;
   text-align: center;
 }
-.weekday-current-card.done {
-  border-color: var(--accent);
-}
-.weekday-current-no {
-  font-size: 12px;
-  color: var(--text2);
-  margin-bottom: 6px;
-  font-family: var(--font-mono);
-}
-.weekday-current-date {
-  font-size: 28px;
-  font-weight: bold;
-  font-family: var(--font-mono);
-  color: var(--accent);
-}
-.weekday-current-help {
-  font-size: 12px;
-  color: var(--text2);
-  margin-top: 6px;
-}
-.weekday-answer-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-.weekday-answer-btn {
-  height: 40px;
+/* 月コード表: 2 行 × 12 列。その問題の月の列を黄で出す */
+.weekday-code-table {
+  border: 1px solid var(--border);
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
-.weekday-answer-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+.weekday-code-table-row {
+  display: grid;
+  grid-template-columns: 3.4em repeat(var(--n, 12), minmax(0, 1fr));
 }
-.weekday-answer-btn:active:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent2);
-  color: var(--accent);
+.weekday-code-table-row > span {
+  text-align: center;
+  padding: 4px 0;
+  border-left: 1px solid var(--border);
 }
-.weekday-quiz-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.weekday-quiz-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.weekday-quiz-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.weekday-quiz-no {
+.weekday-code-table-row > span:first-child {
+  border-left: 0;
+  color: var(--text2);
+  font-family: inherit;
   font-size: 11px;
-  color: var(--text2);
-  font-family: var(--font-mono);
-  min-width: 24px;
+  white-space: nowrap;
 }
-.weekday-quiz-date {
-  font-size: 15px;
+.weekday-code-table-row + .weekday-code-table-row > span {
+  border-top: 1px solid var(--border);
+  font-size: 14px;
   font-weight: bold;
-  font-family: var(--font-mono);
-  color: var(--text);
 }
-.weekday-quiz-status {
-  font-size: 11px;
-  border-radius: 999px;
-  padding: 3px 8px;
-}
-.weekday-quiz-status.ok {
-  color: #4ade80;
-  background: #16653433;
-}
-.weekday-quiz-status.ng {
-  color: #fca5a5;
-  background: #7f1d1d33;
-}
-.weekday-quiz-picked {
-  font-size: 12px;
-  color: var(--text2);
-}
-.weekday-quiz-time {
-  font-size: 12px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  margin-left: auto;
-}
-.weekday-quiz-pending {
-  font-size: 12px;
-  color: var(--text2);
+.weekday-code-table-row > span.is-on {
+  background: color-mix(in srgb, var(--warn) 26%, transparent);
+  color: var(--warn);
 }
 
-@media (min-width: 720px) {
-  .weekday-reference-grid {
-    grid-template-columns: 1fr 1fr;
-  }
+/* テスト中に開く解説 (ChoiceQuiz の renderExplain)。戻るボタンは親指の位置に大きく */
+.quiz-explain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiz-return-btn {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quiz-return-btn:active {
+  background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+}
+
+/* 曜日テスト: 選択肢が 7 つ (日〜土) なので 1 つずつ低くし、A〜G の記号は出さない */
+.quiz-screen.is-weekday .cm-choice-list {
+  gap: 6px;
+}
+.quiz-screen.is-weekday .cm-choice-btn {
+  padding: 9px 14px;
+  justify-content: center;
+  text-align: center;
+}
+.quiz-screen.is-weekday .cm-choice-index {
+  display: none;
+}
+.quiz-screen.is-weekday .weekday-quiz-face {
+  font-family: var(--font-mono);
 }
 
 /* ─── Rules Panel ─── */
@@ -3762,6 +3658,23 @@ body {
 .ymap-unit.empty {
   background: color-mix(in srgb, var(--ymap-c) 8%, var(--surface));
   border-style: dashed;
+}
+/* up / down の帯。外周だけ枠を描き、中のマスは細い仕切りで分ける */
+.ymap-strip {
+  display: grid;
+  min-width: 0;
+  border: 2.5px solid var(--ymap-c);
+  background: color-mix(in srgb, var(--ymap-c) 22%, var(--surface));
+  overflow: hidden;
+}
+.ymap-strip-slot {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+}
+.ymap-strip-slot + .ymap-strip-slot {
+  border-left: 1px solid color-mix(in srgb, var(--ymap-c) 35%, transparent);
 }
 .ymap-cell-label-wrap {
   position: relative;
@@ -5936,6 +5849,43 @@ button.is-failed {
 }
 .screen-main-inner {
   padding: 8px;
+}
+/* 上にまだ続きがあるときは上端を薄く消す (Screen が .is-overflow を付け外しする) */
+.screen-main.is-overflow {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
+}
+/* テスト中は入力の最下段を画面の縁から少し離す。縁ぎりぎりは親指を曲げきって押しにくい */
+.test-screen .screen-dock {
+  padding-bottom: clamp(16px, 4vh, 36px);
+}
+/* 回答中の問題。下から並ぶグリッドでも一目で分かるよう塗りと光で出す (緑は正解に使っているので黄) */
+.test-screen .d3-check-cell.current,
+.test-screen .pi-check-cell.current,
+.test-screen .year-row.current {
+  position: relative;
+  z-index: 1;
+  border-color: var(--warn);
+  border-width: 2px;
+  background: color-mix(in srgb, var(--warn) 30%, var(--surface));
+  box-shadow:
+    0 0 0 2px var(--warn),
+    0 0 14px color-mix(in srgb, var(--warn) 70%, transparent);
+  animation: test-current-pulse 1.4s ease-in-out infinite;
+}
+@keyframes test-current-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--warn),
+      0 0 4px color-mix(in srgb, var(--warn) 40%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .test-screen .d3-check-cell.current,
+  .test-screen .pi-check-cell.current,
+  .test-screen .year-row.current {
+    animation: none;
+  }
 }
 .screen-panel {
   flex-shrink: 0;

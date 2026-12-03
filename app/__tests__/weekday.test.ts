@@ -57,4 +57,25 @@ describe('weekday helpers', () => {
       expect(question.result.weekdayJa.length).toBe(1)
     }
   })
+
+  // 解説の横 1 列 (世紀 + 年コード + 月コード + 日) を足して mod 7 すると曜日になる
+  it('century + year code + month code + day gives the weekday', () => {
+    for (const q of createWeekdayQuiz(500)) {
+      const r = q.result
+      const v = (name: string) => r.steps.find((s) => s.name === name)!.value
+      const total = v('century') + v('yearCode') + v('month') + r.day
+      expect(((total % 7) + 7) % 7).toBe(r.weekdayIndex)
+    }
+    for (const date of [
+      '2024/01/15',
+      '2024/02/29',
+      '1600/02/01',
+      '2100/03/01',
+    ]) {
+      const r = calculateWeekday(date)!
+      const v = (name: string) => r.steps.find((s) => s.name === name)!.value
+      const total = v('century') + v('yearCode') + v('month') + r.day
+      expect(((total % 7) + 7) % 7).toBe(r.weekdayIndex)
+    }
+  })
 })

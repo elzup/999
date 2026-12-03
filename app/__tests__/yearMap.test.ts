@@ -98,6 +98,33 @@ describe('buildYearMap', () => {
   })
 })
 
+describe('up / down の帯', () => {
+  it('up は地図の上端、down は下端の 1 列に全員を並べる', () => {
+    const cells = buildYearMap([])
+    const b = getMapBounds()
+    const up = cells.filter((c) => c.group === 'up')
+    const down = cells.filter((c) => c.group === 'down')
+    expect(up).toHaveLength(1)
+    expect(down).toHaveLength(1)
+    expect(up[0]).toMatchObject({ strip: true, y: b.minY, h: 1, w: b.cols })
+    expect(down[0]).toMatchObject({
+      strip: true,
+      y: b.minY + b.rows - 1,
+      h: 1,
+      w: b.cols,
+    })
+    expect(up[0].tiles).toHaveLength(12)
+    expect(down[0].tiles).toHaveLength(9)
+  })
+
+  it('帯はマス目 (Unit) に分けない', () => {
+    const units = buildUnits(buildYearMap([]))
+    expect(units.some((u) => u.group === 'up' || u.group === 'down')).toBe(
+      false
+    )
+  })
+})
+
 describe('getMapBounds', () => {
   it('レイアウトの全矩形を覆うグリッド範囲を返す', () => {
     const b = getMapBounds()

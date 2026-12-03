@@ -14,6 +14,11 @@ export type LayoutCell = {
   w: number
   h: number
   color: string
+  /**
+   * 帯。w×h のマス目に縛らず、member を矩形いっぱいに等幅で 1 列に並べる
+   * (up 12 件・down 9 件を地図と同じ幅の 1 列に収める)
+   */
+  strip?: boolean
 }
 
 /**
@@ -28,19 +33,19 @@ export const YEAR_MAP_LAYOUT: LayoutCell[] = [
   { label: '4-2', x: 7, y: 11, w: 5, h: 1, color: '#fb7185' },
   { label: '5', x: 4, y: 9, w: 4, h: 2, color: '#ea580c' },
   { label: '6', x: 11, y: 14, w: 3, h: 4, color: '#9ca3af' },
-  { label: 'up', x: 4, y: 7, w: 6, h: 2, color: '#e5e7eb' },
-  { label: 'down', x: 10, y: 7, w: 4, h: 2, color: '#6b7280' },
+  // up は地図の上端、down は下端に 1 列の帯で置く
+  { label: 'up', x: 4, y: 8, w: 10, h: 1, color: '#e5e7eb', strip: true },
+  { label: 'down', x: 4, y: 18, w: 10, h: 1, color: '#6b7280', strip: true },
   { label: '0-1', x: 4, y: 15, w: 2, h: 3, color: '#5b8def' },
   { label: '1-2', x: 4, y: 14, w: 2, h: 1, color: '#4ecdc4' },
   { label: '3-2', x: 7, y: 12, w: 4, h: 1, color: '#e11d48' },
   { label: '2-2', x: 6, y: 13, w: 5, h: 2, color: '#ffbe3d' },
   { label: '4-1', x: 12, y: 11, w: 1, h: 3, color: '#fb7185' },
-  { label: '5', x: 10, y: 9, w: 3, h: 2, color: '#ea580c' },
+  { label: '5', x: 10, y: 9, w: 4, h: 2, color: '#ea580c' },
   { label: '4-3', x: 8, y: 9, w: 2, h: 2, color: '#fb7185' },
   { label: '3-1', x: 4, y: 11, w: 3, h: 2, color: '#e11d48' },
   { label: '3-3', x: 11, y: 12, w: 1, h: 2, color: '#e11d48' },
   { label: '2-1', x: 5, y: 13, w: 1, h: 1, color: '#ffbe3d' },
-  { label: 'down', x: 13, y: 9, w: 1, h: 1, color: '#6b7280' },
 ]
 
 /** ラベルを group と order に分解する */
@@ -174,6 +179,8 @@ export function buildUnits(cells: RenderedCell[]): MapUnit[] {
 
   const list: MapUnit[] = []
   for (const cell of cells) {
+    // 帯はマス目に分けず、MapView が 1 つの枠として描く
+    if (cell.strip) continue
     for (let dy = 0; dy < cell.h; dy++) {
       for (let dx = 0; dx < cell.w; dx++) {
         const gx = cell.x + dx
@@ -252,7 +259,7 @@ export function assignToLayout(
     const list = getTiles(g)
     const sizes = distribute(
       list.length,
-      groupCells.map((c) => c.w * c.h)
+      groupCells.map((c) => (c.strip ? list.length : c.w * c.h))
     )
     let cursor = 0
     groupCells.forEach((cell, i) => {

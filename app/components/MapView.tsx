@@ -194,6 +194,32 @@ function MapView({
           ) : null}
         </div>
       ))}
+      {/* 帯 (up / down): 矩形いっぱいに member を等幅で 1 列に並べ、外周だけ枠を描く */}
+      {cells
+        .filter((cell) => cell.strip)
+        .map((cell) => (
+          <div
+            key={`strip-${cell.label}`}
+            class="ymap-strip"
+            style={{
+              gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
+              gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
+              gridTemplateColumns: `repeat(${Math.max(cell.tiles.length, 1)}, minmax(0, 1fr))`,
+              '--ymap-c': cell.color,
+            }}
+          >
+            {cell.tiles.map((tile) => (
+              <div key={tile.num} class="ymap-strip-slot">
+                <MapTileView
+                  tile={tile}
+                  selected={sel === tile.num}
+                  onSelect={() => toggle(tile.num)}
+                  rep={repStatusOf[tile.num]}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
       {cells.map((cell, i) => (
         <div
           key={`label-${i}`}
