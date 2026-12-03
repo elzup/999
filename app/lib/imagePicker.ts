@@ -241,6 +241,72 @@ export const pickImage = async ({
     })
   ).image
 
+// 端末の画像は長辺をこの大きさまで縮めてから送る。サーバが残す元画像 (切り抜き用) と同じ長辺
+const UPLOAD_MAX_PX = 1600
+
+/**
+ * 端末で選んだ画像を長辺 UPLOAD_MAX_PX までの JPEG にして base64 で返す。
+ * 写真は数 MB あるので、そのまま送ると Hosting → Function の転送で時間がかかる
+ */
+export async function shrinkForUpload(file: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(file, {
+    imageOrientation: 'from-image',
+  })
+  const scale = Math.min(
+    1,
+    UPLOAD_MAX_PX / Math.max(bitmap.width, bitmap.height)
+  )
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.9)
+  )
+  if (!blob) throw new Error('画像を読めませんでした')
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/**
+ * 端末の画像を上げて、この枠の候補の先頭に足す (採用はしない)。
+ * 採用・切り抜きは検索の候補と同じく保存のときに行う
+ */
+export async function uploadImage({
+  token,
+  id,
+  slot,
+  file,
+}: {
+  token: string
+  id: string
+  slot: string
+  file: Blob
+}) {
+  try {
+    return (
+      await call<{ image: SlotImage }>('upload', token, {
+        id,
+        slot,
+        data: await shrinkForUpload(file),
+      })
+    ).image
+  } catch (err) {
+    // 画面は main に入れば出るが、Function は Mac の nr deploy まで古いまま (この経路を知らない)
+    if (err instanceof ImageApiError && err.status === 404)
+      throw new ImageApiError(
+        'サーバがまだ画像の受け取りに対応していません (Mac で nr deploy が要ります)',
+        404
+      )
+    throw err
+  }
+}
+
 /** 確定 (ロック) を付け外す。ロックした枠は一括の取り直しでも上書きされない */
 export const setKeep = async ({
   token,

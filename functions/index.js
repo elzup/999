@@ -511,6 +511,10 @@ function createImageFetcher() {
         saveOriginal,
       })
     },
+    async upload({ buffer }) {
+      const { uploadWebp, saveOriginal, fetchOne } = await load()
+      return fetchOne.fromUpload({ buffer, uploadWebp, saveOriginal })
+    },
     async recrop({ image, position, rect }) {
       const { uploadWebp, saveOriginal, fetchOne } = await load()
       return fetchOne.recropAt({

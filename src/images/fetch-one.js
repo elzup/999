@@ -159,6 +159,21 @@ export async function recropAt({
   return { ...image, ...next }
 }
 
+/**
+ * 端末から上げた画像を、検索で取った画像と同じ形にして上げる
+ * (400px の原本と、切り抜き直し用の元画像)。元サイトは無いので sourceImageUrl は空
+ */
+export async function fromUpload({ buffer, uploadWebp, saveOriginal }) {
+  const webp = await toWebp(buffer)
+  const originalUrl = await storeOriginal(buffer, saveOriginal)
+  const image = await store(
+    webp,
+    { sourcePage: '', sourceImageUrl: '', originalUrl },
+    uploadWebp
+  )
+  return { ...image, uploaded: true }
+}
+
 /** 元サイトが再 DL を断ったときの文言。元画像を残す前に取った画像で起きる */
 export const SOURCE_REFUSED =
   '元サイトが元画像の再取得を拒否しました。候補から取り直してください'

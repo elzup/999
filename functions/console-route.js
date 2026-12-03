@@ -10,6 +10,8 @@
 //   POST /console/candidates {id,slot,query?,reuse?} ピッカーに並べる候補を最大 6 枚取る (採用はしない。D-0088)
 //                                       reuse なら前に取った候補が残っていれば検索せずに返す
 //   POST /console/set-image {id,slot,image}  画像を採用する。今の画像・history・ピッカーに出した候補だけ
+//   POST /console/upload {id,slot,data}      端末の画像 (base64) を上げ、ピッカーの候補の先頭に足す (採用はしない)
+//                                       採用・切り抜きは検索の候補と同じく set-image / recrop で行う
 //
 // 取り直しの応答は Mac の console/server.js と同じ { ok, image } / { ok: false, error }。
 // 画面が同じ処理で受けられるようにするため。
@@ -20,7 +22,7 @@
 //
 // slots は src/images/slot-store.js ({ listSlots, setMark, update })、docs は slot-docs.js
 // ({ marksView, applyImage, applyChoices, findSlotImage, rejectedUrlsOf, slotDocId })、fetcher は画像の取得
-// ({ queryOf, bySearch, candidates, recrop }) を
+// ({ queryOf, bySearch, candidates, recrop, upload }) を
 // 引数で受け取る。Firestore・GCS・検索サイトにも、生成物の functions/lib にも頼らずにテストできるようにするため。
 
 /** 切り抜きの寄せ方 (src/images/process.js の CROP_POSITIONS と同じ。functions/lib に頼らないため写す) */
@@ -53,7 +55,53 @@ const IMAGE_PATHS = new Set([
   '/console/recrop',
   '/console/set-image',
   '/console/candidates',
+  '/console/upload',
 ])
+
+// 画面は長辺 1600px まで縮めて送る。それより大きい (縮めずに送られた) ものは断る
+export const UPLOAD_MAX_BYTES = 8 * 1024 * 1024
+
+/** base64 (data: URL でもよい) を Buffer に。空・大きすぎるものは理由を返す */
+function decodeUpload(data) {
+  if (typeof data !== 'string' || !data) return { error: '画像が空です' }
+  const b64 = data.replace(/^data:[^,]*,/, '')
+  // base64 は 4 文字で 3 バイト。デコードする前に大きさを見る
+  if ((b64.length * 3) / 4 > UPLOAD_MAX_BYTES)
+    return { error: '画像が大きすぎます (8MB まで)' }
+  const buffer = Buffer.from(b64, 'base64')
+  if (buffer.length === 0) return { error: '画像が空です' }
+  return { buffer }
+}
+
+/** 端末の画像を上げて候補の先頭に足す。今の候補は消さない (検索の候補と並べて選べるように) */
+async function handleUpload({ body, slots, docs, fetcher, now }) {
+  const { id, slot } = body
+  const key = docs.slotDocId(id, slot)
+  const current = (await slots.listSlots({ now }))[key] ?? null
+  if (current?.keep) return { status: 409, payload: { error: LOCKED } }
+  const decoded = decodeUpload(body.data)
+  if (decoded.error) return { status: 400, payload: { error: decoded.error } }
+
+  let image
+  try {
+    image = await fetcher.upload({ buffer: decoded.buffer })
+  } catch (err) {
+    console.error('console upload', key, err)
+    return fail(`画像として読めませんでした: ${errorText(err)}`)
+  }
+  const result = await slots.update(id, slot, (doc) => {
+    const kept = (doc?.choices ?? []).filter((c) => c?.hash !== image.hash)
+    return docs.applyChoices(doc, {
+      id,
+      slot,
+      choices: [image, ...kept],
+      now,
+    })
+  })
+  if (result.error === 'locked')
+    return { status: 409, payload: { error: LOCKED } }
+  return { status: 200, payload: { ok: true, image } }
+}
 
 function findTarget(state, { id, slot }) {
   if (typeof id !== 'string' || typeof slot !== 'string') return null
@@ -264,6 +312,8 @@ export async function handleConsoleRequest({
 
   if (path === '/console/candidates')
     return handleCandidates({ body, state, slots, docs, fetcher, now })
+  if (path === '/console/upload')
+    return handleUpload({ body, slots, docs, fetcher, now })
   if (!op)
     return handleImageRequest({ path, body, state, slots, docs, fetcher, now })
 
