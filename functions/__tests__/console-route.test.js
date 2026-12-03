@@ -89,6 +89,16 @@ function fakeFetcher() {
       calls.push({ op: 'recrop', image, position, rect })
       return { ...image, ...img('top') }
     },
+    upload: async ({ buffer }) => {
+      calls.push({ op: 'upload', text: buffer.toString() })
+      if (buffer.toString() === 'broken') throw new Error('unsupported image')
+      return {
+        ...img('up'),
+        sourceImageUrl: '',
+        originalUrl: 'https://example.test/orig/up.webp',
+        uploaded: true,
+      }
+    },
   }
 }
 
@@ -618,5 +628,82 @@ describe('handleConsoleRequest: 検索ワード', () => {
       slot: 'w1',
     })
     expect(res.payload.query).toBe('ミミ プリコネ')
+  })
+})
+
+describe('handleConsoleRequest: 端末の画像を上げる', () => {
+  const b64 = (text) => Buffer.from(text).toString('base64')
+  const withChoices = () => ({
+    '001:w2': {
+      id: '001',
+      slot: 'w2',
+      image: img('cur'),
+      keep: false,
+      redo: null,
+      candidate: null,
+      history: [],
+      choices: [img('c1')],
+    },
+  })
+
+  it('上げた画像を候補の先頭に足し (前の候補は残す)、set-image で採用できる', async () => {
+    const { request, docs: stored, fetcher } = setup(withChoices())
+    const res = await request('POST', '/console/upload', {
+      id: '001',
+      slot: 'w2',
+      data: `data:image/jpeg;base64,${b64('photo')}`,
+    })
+    expect(res.payload).toMatchObject({ ok: true, image: { hash: 'up' } })
+    expect(fetcher.calls).toContainEqual({ op: 'upload', text: 'photo' })
+    expect(stored['001:w2'].choices.map((c) => c.hash)).toEqual(['up', 'c1'])
+    // まだ採用はしない
+    expect(stored['001:w2'].image.hash).toBe('cur')
+    const set = await request('POST', '/console/set-image', {
+      id: '001',
+      slot: 'w2',
+      image: { hash: 'up' },
+    })
+    expect(set.payload.ok).toBe(true)
+    expect(stored['001:w2'].image).toMatchObject({ hash: 'up', uploaded: true })
+  })
+
+  it('空・大きすぎる・読めない画像は断る', async () => {
+    const { request } = setup(withChoices())
+    const empty = await request('POST', '/console/upload', {
+      id: '001',
+      slot: 'w2',
+      data: '',
+    })
+    expect(empty.status).toBe(400)
+    const huge = await request('POST', '/console/upload', {
+      id: '001',
+      slot: 'w2',
+      data: 'A'.repeat(12 * 1024 * 1024),
+    })
+    expect(huge.status).toBe(400)
+    const broken = await request('POST', '/console/upload', {
+      id: '001',
+      slot: 'w2',
+      data: b64('broken'),
+    })
+    expect(broken.payload.ok).toBe(false)
+    expect(broken.payload.error).toMatch(/画像として読めません/)
+  })
+
+  it('ロック中の枠・焼いた targets に無い枠には上げない', async () => {
+    const { request, fetcher } = setup()
+    const locked = await request('POST', '/console/upload', {
+      id: '001',
+      slot: 'w1',
+      data: b64('photo'),
+    })
+    expect(locked.status).toBe(409)
+    const invalid = await request('POST', '/console/upload', {
+      id: '999',
+      slot: 'w1',
+      data: b64('photo'),
+    })
+    expect(invalid.status).toBe(400)
+    expect(fetcher.calls.some((c) => c.op === 'upload')).toBe(false)
   })
 })

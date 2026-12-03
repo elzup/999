@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import {
   fetchCandidates,
+  fromUpload,
   recropAt,
   SOURCE_REFUSED,
 } from '../images/fetch-one.js'
@@ -90,5 +91,42 @@ describe('元画像を残して切り抜き直す', () => {
       download: async () => ({ buffer: await png(600, 300) }),
     })
     expect(got.originalUrl).toMatch(/words\/orig\//)
+  })
+})
+
+describe('端末から上げた画像', () => {
+  it('400px の原本と元画像を上げ、元画像から切り抜き直せる', async () => {
+    const { files, save, download } = bucket()
+    const image = await fromUpload({
+      buffer: await png(1200, 900),
+      uploadWebp: save,
+      saveOriginal: save,
+    })
+    expect(image).toMatchObject({ uploaded: true, sourceImageUrl: '' })
+    const base = await sharp(
+      files.get(image.url.replace('https://bucket.test/', ''))
+    ).metadata()
+    expect([base.width, base.height]).toEqual([400, 400])
+    expect(image.originalUrl).toMatch(/words\/orig\//)
+    const next = await recropAt({
+      image,
+      uploadWebp: save,
+      saveOriginal: save,
+      position: 'left',
+      download,
+    })
+    expect(next.originalUrl).toBe(image.originalUrl)
+    expect(next.hash).toBeTruthy()
+  })
+
+  it('画像でないものは断る', async () => {
+    const { save } = bucket()
+    await expect(
+      fromUpload({
+        buffer: Buffer.from('not an image'),
+        uploadWebp: save,
+        saveOriginal: save,
+      })
+    ).rejects.toThrow()
   })
 })

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { cropImageStyle } from '../lib/cropRect'
 import {
   fetchCandidates,
+  uploadImage,
   fetchSlotState,
   CROP_BUTTONS,
   cropSourceOf,
@@ -181,6 +182,8 @@ export default function ImagePickerSheet({
   const stopRef = useRef<AbortController | null>(null)
   // 押した瞬間に次の押下を止める (状態の反映は再描画の後なので、連打の 2 回目が通ってしまう)
   const busyRef = useRef(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [isUploading, setIsUploading] = useState(false)
   // 検索中に検索ワードを打ち始めたら、返ってきた検索ワードで上書きしない
   const isEditedRef = useRef(false)
 
@@ -189,7 +192,7 @@ export default function ImagePickerSheet({
     : searching
       ? 'searching'
       : 'idle'
-  const canSearch = phase === 'idle' && !isSending
+  const canSearch = phase === 'idle' && !isSending && !isUploading
   const selectedKey = selected?.hash ?? CURRENT
   const selectedImage = selected ?? currentImage
   const selectedCrop = crops[selectedKey] ?? null
@@ -339,6 +342,32 @@ export default function ImagePickerSheet({
     // 閉じたら待つのをやめる
     return () => stopRef.current?.abort()
   }, [])
+
+  /** 端末の画像を上げて候補の先頭に足し、選んだ状態にする。保存・切り抜きは検索の候補と同じ */
+  const upload = (file: File) =>
+    runOnce(async () => {
+      if (!canSearch) return
+      setIsUploading(true)
+      setError('')
+      try {
+        await unlockIfLocked()
+        const image = await uploadImage({ token, id, slot, file })
+        setLoaded((prev) => ({
+          query: prev?.query ?? query,
+          candidates: [
+            image,
+            ...(prev?.candidates ?? []).filter((c) => c.hash !== image.hash),
+          ],
+          reused: prev?.reused ?? false,
+        }))
+        setSelected(image)
+      } catch (err) {
+        if (isLockedError(err)) setIsLocked(true)
+        else showError('upload', err)
+      } finally {
+        setIsUploading(false)
+      }
+    })
 
   /**
    * 下書き (選んだ画像と、その画像の切り抜き) を保存して閉じる。保存した枠は確定 (一括の取り直しで
@@ -526,6 +555,28 @@ export default function ImagePickerSheet({
         </div>
         {/* 選んでいる画像の元画像を全画面で出して、切り抜きの寄せ・範囲を決める */}
         <div class="ip-tools">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const input = e.currentTarget as HTMLInputElement
+              const file = input.files?.[0]
+              // 同じ画像をもう一度選んでも change が来るように空にしておく
+              input.value = ''
+              if (file) upload(file)
+            }}
+          />
+          <button
+            class="filter-btn"
+            type="button"
+            disabled={!canSearch}
+            onClick={() => fileRef.current?.click()}
+            title="端末の写真・画像を候補に足す (選んで保存すると、この枠の画像になる)"
+          >
+            {isUploading ? '上げています…' : '＋ 端末の画像'}
+          </button>
           <span class="ip-tools-label">
             {selected ? '選んだ候補' : '今の画像'} の切り抜き:{' '}
             {selectedCrop ? cropLabel(selectedCrop) : '自動'}
