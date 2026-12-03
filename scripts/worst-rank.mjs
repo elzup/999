@@ -62,6 +62,30 @@ export const PATTERN_KEY = {
   omit: '!',
   concept: 'g',
 }
+
+/** 格記号 (格バッジに出す短い名前、D-0236)。app/lib/worstRank.ts の PATTERN_SHORT と同じ */
+export const PATTERN_SHORT = {
+  double: '直',
+  zeroDouble: '零直',
+  youon: '拗',
+  sokuon: '促',
+  zeroFill: '零零',
+  zeroXY: '零省',
+  regular3: '単',
+  sokuon2: '促二',
+  jiDouble: 'ジ拗',
+  restSoft: '余ン',
+  mix: '混',
+  rest1: '余',
+  omitSokuon: '抜促',
+  rest2: '余多',
+  zeroRead: '零読',
+  zeroHalf: '零片',
+  halfOverflow: '跨',
+  half: '半',
+  omit: '抜',
+  concept: '概',
+}
 const RANK = Object.fromEntries(ORDER.map(([id], i) => [id, i + 1]))
 const TIER_PT = { A: 1, B: 0.8, C: 0.6 }
 const MAX_IDEAS = 8
