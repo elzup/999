@@ -9,7 +9,8 @@ import type { Record as TestRecord } from '../data/schema'
 import { loadWeekdayRecords, saveWeekdayRecords } from '../data/storage'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
-import ChoiceQuiz, { type ChoiceQuestion, type QuizSummary } from './ChoiceQuiz'
+import type { ChoiceQuestion, QuizSummary } from './ChoiceQuiz'
+import ChoiceListQuiz from './ChoiceListQuiz'
 import type { TestFeatureAction } from './TestFeatureList'
 import { WeekdayExplanation } from './WeekdayCalcTab'
 
@@ -97,12 +98,11 @@ export function useWeekdayQuizTest(): {
           }}
         />
       ) : run ? (
-        <ChoiceQuiz
+        <ChoiceListQuiz
           key={run.id}
           title="曜日テスト"
           questions={run.questions}
           screenClass="is-weekday"
-          promptClass="weekday-quiz-face"
           renderExplain={(i) => (
             <WeekdayExplanation result={run.source[i].result} />
           )}

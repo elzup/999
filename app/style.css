@@ -2895,6 +2895,97 @@ body {
   background: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
+/* 全問を上から並べる選択肢テスト (ChoiceListQuiz)。行の色と ○ / × で正誤を残す */
+.clq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+.clq-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+}
+.clq-row.pending {
+  opacity: 0.4;
+}
+.clq-row.correct {
+  border-color: #4ade80;
+  background: color-mix(in srgb, #4ade80 16%, var(--surface));
+  cursor: pointer;
+}
+.clq-row.wrong {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 22%, var(--surface));
+  cursor: pointer;
+}
+.clq-no {
+  width: 2.6em;
+  font-size: 12px;
+  color: var(--text2);
+}
+.clq-prompt {
+  font-size: 17px;
+  font-weight: bold;
+}
+.clq-result {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: bold;
+}
+.clq-mark {
+  font-size: 18px;
+}
+.clq-row.correct .clq-mark {
+  color: #4ade80;
+}
+.clq-row.wrong .clq-mark,
+.clq-row.wrong s {
+  color: var(--bad);
+}
+.clq-right {
+  color: #4ade80;
+}
+.clq-explain {
+  font-size: 10px;
+  color: var(--text2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.clq-timer {
+  font-size: 13px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+.clq-feedback {
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: bold;
+  color: var(--text2);
+  background: var(--surface2);
+}
+.clq-feedback.correct {
+  color: #4ade80;
+  background: color-mix(in srgb, #4ade80 16%, var(--surface));
+}
+.clq-feedback.wrong {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 20%, var(--surface));
+}
+
 /* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
 .quiz-screen.is-weekday .cm-choice-list {
   display: grid;
@@ -2907,12 +2998,6 @@ body {
   justify-content: center;
   text-align: center;
   font-size: 22px;
-}
-.quiz-screen.is-weekday .cm-choice-index {
-  display: none;
-}
-.quiz-screen.is-weekday .weekday-quiz-face {
-  font-family: var(--font-mono);
 }
 
 /* ─── Rules Panel ─── */
@@ -5868,6 +5953,7 @@ button.is-failed {
 /* 回答中の問題。下から並ぶグリッドでも一目で分かるよう塗りと光で出す (緑は正解に使っているので黄) */
 .test-screen .d3-check-cell.current,
 .test-screen .pi-check-cell.current,
+.test-screen .clq-row.current,
 .test-screen .year-row.current {
   position: relative;
   z-index: 1;
