@@ -4,7 +4,6 @@ import {
   createWeekdayQuiz,
   WEEKDAY_NAMES_JA,
   weekdayPartCodes,
-  formatTestDate,
   type WeekdayQuestion,
 } from '../lib/weekday'
 import { useQuizRecords } from '../lib/useQuizRecords'
@@ -17,7 +16,9 @@ import { WeekdayExplanation } from './WeekdayCalcTab'
 
 /**
  * whole: 日付 → 曜日 を 1 つ選ぶ
- * parts: 日付を 上2桁 / 下2桁 / 月 / 日 に分け、それぞれのコード (0〜6) を選ぶ
+ * parts: 日付を 上2桁 / 下2桁 / 月 / 日 に分けたコード (0〜6) を列ごとに選び (任意)、
+ *        最後に曜日を答える。列の判定は 正解 / スキップ (選ばなかった) / 不正解 で、
+ *        スキップは正解と同じ扱い (間違いにしない)
  */
 export type WeekdayTestMode = 'whole' | 'parts'
 
@@ -44,7 +45,7 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
   const r = q.result
   if (mode === 'whole') {
     return singlePart({
-      prompt: formatTestDate(r),
+      prompt: q.date,
       answer: WEEKDAY_NAMES_JA[r.weekdayIndex],
       // 日曜から 1 行 (並びは毎問同じ)
       choices: [...WEEKDAY_NAMES_JA],
@@ -55,14 +56,21 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
     label,
     answer: String(code),
     choices: CODE_CHOICES,
+    optional: true,
   })
   return {
-    prompt: formatTestDate(r),
+    prompt: q.date,
     parts: [
       part(`上2桁\n${Math.floor(r.year / 100)}`, codes.century),
       part(`下2桁\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
       part(`月\n${r.month}`, codes.month),
       part(`日\n${r.day}`, codes.day),
+      {
+        label: '曜日',
+        answer: WEEKDAY_NAMES_JA[r.weekdayIndex],
+        choices: [...WEEKDAY_NAMES_JA],
+        row: true,
+      },
     ],
   }
 }

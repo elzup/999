@@ -262,10 +262,3 @@ export function weekdayPartCodes(result: WeekdayResult): {
     day: result.day % 7,
   }
 }
-
-/** テストで出す日付の形 «YYYY-MMDD» (例 1928-0618)。年と月日を分けて読む */
-export function formatTestDate(result: WeekdayResult): string {
-  const mm = String(result.month).padStart(2, '0')
-  const dd = String(result.day).padStart(2, '0')
-  return `${result.year}-${mm}${dd}`
-}

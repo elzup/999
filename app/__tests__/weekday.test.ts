@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatTestDate,
   weekdayPartCodes,
   WEEKDAY_NAMES_JA,
   calculateWeekday,
@@ -94,11 +93,5 @@ describe('weekdayPartCodes', () => {
         q.result.weekdayIndex
       )
     }
-  })
-})
-
-describe('formatTestDate', () => {
-  it('YYYY-MMDD で出す', () => {
-    expect(formatTestDate(calculateWeekday('1928/06/08')!)).toBe('1928-0608')
   })
 })

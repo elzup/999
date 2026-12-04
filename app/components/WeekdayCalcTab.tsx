@@ -6,7 +6,6 @@ import {
   createWeekdayQuiz,
   MONTH_CODES,
   weekdayPartCodes,
-  formatTestDate,
   type WeekdayResult,
 } from '../lib/weekday'
 import Screen, { DockBar } from './Screen'
@@ -125,7 +124,7 @@ export function WeekdayExplanation({ result }: { result: WeekdayResult }) {
   return (
     <div class="weekday-panel">
       <div class="weekday-result-head">
-        <div class="weekday-date">{formatTestDate(result)}</div>
+        <div class="weekday-date">{result.input}</div>
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
       <WeekdayPairs result={result} />

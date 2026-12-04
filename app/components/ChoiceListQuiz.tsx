@@ -16,9 +16,16 @@ export type ListPart = {
   label: string
   answer: string
   choices: string[]
+  /**
+   * 答えなくてもよい (途中のコードなど)。選ばずに進めた列は採点しない。
+   * 答えが要る列を全部選んだ時点で確定する
+   */
+  optional?: boolean
+  /** 列 (縦) ではなく、列の下に横 1 行で並べる (最後の答えなど) */
+  row?: boolean
 }
 
-/** 1 問。parts が 1 つなら選択肢を横 1 行、2 つ以上なら列ごとに縦に並べる */
+/** 1 問。parts が 1 つなら選択肢を横 1 行、2 つ以上なら列ごとに縦に並べる (row の列は横 1 行) */
 export type ListQuestion = {
   prompt: string
   parts: ListPart[]
@@ -53,9 +60,15 @@ type Props = {
   renderExplain?: (index: number, question: ListQuestion) => ComponentChildren
 }
 
-type Answer = { picked: string[]; ok: boolean[]; correct: boolean }
+/** picked / ok は列ごと。選ばなかった (optional の) 列は null で、採点しない */
+type Answer = {
+  picked: (string | null)[]
+  ok: (boolean | null)[]
+  correct: boolean
+}
 
-const joinParts = (values: string[]) => values.join(' / ')
+const joinParts = (values: (string | null)[]) =>
+  values.map((v) => v ?? '−').join(' / ')
 
 /**
  * 全問を上から 1 行ずつ並べて答えていく選択肢テスト。
@@ -144,15 +157,20 @@ function ChoiceListQuiz({
       const next = q.parts.map((_, i) =>
         i === partIdx ? choice : (draft[i] ?? null)
       )
-      if (next.some((v) => v === null)) {
+      // 同じ候補をもう一度押すと選び直し (外す)
+      if (draft[partIdx] === choice) next[partIdx] = null
+      if (q.parts.some((p, i) => !p.optional && next[i] === null)) {
         setDraft(next)
         return
       }
-      const picked = next as string[]
-      const ok = q.parts.map((p, i) => picked[i] === p.answer)
+      const ok = q.parts.map((p, i) =>
+        next[i] === null ? null : next[i] === p.answer
+      )
+      // 列ごとの判定は 正解 (true) / スキップ (null) / 不正解 (false)。
+      // スキップは正解と同じ扱いで、不正解の列が 1 つも無ければその問題は正解
       setAnswers((prev) => [
         ...prev,
-        { picked, ok, correct: ok.every(Boolean) },
+        { picked: next, ok, correct: ok.every((v) => v !== false) },
       ])
       if (nextQuestion) setQuestions((prev) => [...prev, nextQuestion()])
       setDraft([])
@@ -231,8 +249,15 @@ function ChoiceListQuiz({
       <>
         <span class="clq-mark">{a.correct ? '○' : '×'}</span>
         {question.parts.map((p, i) => (
-          <span key={i} class={'clq-part' + (a.ok[i] ? ' ok' : ' ng')}>
-            {a.ok[i] ? (
+          // 選ばなかった列は正誤を付けない (薄く正解だけ出す)
+          <span
+            key={i}
+            class={
+              'clq-part' +
+              (a.ok[i] === null ? ' skip' : a.ok[i] ? ' ok' : ' ng')
+            }
+          >
+            {a.ok[i] !== false ? (
               p.answer
             ) : (
               <>
@@ -275,37 +300,59 @@ function ChoiceListQuiz({
     </div>
   )
 
+  const choiceRow = (pi: number) => (
+    <div class="cm-choice-list">
+      {q.parts[pi].choices.map((choice) => (
+        <button
+          key={choice}
+          class="cm-choice-btn"
+          onClick={() => pick(pi, choice)}
+        >
+          <span class="cm-choice-value">{choice}</span>
+        </button>
+      ))}
+    </div>
+  )
+  const columnIdx = q.parts.flatMap((p, i) => (p.row ? [] : [i]))
+  const rowIdx = q.parts.flatMap((p, i) => (p.row ? [i] : []))
+
   const choices =
     q.parts.length === 1 ? (
-      <div class="cm-choice-list">
-        {q.parts[0].choices.map((choice) => (
-          <button
-            key={choice}
-            class="cm-choice-btn"
-            onClick={() => pick(0, choice)}
-          >
-            <span class="cm-choice-value">{choice}</span>
-          </button>
-        ))}
-      </div>
+      choiceRow(0)
     ) : (
-      // 列ごとに候補を縦に並べ、1 つずつ選ぶ。全部の列を選んだら確定
-      <div class="clq-columns" style={{ '--n': q.parts.length }}>
-        {q.parts.map((p, pi) => (
-          <div key={pi} class="clq-column">
-            <div class="clq-column-label">{p.label}</div>
-            {p.choices.map((choice) => (
-              <button
-                key={choice}
-                class={'clq-cand' + (draft[pi] === choice ? ' is-picked' : '')}
-                onClick={() => pick(pi, choice)}
-              >
-                {choice}
-              </button>
-            ))}
+      // 列ごとに候補を縦に並べて 1 つずつ選ぶ。row の列はその下に横 1 行
+      <>
+        <div class="clq-columns" style={{ '--n': columnIdx.length }}>
+          {columnIdx.map((pi) => {
+            const p = q.parts[pi]
+            return (
+              <div key={pi} class="clq-column">
+                <div class="clq-column-label">
+                  {p.label}
+                  {p.optional ? <span class="clq-optional">任意</span> : null}
+                </div>
+                {p.choices.map((choice) => (
+                  <button
+                    key={choice}
+                    class={
+                      'clq-cand' + (draft[pi] === choice ? ' is-picked' : '')
+                    }
+                    onClick={() => pick(pi, choice)}
+                  >
+                    {choice}
+                  </button>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+        {rowIdx.map((pi) => (
+          <div key={pi} class="clq-row-part">
+            <div class="clq-column-label">{q.parts[pi].label}</div>
+            {choiceRow(pi)}
           </div>
         ))}
-      </div>
+      </>
     )
 
   return (
@@ -319,6 +366,9 @@ function ChoiceListQuiz({
       main={main}
       dock={
         <>
+          <TestNavBar onPrev={back} prevDisabled={idx === 0} />
+          {choices}
+          {/* 見出し (題名・時計・印・終了) は最下段に置き、選択肢を指の届く高さへ持ち上げる */}
           <DockBar
             title={title}
             sub={
@@ -334,8 +384,6 @@ function ChoiceListQuiz({
             />
             <QuitButton onClick={quit} />
           </DockBar>
-          <TestNavBar onPrev={back} prevDisabled={idx === 0} />
-          {choices}
         </>
       }
     />

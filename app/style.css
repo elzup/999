@@ -2971,10 +2971,6 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
 }
-/* 1 行の選択肢は画面の最下端だと押しにくいので、テンキーの中段くらいまで持ち上げる */
-.test-screen.is-choice-list.is-single .screen-dock {
-  padding-bottom: clamp(48px, 10vh, 96px);
-}
 /* 分解して答える問題: 列ごとに候補を縦に並べる */
 .clq-columns {
   display: grid;
@@ -3040,6 +3036,54 @@ body {
 .is-multi .clq-prompt,
 .is-multi .clq-result {
   font-size: 15px;
+}
+
+/* 選択肢が 1 行だけの画面は、最下段の見出しの下にも余白を取ってさらに持ち上げる */
+.test-screen.is-choice-list.is-single .screen-dock {
+  padding-bottom: clamp(40px, 8vh, 72px);
+}
+
+/* 一覧は上から並べるので、画面も上端から始める (下に寄せて上を見切れさせるのは、
+   1 件目を下端に置いて上へたどる画面だけ)。回答中の行は Screen が見える所まで送る */
+.quiz-screen.is-choice-list .screen-main {
+  flex-direction: column;
+}
+
+/* 回答中の行だけ大きく出す (1 問ずつ出していた頃の問題カードと同じくらい) */
+.clq-row.current,
+.is-multi .clq-row.current {
+  min-height: 72px;
+  padding: 10px 14px;
+}
+.clq-row.current .clq-prompt,
+.is-multi .clq-row.current .clq-prompt {
+  font-size: 32px;
+  letter-spacing: 0.02em;
+}
+.clq-row.current .clq-result,
+.is-multi .clq-row.current .clq-result {
+  font-size: 26px;
+}
+
+/* 分解: 答えなくてよい列の印と、答えずに進めた列 (スキップ。正解と同じ扱いなので赤くしない。正解だけ薄く) */
+.clq-optional {
+  display: block;
+  font-size: 9px;
+  opacity: 0.7;
+}
+.clq-part.skip {
+  color: var(--text2);
+  border: 1px dashed color-mix(in srgb, var(--text2) 50%, transparent);
+  opacity: 0.7;
+}
+/* 列の下に横 1 行で置く答え (分解の曜日) */
+.clq-row-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quiz-screen.is-multi .clq-row-part .cm-choice-btn {
+  min-height: 52px;
 }
 
 /* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
