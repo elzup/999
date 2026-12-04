@@ -2929,6 +2929,26 @@ body {
   background: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
+/* 全問答えたあと、入力の代わりに出す «結果を見る» (TestNavBar.tsx の FinishPanel) */
+.test-finish {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+.test-finish-head {
+  text-align: center;
+  font-size: 15px;
+  color: var(--text2);
+}
+.test-finish-head b {
+  color: var(--accent);
+  font-size: 20px;
+}
+.test-finish-btn {
+  min-height: 64px;
+}
+
 /* 全問を上から並べる選択肢テスト (ChoiceListQuiz)。行の色と ○ / × で正誤を残す */
 .clq-list {
   display: flex;

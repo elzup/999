@@ -44,7 +44,7 @@ import NumDetailPanel from './NumDetailPanel'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import TestFeatureList from './TestFeatureList'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import Numpad from './Numpad'
@@ -218,9 +218,11 @@ function YearTab({ numbers }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const timerRef = useRef<number | null>(null)
   const marks = useReviewMarks()
+  // 全問答えた時刻 (0 は回答中)。結果へは飛ばず «結果を見る» を待つ
+  const [finishedAt, setFinishedAt] = useState(0)
 
   useEffect(() => {
-    if (mode === 'check') {
+    if (mode === 'check' && !finishedAt) {
       timerRef.current = window.setInterval(() => {
         setElapsed(startTime ? Math.round((Date.now() - startTime) / 1000) : 0)
       }, 1000)
@@ -231,7 +233,7 @@ function YearTab({ numbers }: Props) {
         timerRef.current = null
       }
     }
-  }, [mode, startTime])
+  }, [mode, startTime, finishedAt])
 
   const deleteRecord = useCallback(
     (idx: number) => {
@@ -258,6 +260,7 @@ function YearTab({ numbers }: Props) {
       setResults([])
       setStartTime(Date.now())
       setElapsed(0)
+      setFinishedAt(0)
       setSelected(null)
       marks.reset()
     },
@@ -267,7 +270,9 @@ function YearTab({ numbers }: Props) {
   const endCheck = useCallback(
     (finalResults?: CheckResult[]) => {
       const used = finalResults ?? results
-      const el = startTime ? Math.round((Date.now() - startTime) / 1000) : 0
+      const el = startTime
+        ? Math.round(((finishedAt || Date.now()) - startTime) / 1000)
+        : 0
       const correctCount = used.filter((r) => r.correct).length
       const record = {
         date: new Date().toISOString(),
@@ -295,27 +300,28 @@ function YearTab({ numbers }: Props) {
 
       setMode('view')
     },
-    [startTime, results, records, checkItems, marks.marks]
+    [startTime, results, records, checkItems, marks.marks, finishedAt]
   )
 
-  // 結果を確定し、次の未回答問題へ進む（全問終了なら集計へ）
+  // 結果を確定し、次の未回答問題へ進む。全問答えたら «結果を見る» 待ちで止める
   const commitAndAdvance = useCallback(
     (newResults: CheckResult[]) => {
       setResults(newResults)
       setInputDigits([])
-      if (newResults.length >= checkItems.length) {
-        endCheck(newResults)
-        return
-      }
       const answeredNos = new Set(newResults.map((r) => r.no))
-      const nextIdx = findNextIdx(checkItems, checkIdx, answeredNos)
+      const nextIdx =
+        newResults.length >= checkItems.length
+          ? -1
+          : findNextIdx(checkItems, checkIdx, answeredNos)
       if (nextIdx === -1) {
-        endCheck(newResults)
+        const now = Date.now()
+        setFinishedAt(now)
+        setElapsed(startTime ? Math.round((now - startTime) / 1000) : 0)
         return
       }
       setCheckIdx(nextIdx)
     },
-    [checkItems, checkIdx, endCheck]
+    [checkItems, checkIdx, startTime]
   )
 
   const tapDigit = useCallback(
@@ -365,6 +371,7 @@ function YearTab({ numbers }: Props) {
     vibrate()
     const last = results[results.length - 1]
     const idx = checkItems.findIndex((ci) => ci.no === last.no)
+    setFinishedAt(0)
     setResults(results.slice(0, -1))
     setInputDigits([])
     if (idx >= 0) setCheckIdx(idx)
@@ -417,7 +424,7 @@ function YearTab({ numbers }: Props) {
       {mode === 'check'
         ? checkItems.map((item, idx) => {
             const result = results.find((r) => r.no === item.no)
-            const isCurrent = idx === checkIdx
+            const isCurrent = !finishedAt && idx === checkIdx
             return (
               <YearCheckRow
                 key={idx}
@@ -484,19 +491,30 @@ function YearTab({ numbers }: Props) {
         ) : null}
         <QuitButton onClick={() => endCheck()} />
       </DockBar>
-      <Numpad
-        colored
-        onTapDigit={tapDigit}
-        onBackspace={tapBackspace}
-        backspaceDisabled={inputDigits.length === 0}
-        header={
-          <TestNavBar
-            onPrev={prevQuestion}
-            prevDisabled={results.length === 0}
-            onSkip={skipQuestion}
+      {finishedAt ? (
+        <>
+          <TestNavBar onPrev={prevQuestion} />
+          <FinishPanel
+            score={results.filter((r) => r.correct).length}
+            total={results.length}
+            onShow={() => endCheck()}
           />
-        }
-      />
+        </>
+      ) : (
+        <Numpad
+          colored
+          onTapDigit={tapDigit}
+          onBackspace={tapBackspace}
+          backspaceDisabled={inputDigits.length === 0}
+          header={
+            <TestNavBar
+              onPrev={prevQuestion}
+              prevDisabled={results.length === 0}
+              onSkip={skipQuestion}
+            />
+          }
+        />
+      )}
     </>
   ) : (
     <>

@@ -7,7 +7,7 @@ import { vibrate } from '../lib/haptics'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import RecordPanel from './RecordPanel'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import Numpad from './Numpad'
 import Screen, { DockBar, QuitButton } from './Screen'
@@ -122,23 +122,26 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
   const [startTime] = useState(() => Date.now())
   const [elapsed, setElapsed] = useState(0)
   const marks = useReviewMarks()
+  // 全問答えた時刻。結果へは飛ばず、«結果を見る» を押すまでこの画面で止める
+  const [finishedAt, setFinishedAt] = useState(0)
 
   useEffect(() => {
+    if (finishedAt) return
     const id = window.setInterval(() => {
       setElapsed(Math.round((Date.now() - startTime) / 1000))
     }, 1000)
     return () => clearInterval(id)
-  }, [startTime])
+  }, [startTime, finishedAt])
 
   const end = useCallback(
     (used: D3Answer[]) =>
       onEnd({
         answers: used,
         order,
-        time: Math.round((Date.now() - startTime) / 1000),
+        time: Math.round(((finishedAt || Date.now()) - startTime) / 1000),
         marks: marks.marks,
       }),
-    [onEnd, order, startTime, marks.marks]
+    [onEnd, order, startTime, marks.marks, finishedAt]
   )
 
   const tapDigit = useCallback(
@@ -154,18 +157,20 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
       const nextAnswers = [...answers, next]
       setAnswers(nextAnswers)
       if (checkIdx + 1 >= order.length) {
-        end(nextAnswers)
+        setFinishedAt(Date.now())
+        setElapsed(Math.round((Date.now() - startTime) / 1000))
         return
       }
       setCheckIdx(checkIdx + 1)
     },
-    [checkIdx, answers, order, end]
+    [checkIdx, answers, order, startTime]
   )
 
   // 直前の回答を取り消して1問前に戻る（即確定式のミスタップ救済）
   const prevQuestion = useCallback(() => {
     if (answers.length === 0) return
     vibrate()
+    setFinishedAt(0)
     setCheckIdx(answers.length - 1)
     setAnswers(answers.slice(0, -1))
   }, [answers])
@@ -183,7 +188,7 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
         >
           {elapsed}秒 {answers.filter((a) => a.correct).length}/{answers.length}
         </span>
-        {current ? (
+        {current && !finishedAt ? (
           <MarkButton
             on={marks.marks.has(current.slice(0, 2))}
             onToggle={() => marks.toggle(current.slice(0, 2))}
@@ -191,24 +196,41 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
         ) : null}
         <QuitButton onClick={() => end(answers)} />
       </DockBar>
-      {/* 1問戻る + テンキー 0-6 */}
-      <Numpad
-        colored
-        maxDigit={6}
-        onTapDigit={tapDigit}
-        header={
-          <TestNavBar
-            onPrev={prevQuestion}
-            prevDisabled={answers.length === 0}
+      {/* 1問戻る + テンキー 0-6。全問答えたらテンキーの代わりに «結果を見る» */}
+      {finishedAt ? (
+        <>
+          <TestNavBar onPrev={prevQuestion} />
+          <FinishPanel
+            score={answers.filter((a) => a.correct).length}
+            total={answers.length}
+            onShow={() => end(answers)}
           />
-        }
-      />
+        </>
+      ) : (
+        <Numpad
+          colored
+          maxDigit={6}
+          onTapDigit={tapDigit}
+          header={
+            <TestNavBar
+              onPrev={prevQuestion}
+              prevDisabled={answers.length === 0}
+            />
+          }
+        />
+      )}
     </>
   )
   return (
     <Screen
       isTest
-      main={<D3CheckGrid order={order} answers={answers} checkIdx={checkIdx} />}
+      main={
+        <D3CheckGrid
+          order={order}
+          answers={answers}
+          checkIdx={finishedAt ? -1 : checkIdx}
+        />
+      }
       dock={dock}
     />
   )

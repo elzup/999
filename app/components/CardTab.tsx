@@ -16,7 +16,7 @@ import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import type { ReviewItem } from './ReviewPanel'
@@ -118,10 +118,17 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set())
   const timerRef = useRef<number | null>(null)
   const questionStartRef = useRef<number>(0)
+  // 全問答えた時刻 (0 は回答中)。結果の時間はここまで
+  const finishedAtRef = useRef(0)
+
+  // 全問答えて «結果を見る» 待ち (時計は止める)
+  const allAnswered =
+    mode === 'check' && allItems.length > 0 && checkIdx >= allItems.length
 
   useEffect(() => {
     const running =
-      (mode === 'check' && !finished) || (mode === 'train' && !trainStopped)
+      (mode === 'check' && !finished && !allAnswered) ||
+      (mode === 'train' && !trainStopped)
     if (running) {
       timerRef.current = window.setInterval(() => {
         setElapsed(startTime ? Math.round((Date.now() - startTime) / 1000) : 0)
@@ -133,7 +140,7 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
         timerRef.current = null
       }
     }
-  }, [mode, finished, startTime, trainStopped])
+  }, [mode, finished, allAnswered, startTime, trainStopped])
 
   const selectedCard = useMemo(() => {
     if (selected === null) return null
@@ -193,6 +200,7 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
     setAllItems(shuffle(items))
     setCheckIdx(0)
     setResults([])
+    finishedAtRef.current = 0
     questionStartRef.current = Date.now()
     setStartTime(Date.now())
     setElapsed(0)
@@ -236,7 +244,7 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
     (finalResults?: MatchResult[]) => {
       const used = finalResults ?? results
       const elapsedTime = startTime
-        ? Math.round((Date.now() - startTime) / 1000)
+        ? Math.round(((finishedAtRef.current || Date.now()) - startTime) / 1000)
         : 0
       const correctCount = used.filter((r) => r.correct).length
       const record: TestRecord = {
@@ -301,20 +309,24 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
       ]
       setResults(newResults)
       const nextIdx = checkIdx + 1
+      // 最後の問題は結果へ飛ばず、答えた画面のまま «結果を見る» を待つ
       if (nextIdx >= allItems.length) {
-        endCheck(newResults)
+        finishedAtRef.current = now
+        setElapsed(startTime ? Math.round((now - startTime) / 1000) : 0)
+        setCheckIdx(nextIdx)
         return
       }
       questionStartRef.current = now
       setCheckIdx(nextIdx)
     },
-    [currentItem, finished, results, checkIdx, allItems.length, endCheck]
+    [currentItem, finished, results, checkIdx, allItems.length, startTime]
   )
 
   // 直前の回答を取り消して1問前に戻る（選択ミスの救済）
   const prevQuestion = useCallback(() => {
     if (results.length === 0) return
     vibrate()
+    finishedAtRef.current = 0
     questionStartRef.current = Date.now()
     setCheckIdx(results.length - 1)
     setResults(results.slice(0, -1))
@@ -499,7 +511,26 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
   }
 
   if (mode === 'check') {
-    const main = currentItem ? (
+    // 全問答えたら最後のカードを ○ / × つきで残す
+    const lastItem = allAnswered ? allItems[allItems.length - 1] : null
+    const lastResult = allAnswered ? results[results.length - 1] : null
+    const main = lastItem ? (
+      <div class="cm-card-prompt">
+        <div class="cm-card-order">
+          {allItems.length} / {allItems.length}{' '}
+          <span style={{ color: lastResult?.correct ? '#4ade80' : '#f87171' }}>
+            {lastResult?.correct ? '○ 正解' : '× 不正解'}
+          </span>
+        </div>
+        <div
+          class={'cm-card-face ' + lastItem.card.suit}
+          style={{ color: suitColor(lastItem.card.suit) }}
+        >
+          {formatCardId(lastItem.card)}
+        </div>
+        <div class="cm-card-order">{lastItem.value}</div>
+      </div>
+    ) : currentItem ? (
       <div class="cm-card-prompt">
         <div class="cm-card-order">
           {checkIdx + 1} / {allItems.length}
@@ -542,6 +573,13 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
         </DockBar>
         {/* 1問戻る */}
         <TestNavBar onPrev={prevQuestion} prevDisabled={results.length === 0} />
+        {allAnswered ? (
+          <FinishPanel
+            score={correctCount}
+            total={results.length}
+            onShow={() => endCheck()}
+          />
+        ) : null}
         {currentItem ? (
           <div class="cm-choice-list">
             {currentOptions.map((item, idx) => (
