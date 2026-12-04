@@ -125,6 +125,32 @@ describe('up / down の帯', () => {
   })
 })
 
+describe('YEAR_MAP_LAYOUT', () => {
+  it('本体は 8 列 × 10 行で、矩形どうしが重ならない', () => {
+    const b = getMapBounds()
+    expect(b.cols).toBe(8)
+    expect(b.rows).toBe(12) // 本体 10 行 + up/down の帯
+    const seen = new Set<string>()
+    for (const c of YEAR_MAP_LAYOUT) {
+      for (let dx = 0; dx < c.w; dx++) {
+        for (let dy = 0; dy < c.h; dy++) {
+          const k = `${c.x + dx},${c.y + dy}`
+          expect(seen.has(k)).toBe(false)
+          seen.add(k)
+        }
+      }
+    }
+  })
+
+  it('各グループのマス数が member 数以上 (はみ出しなし)', () => {
+    const cells = buildYearMap([])
+    for (const c of cells) {
+      if (c.strip) continue
+      expect(c.tiles.length).toBeLessThanOrEqual(c.w * c.h)
+    }
+  })
+})
+
 describe('getMapBounds', () => {
   it('レイアウトの全矩形を覆うグリッド範囲を返す', () => {
     const b = getMapBounds()

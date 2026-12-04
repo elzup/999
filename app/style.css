@@ -1155,13 +1155,15 @@ body {
   border: none;
   background: var(--accent2);
   color: var(--accent);
-  padding: 10px 10px;
+  /* 親指で押しやすい高さ。タイトルが 1 行でも 2 行でも同じ高さにそろえる */
+  min-height: 56px;
+  padding: 12px 10px;
   cursor: pointer;
   text-align: left;
 }
 /* 省略記号で切ると «bin(4bit) …» のように区別が付かなくなるので折り返す */
 .test-feature-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: bold;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -2893,20 +2895,165 @@ body {
   background: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
-/* 曜日テスト: 選択肢が 7 つ (日〜土) なので 1 つずつ低くし、A〜G の記号は出さない */
-.quiz-screen.is-weekday .cm-choice-list {
+/* 全問を上から並べる選択肢テスト (ChoiceListQuiz)。行の色と ○ / × で正誤を残す */
+.clq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+.clq-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+}
+.clq-row.pending {
+  opacity: 0.4;
+}
+.clq-row.correct {
+  border-color: #4ade80;
+  background: color-mix(in srgb, #4ade80 16%, var(--surface));
+  cursor: pointer;
+}
+.clq-row.wrong {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 22%, var(--surface));
+  cursor: pointer;
+}
+.clq-no {
+  width: 2.6em;
+  font-size: 12px;
+  color: var(--text2);
+}
+.clq-prompt {
+  flex-shrink: 0;
+  font-size: 17px;
+  font-weight: bold;
+}
+.clq-result {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: bold;
+}
+.clq-mark {
+  font-size: 18px;
+}
+.clq-row.correct .clq-mark {
+  color: #4ade80;
+}
+.clq-row.wrong .clq-mark,
+.clq-row.wrong s {
+  color: var(--bad);
+}
+.clq-right {
+  color: #4ade80;
+}
+.clq-explain {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--text2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.clq-timer {
+  font-size: 13px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+/* 1 行の選択肢は画面の最下端だと押しにくいので、テンキーの中段くらいまで持ち上げる */
+.test-screen.is-choice-list.is-single .screen-dock {
+  padding-bottom: clamp(48px, 10vh, 96px);
+}
+/* 分解して答える問題: 列ごとに候補を縦に並べる */
+.clq-columns {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   gap: 6px;
 }
+.clq-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.clq-column-label {
+  white-space: pre-line;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text2);
+}
+.clq-cand {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: bold;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.clq-cand:active {
+  filter: brightness(1.3);
+}
+.clq-cand.is-picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+.clq-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 1.6em;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+.clq-part.ok {
+  color: #4ade80;
+  background: color-mix(in srgb, #4ade80 14%, transparent);
+}
+/* 間違えた列: 選んだもの (小さく打ち消し) と正解 */
+.clq-part.ng {
+  color: #4ade80;
+  background: color-mix(in srgb, var(--bad) 30%, transparent);
+}
+.clq-part.ng s {
+  color: var(--bad);
+  font-size: 0.8em;
+}
+.is-multi .clq-row {
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.is-multi .clq-prompt,
+.is-multi .clq-result {
+  font-size: 15px;
+}
+
+/* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
+.quiz-screen.is-weekday .cm-choice-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
 .quiz-screen.is-weekday .cm-choice-btn {
-  padding: 9px 14px;
+  min-height: 64px;
+  padding: 8px 0;
   justify-content: center;
   text-align: center;
-}
-.quiz-screen.is-weekday .cm-choice-index {
-  display: none;
-}
-.quiz-screen.is-weekday .weekday-quiz-face {
-  font-family: var(--font-mono);
+  font-size: 22px;
 }
 
 /* ─── Rules Panel ─── */
@@ -5862,6 +6009,7 @@ button.is-failed {
 /* 回答中の問題。下から並ぶグリッドでも一目で分かるよう塗りと光で出す (緑は正解に使っているので黄) */
 .test-screen .d3-check-cell.current,
 .test-screen .pi-check-cell.current,
+.test-screen .clq-row.current,
 .test-screen .year-row.current {
   position: relative;
   z-index: 1;
