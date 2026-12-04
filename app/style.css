@@ -2026,6 +2026,83 @@ body {
 .review-item.wrong .review-label {
   color: #f87171;
 }
+/* 出題順の結果 (inOrder): Q 番号・問題・○/×・答え を 1 行に */
+.review-list.is-ordered .review-item {
+  padding: 7px 0;
+}
+.review-list.is-ordered .review-label {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: bold;
+}
+.review-item .review-no {
+  color: var(--text2);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  min-width: 2.4em;
+  flex-shrink: 0;
+}
+.review-item .review-ox {
+  font-weight: bold;
+  font-size: 15px;
+}
+.review-item .review-ox.is-ok {
+  color: #4ade80;
+}
+.review-item .review-ox.is-ng {
+  color: #f87171;
+}
+.review-list.is-ordered .review-user,
+.review-list.is-ordered .review-right {
+  font-size: 15px;
+  font-weight: bold;
+}
+/* 列ごとの答え (曜日の分解など) */
+.review-parts {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.review-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.6em;
+  padding: 1px 4px 2px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+.review-part-label {
+  font-size: 9px;
+  color: var(--text2);
+  white-space: nowrap;
+}
+.review-part-value {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: bold;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.review-part.is-ok {
+  color: #4ade80;
+  background: color-mix(in srgb, #4ade80 12%, transparent);
+}
+.review-part.is-ng {
+  color: #4ade80;
+  border-color: #f87171;
+  background: color-mix(in srgb, #f87171 22%, transparent);
+}
+.review-part.is-ng s {
+  color: #f87171;
+  font-size: 0.8em;
+}
+.review-part.is-skip {
+  color: var(--text2);
+  border: 1px dashed color-mix(in srgb, var(--text2) 50%, transparent);
+}
 /* 振り返りでその場ブックマーク(番号系クイズ)。右端に寄せる。 */
 .review-item .review-bm {
   margin-left: auto;

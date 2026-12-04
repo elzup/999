@@ -139,6 +139,16 @@ function ChoiceListQuiz({
       userAnswer: joinParts(a.picked),
       rightAnswer: joinParts(questions[i].parts.map((p) => p.answer)),
       bmKey: questions[i].bmKey,
+      // 答えが複数ある問題は、列ごとの 正解 / スキップ / 不正解 を結果にも残す
+      parts:
+        questions[i].parts.length > 1
+          ? questions[i].parts.map((p, pi) => ({
+              // 見出しの 1 行目 (上2桁\n18 → 上2桁)
+              label: p.label.split('\n')[0],
+              answer: p.answer,
+              picked: a.picked[pi] ?? null,
+            }))
+          : undefined,
     }))
     onComplete?.({
       score,

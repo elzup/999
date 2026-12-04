@@ -151,6 +151,7 @@ export function useWeekdayQuizTest(
           total={summary.total}
           time={summary.time}
           items={summary.reviews}
+          inOrder
           onClose={() => {
             setRun(null)
             setSummary(null)

@@ -18,6 +18,18 @@ export type ReviewItem = {
   num?: string
   /** 行の右端に添える一言 (年コードなら 2桁 XY の語) */
   note?: string
+  /**
+   * 答えが複数ある問題 (曜日の分解など) の列ごとの答え。渡すと 自分の答え→正解 の
+   * 代わりに、列ごとの 正解 / スキップ / 不正解 を並べる
+   */
+  parts?: ReviewPart[]
+}
+
+export type ReviewPart = {
+  label: string
+  answer: string
+  /** 選んだもの。選ばなかった (スキップ) は null */
+  picked: string | null
 }
 
 type Props = {
@@ -30,6 +42,10 @@ type Props = {
   /** ★トグルを出したいクイズは両方を渡す(番号系クイズの振り返り復習用)。 */
   bookmarks?: Set<string>
   onToggleBm?: (key: string) => void
+  /**
+   * 出題順に 1 列で並べる (Q1, Q2, …)。渡さなければ 間違えた問題 → 正解 に分ける
+   */
+  inOrder?: boolean
 }
 
 const numOf = (item: ReviewItem) => item.num ?? numOfBmKey(item.bmKey)
@@ -43,6 +59,7 @@ function ReviewPanel({
   onClose,
   bookmarks,
   onToggleBm,
+  inOrder,
 }: Props) {
   const ctx = useNumberContext()
   const [onlyMarked, setOnlyMarked] = useState(false)
@@ -55,12 +72,12 @@ function ReviewPanel({
 
   // 前へ / 次へ は一覧の並び (不正解 → 正解) で、番号を持つ行だけを送る
   const order = useMemo(() => {
-    const nums = [...wrongItems, ...correctItems]
+    const nums = (inOrder ? shown : [...wrongItems, ...correctItems])
       .map((item) => (ctx ? numOf(item) : null))
       .filter((num): num is string => Boolean(num))
     return [...new Set(nums)]
     // wrongItems / correctItems は items と onlyMarked から決まる
-  }, [items, onlyMarked, ctx])
+  }, [items, onlyMarked, ctx, inOrder])
   const { selected: detailNum, select: setDetailNum, nav } = useSelection(order)
   const detail = detailNum
     ? ctx?.numbers.find((entry) => entry.num === detailNum)
@@ -101,6 +118,50 @@ function ReviewPanel({
   const mark = (item: ReviewItem) =>
     item.marked ? <span class="review-mark">⚑</span> : null
 
+  // 列ごとの答え: 見出しの下に 正解 (緑) / スキップ (点線・正解を薄く) / 不正解 (選んだもの→正解)
+  const partChips = (parts: ReviewPart[]) => (
+    <span class="review-parts">
+      {parts.map((p, i) => {
+        const kind =
+          p.picked === null ? 'skip' : p.picked === p.answer ? 'ok' : 'ng'
+        return (
+          <span key={i} class={'review-part is-' + kind}>
+            <span class="review-part-label">{p.label}</span>
+            <span class="review-part-value">
+              {kind === 'ng' ? <s>{p.picked}</s> : null}
+              {p.answer}
+            </span>
+          </span>
+        )
+      })}
+    </span>
+  )
+
+  // 出題順に並べる 1 行 (Q 番号・問題・○/×・答え)
+  const orderedRow = (item: ReviewItem, i: number) => (
+    <div key={'o' + i} {...rowProps(item, item.correct ? 'correct' : 'wrong')}>
+      {mark(item)}
+      <span class="review-no">Q{i + 1}</span>
+      <span class="review-label">{item.label}</span>
+      <span class={'review-ox ' + (item.correct ? 'is-ok' : 'is-ng')}>
+        {item.correct ? '○' : '×'}
+      </span>
+      {item.parts ? (
+        partChips(item.parts)
+      ) : item.correct ? (
+        <span class="review-right">{item.rightAnswer}</span>
+      ) : (
+        <>
+          <span class="review-user">{item.userAnswer}</span>
+          <span class="review-arrow">&rarr;</span>
+          <span class="review-right">{item.rightAnswer}</span>
+        </>
+      )}
+      {note(item)}
+      {renderStar(item)}
+    </div>
+  )
+
   return (
     <div
       class="rec-overlay"
@@ -109,33 +170,41 @@ function ReviewPanel({
       }}
     >
       <div class="review-panel">
-        <div class="review-list">
-          {wrongItems.length > 0 ? (
+        <div class={'review-list' + (inOrder ? ' is-ordered' : '')}>
+          {inOrder ? (
+            shown.map((item) => orderedRow(item, items.indexOf(item)))
+          ) : (
             <>
-              <div class="review-section-label">間違えた問題</div>
-              {wrongItems.map((item, i) => (
-                <div key={'w' + i} {...rowProps(item, 'wrong')}>
+              {wrongItems.length > 0 ? (
+                <>
+                  <div class="review-section-label">間違えた問題</div>
+                  {wrongItems.map((item, i) => (
+                    <div key={'w' + i} {...rowProps(item, 'wrong')}>
+                      {mark(item)}
+                      <span class="review-label">{item.label}</span>
+                      <span class="review-user">{item.userAnswer}</span>
+                      <span class="review-arrow">&rarr;</span>
+                      <span class="review-right">{item.rightAnswer}</span>
+                      {note(item)}
+                      {renderStar(item)}
+                    </div>
+                  ))}
+                </>
+              ) : null}
+              <div class="review-section-label">
+                正解 ({correctItems.length})
+              </div>
+              {correctItems.map((item, i) => (
+                <div key={'c' + i} {...rowProps(item, 'correct')}>
                   {mark(item)}
                   <span class="review-label">{item.label}</span>
-                  <span class="review-user">{item.userAnswer}</span>
-                  <span class="review-arrow">&rarr;</span>
                   <span class="review-right">{item.rightAnswer}</span>
                   {note(item)}
                   {renderStar(item)}
                 </div>
               ))}
             </>
-          ) : null}
-          <div class="review-section-label">正解 ({correctItems.length})</div>
-          {correctItems.map((item, i) => (
-            <div key={'c' + i} {...rowProps(item, 'correct')}>
-              {mark(item)}
-              <span class="review-label">{item.label}</span>
-              <span class="review-right">{item.rightAnswer}</span>
-              {note(item)}
-              {renderStar(item)}
-            </div>
-          ))}
+          )}
         </div>
         <div class="review-summary">
           <span class="review-score">
