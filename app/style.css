@@ -3064,6 +3064,26 @@ body {
   font-size: 26px;
 }
 
+/* 分解: 答えなくてよい列の印と、答えずに進めた列 (正誤なし・正解だけ薄く) */
+.clq-optional {
+  display: block;
+  font-size: 9px;
+  opacity: 0.7;
+}
+.clq-part.skip {
+  color: var(--text2);
+  opacity: 0.6;
+}
+/* 列の下に横 1 行で置く答え (分解の曜日) */
+.clq-row-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quiz-screen.is-multi .clq-row-part .cm-choice-btn {
+  min-height: 52px;
+}
+
 /* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
 .quiz-screen.is-weekday .cm-choice-list {
   display: grid;
