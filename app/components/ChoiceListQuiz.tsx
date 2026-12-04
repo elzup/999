@@ -166,6 +166,8 @@ function ChoiceListQuiz({
       const ok = q.parts.map((p, i) =>
         next[i] === null ? null : next[i] === p.answer
       )
+      // 列ごとの判定は 正解 (true) / スキップ (null) / 不正解 (false)。
+      // スキップは正解と同じ扱いで、不正解の列が 1 つも無ければその問題は正解
       setAnswers((prev) => [
         ...prev,
         { picked: next, ok, correct: ok.every((v) => v !== false) },

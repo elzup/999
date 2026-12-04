@@ -3065,7 +3065,7 @@ body {
   font-size: 26px;
 }
 
-/* 分解: 答えなくてよい列の印と、答えずに進めた列 (正誤なし・正解だけ薄く) */
+/* 分解: 答えなくてよい列の印と、答えずに進めた列 (スキップ。正解と同じ扱いなので赤くしない。正解だけ薄く) */
 .clq-optional {
   display: block;
   font-size: 9px;
@@ -3073,7 +3073,8 @@ body {
 }
 .clq-part.skip {
   color: var(--text2);
-  opacity: 0.6;
+  border: 1px dashed color-mix(in srgb, var(--text2) 50%, transparent);
+  opacity: 0.7;
 }
 /* 列の下に横 1 行で置く答え (分解の曜日) */
 .clq-row-part {
