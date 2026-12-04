@@ -241,3 +241,24 @@ export function createWeekdayQuiz(
   }
   return questions
 }
+
+/**
+ * 暗算で足す 4 つのコード (上2桁→世紀 / 下2桁→年 / 月 / 日)。
+ * 月は閏年の 1・2 月の −1 を入れて 0〜6 に戻し、日は 7 で割った余り。
+ * 4 つを足して 7 で割った余りが曜日 (日曜 = 0)
+ */
+export function weekdayPartCodes(result: WeekdayResult): {
+  century: number
+  year: number
+  month: number
+  day: number
+} {
+  const step = (name: string) =>
+    result.steps.find((s) => s.name === name)?.value ?? 0
+  return {
+    century: step('century'),
+    year: step('yearCode'),
+    month: (step('month') + 7) % 7,
+    day: result.day % 7,
+  }
+}

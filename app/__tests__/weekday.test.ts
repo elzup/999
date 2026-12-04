@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  weekdayPartCodes,
   WEEKDAY_NAMES_JA,
   calculateWeekday,
   createWeekdayQuiz,
@@ -76,6 +77,21 @@ describe('weekday helpers', () => {
       const v = (name: string) => r.steps.find((s) => s.name === name)!.value
       const total = v('century') + v('yearCode') + v('month') + r.day
       expect(((total % 7) + 7) % 7).toBe(r.weekdayIndex)
+    }
+  })
+})
+
+describe('weekdayPartCodes', () => {
+  it('4 つのコードの合計を 7 で割った余りが曜日になり、どれも 0〜6', () => {
+    for (const q of createWeekdayQuiz(300)) {
+      const c = weekdayPartCodes(q.result)
+      for (const v of [c.century, c.year, c.month, c.day]) {
+        expect(v).toBeGreaterThanOrEqual(0)
+        expect(v).toBeLessThanOrEqual(6)
+      }
+      expect((c.century + c.year + c.month + c.day) % 7).toBe(
+        q.result.weekdayIndex
+      )
     }
   })
 })

@@ -5,6 +5,7 @@ import {
   calculateWeekday,
   createWeekdayQuiz,
   MONTH_CODES,
+  weekdayPartCodes,
   type WeekdayResult,
 } from '../lib/weekday'
 import Screen, { DockBar } from './Screen'
@@ -25,14 +26,8 @@ const MONTH_CODE_LIST = Object.entries(MONTH_CODES).map(([m, code]) => ({
 // 暗算で見るのは «入力 → コード» の組だけ: 上2桁→世紀、下2桁→年、月→月、日、
 // 合計→答え。floor(y/4) などの中間値は出さず、横 1 列に大きく並べる
 function WeekdayPairs({ result }: { result: WeekdayResult }) {
-  const step = (name: string) =>
-    result.steps.find((s) => s.name === name)?.value ?? 0
-  const century = step('century')
-  const yearCode = step('yearCode')
-  // 閏年の 1・2 月は -1 補正。-1 になる 1 月は 6 と出す (足して mod 7 は同じ)
-  const month = (step('month') + 7) % 7
-  // 日も 7 で割った余りにして足す (合計が小さく収まる)
-  const day = result.day % 7
+  // 閏年の 1・2 月は -1 補正 (-1 になる 1 月は 6)。日は 7 で割った余り (合計が小さく収まる)
+  const { century, year: yearCode, month, day } = weekdayPartCodes(result)
   const total = century + yearCode + month + day
   const pairs = [
     {

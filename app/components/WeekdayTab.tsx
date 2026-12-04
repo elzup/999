@@ -23,7 +23,8 @@ const YEAR_CODE_DECK = yearCodeDeck()
 // 曜日グループのテストはすべてここに並べる (年コード・曜日計算のタブには置かない)
 function WeekdayTestTab() {
   const d3 = useD3CheckTest()
-  const weekday = useWeekdayQuizTest()
+  const weekday = useWeekdayQuizTest('whole')
+  const weekdayParts = useWeekdayQuizTest('parts')
   const slide = useSlideTest({ deck: YEAR_CODE_DECK })
   return (
     <Screen
@@ -31,10 +32,16 @@ function WeekdayTestTab() {
       dock={
         <>
           <TestFeatureList
-            features={[d3.feature, weekday.feature, slide.feature]}
+            features={[
+              d3.feature,
+              weekday.feature,
+              weekdayParts.feature,
+              slide.feature,
+            ]}
           />
           {d3.overlay}
           {weekday.overlay}
+          {weekdayParts.overlay}
           {slide.overlay}
         </>
       }
