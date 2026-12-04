@@ -3042,6 +3042,22 @@ body {
   font-size: 15px;
 }
 
+/* 回答中の行だけ大きく出す (1 問ずつ出していた頃の問題カードと同じくらい) */
+.clq-row.current,
+.is-multi .clq-row.current {
+  min-height: 72px;
+  padding: 10px 14px;
+}
+.clq-row.current .clq-prompt,
+.is-multi .clq-row.current .clq-prompt {
+  font-size: 32px;
+  letter-spacing: 0.02em;
+}
+.clq-row.current .clq-result,
+.is-multi .clq-row.current .clq-result {
+  font-size: 26px;
+}
+
 /* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
 .quiz-screen.is-weekday .cm-choice-list {
   display: grid;
