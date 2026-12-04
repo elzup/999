@@ -2971,10 +2971,6 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
 }
-/* 1 行の選択肢は画面の最下端だと押しにくいので、テンキーの中段くらいまで持ち上げる */
-.test-screen.is-choice-list.is-single .screen-dock {
-  padding-bottom: clamp(48px, 10vh, 96px);
-}
 /* 分解して答える問題: 列ごとに候補を縦に並べる */
 .clq-columns {
   display: grid;
@@ -3040,6 +3036,11 @@ body {
 .is-multi .clq-prompt,
 .is-multi .clq-result {
   font-size: 15px;
+}
+
+/* 選択肢が 1 行だけの画面は、最下段の見出しの下にも余白を取ってさらに持ち上げる */
+.test-screen.is-choice-list.is-single .screen-dock {
+  padding-bottom: clamp(40px, 8vh, 72px);
 }
 
 /* 一覧は上から並べるので、画面も上端から始める (下に寄せて上を見切れさせるのは、

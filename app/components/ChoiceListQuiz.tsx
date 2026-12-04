@@ -364,6 +364,9 @@ function ChoiceListQuiz({
       main={main}
       dock={
         <>
+          <TestNavBar onPrev={back} prevDisabled={idx === 0} />
+          {choices}
+          {/* 見出し (題名・時計・印・終了) は最下段に置き、選択肢を指の届く高さへ持ち上げる */}
           <DockBar
             title={title}
             sub={
@@ -379,8 +382,6 @@ function ChoiceListQuiz({
             />
             <QuitButton onClick={quit} />
           </DockBar>
-          <TestNavBar onPrev={back} prevDisabled={idx === 0} />
-          {choices}
         </>
       }
     />
