@@ -57,7 +57,12 @@ type Props = {
   /** 画面 (quiz-screen) の追加クラス。選択肢の並べ方などに使う */
   screenClass?: string
   /** 問題 i の解説。渡すと答えた問題の行を押して開ける (開いている間は時計を止める) */
-  renderExplain?: (index: number, question: ListQuestion) => ComponentChildren
+  renderExplain?: (
+    index: number,
+    question: ListQuestion,
+    /** その問題で選んだ値 (パートごと、選ばなかったパートは null)。未回答なら undefined */
+    picked?: (string | null)[]
+  ) => ComponentChildren
 }
 
 /** picked / ok は列ごと。選ばなかった (optional の) 列は null で、採点しない */
@@ -207,7 +212,7 @@ function ChoiceListQuiz({
         class="quiz-screen quiz-explain"
         main={
           <div class="quiz-explain-body">
-            {renderExplain(explainIdx, questions[explainIdx])}
+            {renderExplain(explainIdx, questions[explainIdx], a?.picked)}
           </div>
         }
         dock={

@@ -163,9 +163,23 @@ export function useWeekdayQuizTest(
           questions={run.questions ?? undefined}
           nextQuestion={run.questions ? undefined : nextQuestion}
           screenClass="is-weekday"
-          renderExplain={(_, question) => {
+          renderExplain={(_, question, picked) => {
             const source = sourceOf.get(question)
-            return source ? <WeekdayExplanation result={source.result} /> : null
+            if (!source) return null
+            // 解説の各コードに、自分の選んだ値の正誤を重ねる
+            // (whole は曜日 1 つ、parts は 上2桁 / 下2桁 / 月 / 日 / 曜日)
+            const picks = picked
+              ? mode === 'whole'
+                ? { weekday: picked[0] }
+                : {
+                    century: picked[0],
+                    year: picked[1],
+                    month: picked[2],
+                    day: picked[3],
+                    weekday: picked[4],
+                  }
+              : undefined
+            return <WeekdayExplanation result={source.result} picks={picks} />
           }}
           onQuit={() => setRun(null)}
           onComplete={onComplete}

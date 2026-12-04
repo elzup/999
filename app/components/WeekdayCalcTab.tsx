@@ -25,53 +25,101 @@ const MONTH_CODE_LIST = Object.entries(MONTH_CODES).map(([m, code]) => ({
 
 // 暗算で見るのは «入力 → コード» の組だけ: 上2桁→世紀、下2桁→年、月→月、日、
 // 合計→答え。floor(y/4) などの中間値は出さず、横 1 列に大きく並べる
-function WeekdayPairs({ result }: { result: WeekdayResult }) {
+/** テストの解説で重ねる、自分の選んだ値。null / undefined はスキップ (選ばなかった) */
+export type WeekdayPicks = Partial<
+  Record<'century' | 'year' | 'month' | 'day' | 'weekday', string | null>
+>
+
+type PickState = { kind: 'ok' | 'ng' | 'skip'; picked?: string }
+
+function pickState(
+  picks: WeekdayPicks | undefined,
+  key: keyof WeekdayPicks,
+  answer: string
+): PickState | null {
+  if (!picks) return null
+  const picked = picks[key]
+  if (picked == null) return key in picks ? { kind: 'skip' } : null
+  return picked === answer ? { kind: 'ok' } : { kind: 'ng', picked }
+}
+
+function WeekdayPairs({
+  result,
+  picks,
+}: {
+  result: WeekdayResult
+  picks?: WeekdayPicks
+}) {
   // 閏年の 1・2 月は -1 補正 (-1 になる 1 月は 6)。日は 7 で割った余り (合計が小さく収まる)
   const { century, year: yearCode, month, day } = weekdayPartCodes(result)
   const total = century + yearCode + month + day
   const pairs = [
     {
-      key: 'c',
+      key: 'century' as const,
       label: '上2桁',
       input: String(Math.floor(result.year / 100)),
       code: century,
     },
     {
-      key: 'y',
+      key: 'year' as const,
       label: '下2桁',
       input: String(result.year % 100).padStart(2, '0'),
       code: yearCode,
     },
     {
-      key: 'm',
+      key: 'month' as const,
       label: '月',
       input: `${result.month}月`,
       code: month,
       note: result.leapAdjust !== 0 ? '閏 −1' : '',
     },
-    { key: 'd', label: '日', input: String(result.day), code: day },
+    {
+      key: 'day' as const,
+      label: '日',
+      input: String(result.day),
+      code: day,
+    },
   ]
+  // 自分の答え: 正解は ○、不正解は «×選んだ値»、スキップは «−»
+  const verdict = (state: PickState | null) =>
+    state ? (
+      <span class={'weekday-pair-pick is-' + state.kind}>
+        {state.kind === 'ok'
+          ? '○'
+          : state.kind === 'ng'
+            ? `×${state.picked}`
+            : '−'}
+      </span>
+    ) : null
+  const stateCls = (state: PickState | null) =>
+    state ? ' is-' + state.kind : ''
+  const answerState = pickState(picks, 'weekday', result.weekdayJa)
   return (
     <div class="weekday-pairs">
-      {pairs.map((p, i) => (
-        <>
-          {i > 0 ? <span class="weekday-pair-op">+</span> : null}
-          <div key={p.key} class="weekday-pair">
-            <span class="weekday-pair-label">{p.label}</span>
-            <span class="weekday-pair-in">{p.input}</span>
-            <span class="weekday-pair-arrow">↓</span>
-            <span class="weekday-pair-code">{p.code}</span>
-            <span class="weekday-pair-note">{p.note ?? ''}</span>
-          </div>
-        </>
-      ))}
+      {pairs.map((p, i) => {
+        const state = pickState(picks, p.key, String(p.code))
+        return (
+          <>
+            {i > 0 ? <span class="weekday-pair-op">+</span> : null}
+            <div key={p.key} class={'weekday-pair' + stateCls(state)}>
+              <span class="weekday-pair-label">{p.label}</span>
+              <span class="weekday-pair-in">{p.input}</span>
+              <span class="weekday-pair-arrow">↓</span>
+              <span class="weekday-pair-code">{p.code}</span>
+              <span class="weekday-pair-note">{p.note ?? ''}</span>
+              {verdict(state)}
+            </div>
+          </>
+        )
+      })}
       <span class="weekday-pair-op">=</span>
-      <div class="weekday-pair is-answer">
+      <div class={'weekday-pair is-answer' + stateCls(answerState)}>
         <span class="weekday-pair-label">合計</span>
         <span class="weekday-pair-in">{total}</span>
         <span class="weekday-pair-arrow">↓</span>
         <span class="weekday-pair-code">{result.weekdayJa}</span>
         <span class="weekday-pair-note" />
+        {verdict(answerState)}
       </div>
     </div>
   )
@@ -120,14 +168,21 @@ const CENTURY_ROWS = Object.entries(CENTURY_CODES).map(([base, code]) => ({
   code,
 }))
 
-export function WeekdayExplanation({ result }: { result: WeekdayResult }) {
+export function WeekdayExplanation({
+  result,
+  picks,
+}: {
+  result: WeekdayResult
+  /** テストの解説: 自分の選んだ値。渡すとコードごとに正誤を出す */
+  picks?: WeekdayPicks
+}) {
   return (
     <div class="weekday-panel">
       <div class="weekday-result-head">
         <div class="weekday-date">{result.input}</div>
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
-      <WeekdayPairs result={result} />
+      <WeekdayPairs result={result} picks={picks} />
       <CodeTable label="月" rows={MONTH_ROWS} on={String(result.month)} />
       <CodeTable
         label="世紀"
