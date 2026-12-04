@@ -255,7 +255,9 @@ export function useD3CheckTest(): {
           correct: a.correct,
           userAnswer: a.correct ? undefined : a.digit,
           rightAnswer: xyz[2],
-          num: xyz,
+          // 押して開く札は 2桁 XY の番号 (0XY)。年コード一覧の詳細と同じ。
+          // XYZ の 3桁 (例 173) を開くと、問題の 17 とは別の番号の札になる
+          num: '0' + a.xy,
         }
       })
       setReview({
