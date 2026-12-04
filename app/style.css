@@ -3042,6 +3042,12 @@ body {
   font-size: 15px;
 }
 
+/* 一覧は上から並べるので、画面も上端から始める (下に寄せて上を見切れさせるのは、
+   1 件目を下端に置いて上へたどる画面だけ)。回答中の行は Screen が見える所まで送る */
+.quiz-screen.is-choice-list .screen-main {
+  flex-direction: column;
+}
+
 /* 回答中の行だけ大きく出す (1 問ずつ出していた頃の問題カードと同じくらい) */
 .clq-row.current,
 .is-multi .clq-row.current {
