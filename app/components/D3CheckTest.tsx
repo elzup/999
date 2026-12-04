@@ -1,0 +1,307 @@
+import { h } from 'preact'
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
+import type { Record as TestRecord } from '../data/schema'
+import { DIGIT_COLORS, D3_LIST } from '../data/constants'
+import { loadD3Records, saveD3Records } from '../data/storage'
+import { vibrate } from '../lib/haptics'
+import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
+import RecordPanel from './RecordPanel'
+import ReviewPanel, { type ReviewItem } from './ReviewPanel'
+import TestNavBar from './TestNavBar'
+import MarkButton from './MarkButton'
+import Numpad from './Numpad'
+import Screen, { DockBar, QuitButton } from './Screen'
+import type { TestFeatureAction } from './TestFeatureList'
+
+export type D3Answer = {
+  idx: number
+  xy: string
+  digit: string
+  correct: boolean
+}
+
+// 直前のテストの答え (xy → 回答)。年コード一覧のマスを正誤で色付けするのに使う。
+// テストはテストタブ、一覧は年コードタブと別の画面で描くので、ここで受け渡す
+let lastAnswers = new Map<string, D3Answer>()
+export function getLastD3Answers(): Map<string, D3Answer> {
+  return lastAnswers
+}
+
+function shuffle<T>(arr: readonly T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+function D3CheckGrid({
+  order,
+  answers,
+  checkIdx,
+}: {
+  order: string[]
+  answers: D3Answer[]
+  checkIdx: number
+}) {
+  const answerMap = useMemo(() => {
+    const m = new Map<string, D3Answer>()
+    for (const a of answers) m.set(a.xy, a)
+    return m
+  }, [answers])
+
+  return (
+    <div class="d3-check-grid grid-up" style={{ '--cols': 10, '--gap': '2px' }}>
+      {order.map((xyz, i) => {
+        const xy = xyz.slice(0, 2)
+        const z = xyz[2]
+        const answered = answerMap.get(xy)
+        const isCurrent = i === checkIdx
+        const cls =
+          'd3-check-cell' +
+          (isCurrent ? ' current' : '') +
+          (answered
+            ? answered.correct
+              ? ' correct'
+              : ' wrong'
+            : i > checkIdx
+              ? ' pending'
+              : '')
+        return (
+          <div key={xyz} class={cls}>
+            <span class="d3-check-xy">{xy}</span>
+            {answered ? (
+              answered.correct ? (
+                <span
+                  class="d3-check-z"
+                  style={{ color: DIGIT_COLORS[Number(z)] }}
+                >
+                  {z}
+                </span>
+              ) : (
+                <span class="d3-check-z" style={{ color: '#f87171' }}>
+                  {answered.digit}
+                  <span
+                    class="d3-check-ans"
+                    style={{ color: DIGIT_COLORS[Number(z)] }}
+                  >
+                    {z}
+                  </span>
+                </span>
+              )
+            ) : (
+              <span class="d3-check-z" style={{ color: 'var(--border)' }}>
+                {isCurrent ? '_' : '·'}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+type Result = {
+  answers: D3Answer[]
+  order: string[]
+  time: number
+  marks: Set<string>
+}
+
+// 回答中の全画面 (.test-screen)。終わる (全問 or 終了) と onEnd に結果を渡す
+function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
+  const [order] = useState(() => shuffle(D3_LIST))
+  const [checkIdx, setCheckIdx] = useState(0)
+  const [answers, setAnswers] = useState<D3Answer[]>([])
+  const [startTime] = useState(() => Date.now())
+  const [elapsed, setElapsed] = useState(0)
+  const marks = useReviewMarks()
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setElapsed(Math.round((Date.now() - startTime) / 1000))
+    }, 1000)
+    return () => clearInterval(id)
+  }, [startTime])
+
+  const end = useCallback(
+    (used: D3Answer[]) =>
+      onEnd({
+        answers: used,
+        order,
+        time: Math.round((Date.now() - startTime) / 1000),
+        marks: marks.marks,
+      }),
+    [onEnd, order, startTime, marks.marks]
+  )
+
+  const tapDigit = useCallback(
+    (digit: number) => {
+      vibrate()
+      const xyz = order[checkIdx]
+      const next: D3Answer = {
+        idx: checkIdx,
+        xy: xyz.slice(0, 2),
+        digit: String(digit),
+        correct: String(digit) === xyz[2],
+      }
+      const nextAnswers = [...answers, next]
+      setAnswers(nextAnswers)
+      if (checkIdx + 1 >= order.length) {
+        end(nextAnswers)
+        return
+      }
+      setCheckIdx(checkIdx + 1)
+    },
+    [checkIdx, answers, order, end]
+  )
+
+  // 直前の回答を取り消して1問前に戻る（即確定式のミスタップ救済）
+  const prevQuestion = useCallback(() => {
+    if (answers.length === 0) return
+    vibrate()
+    setCheckIdx(answers.length - 1)
+    setAnswers(answers.slice(0, -1))
+  }, [answers])
+
+  const current = order[checkIdx]
+  const dock = (
+    <>
+      <DockBar title="年コード" sub="2桁→1桁 (100問)">
+        <span
+          style={{
+            fontSize: '13px',
+            color: 'var(--accent)',
+            fontFamily: 'var(--font-mono)',
+          }}
+        >
+          {elapsed}秒 {answers.filter((a) => a.correct).length}/{answers.length}
+        </span>
+        {current ? (
+          <MarkButton
+            on={marks.marks.has(current.slice(0, 2))}
+            onToggle={() => marks.toggle(current.slice(0, 2))}
+          />
+        ) : null}
+        <QuitButton onClick={() => end(answers)} />
+      </DockBar>
+      {/* 1問戻る + テンキー 0-6 */}
+      <Numpad
+        colored
+        maxDigit={6}
+        onTapDigit={tapDigit}
+        header={
+          <TestNavBar
+            onPrev={prevQuestion}
+            prevDisabled={answers.length === 0}
+          />
+        }
+      />
+    </>
+  )
+  return (
+    <Screen
+      isTest
+      main={<D3CheckGrid order={order} answers={answers} checkIdx={checkIdx} />}
+      dock={dock}
+    />
+  )
+}
+
+/**
+ * 年コードの 3桁テスト (2桁→末尾 1桁 を 100 問)。
+ * テスト一覧に並べる 1 行 (feature) と、回答画面・記録・結果の重ね描き (overlay) を返す
+ */
+export function useD3CheckTest(): {
+  feature: TestFeatureAction
+  overlay: h.JSX.Element
+} {
+  const [runId, setRunId] = useState<number | null>(null)
+  const [records, setRecords] = useState<TestRecord[]>(loadD3Records)
+  const [showRecords, setShowRecords] = useState(false)
+  const [review, setReview] = useState<{
+    items: ReviewItem[]
+    score: number
+    total: number
+    time: number
+  } | null>(null)
+
+  const saveRecords = useCallback((next: TestRecord[]) => {
+    setRecords(next)
+    saveD3Records(next)
+  }, [])
+
+  const onEnd = useCallback(
+    ({ answers, order, time, marks }: Result) => {
+      const score = answers.filter((a) => a.correct).length
+      saveRecords(
+        [
+          {
+            date: new Date().toISOString(),
+            score,
+            total: answers.length,
+            time,
+          },
+          ...records,
+        ].slice(0, 50)
+      )
+      lastAnswers = new Map(answers.map((a) => [a.xy, a]))
+      const items: ReviewItem[] = answers.map((a) => {
+        // a.idx はシャッフル後の出題順の位置。D3_LIST で引くと別の問題の答えになる
+        const xyz = order[a.idx]
+        return {
+          label: a.xy,
+          correct: a.correct,
+          userAnswer: a.correct ? undefined : a.digit,
+          rightAnswer: xyz[2],
+          num: xyz,
+        }
+      })
+      setReview({
+        items: applyMarks(items, marks),
+        score,
+        total: answers.length,
+        time,
+      })
+      setRunId(null)
+    },
+    [records, saveRecords]
+  )
+
+  const feature: TestFeatureAction = {
+    id: 'd3-check',
+    title: '年コード (100問)',
+    inputMethod: 'number',
+    onStart: () => setRunId((prev) => (prev ?? 0) + 1),
+    hasRecords: records.length > 0,
+    onShowRecords: () => setShowRecords(true),
+  }
+
+  const overlay = (
+    <>
+      {runId !== null ? <D3CheckScreen key={runId} onEnd={onEnd} /> : null}
+      {showRecords ? (
+        <RecordPanel
+          title="年コード"
+          records={records}
+          onDelete={(idx) => saveRecords(records.filter((_, i) => i !== idx))}
+          onClear={() => saveRecords([])}
+          onClose={() => setShowRecords(false)}
+        />
+      ) : null}
+      {review ? (
+        <ReviewPanel
+          title="年コード"
+          score={review.score}
+          total={review.total}
+          time={review.time}
+          items={review.items}
+          onClose={() => setReview(null)}
+        />
+      ) : null}
+    </>
+  )
+
+  return { feature, overlay }
+}

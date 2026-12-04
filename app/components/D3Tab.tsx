@@ -1,20 +1,11 @@
 import { h } from 'preact'
-import { useState, useCallback, useMemo, useEffect, useRef } from 'preact/hooks'
+import { useState, useCallback, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import type { Record as TestRecord } from '../data/schema'
 import { DIGIT_COLORS, D3_LIST } from '../data/constants'
-import { loadD3Records, saveD3Records } from '../data/storage'
-import { vibrate } from '../lib/haptics'
+import { loadD3Records } from '../data/storage'
 import NumDetailPanel from './NumDetailPanel'
-import RecordPanel from './RecordPanel'
-import ReviewPanel from './ReviewPanel'
-import TestFeatureList from './TestFeatureList'
-import TestNavBar from './TestNavBar'
-import MarkButton from './MarkButton'
-import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
-import Numpad from './Numpad'
-import Screen, { DockBar, DockRow, QuitButton } from './Screen'
-import type { ReviewItem } from './ReviewPanel'
+import Screen, { DockBar, DockRow } from './Screen'
+import { getLastD3Answers } from './D3CheckTest'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 
@@ -26,8 +17,6 @@ type Props = {
 
 type RevealState = Record<string, boolean>
 type ViewMode = 'seq' | 'group'
-type Mode = 'view' | 'check'
-type Answer = { idx: number; xy: string; digit: string; correct: boolean }
 
 // Group entries by last digit (Z), ordered 0-6
 const Z_GROUPS: [string, string[]][] = (() => {
@@ -57,116 +46,13 @@ function markCls(d: number, z: number): string {
   return d === z ? ' mark-eq' : ''
 }
 
-function shuffle<T>(arr: readonly T[]): T[] {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
-function D3CheckGrid({
-  order,
-  answers,
-  checkIdx,
-}: {
-  order: string[]
-  answers: Answer[]
-  checkIdx: number
-}) {
-  // Build answer map keyed by xyz for quick lookup
-  const answerMap = useMemo(() => {
-    const m = new Map<string, Answer>()
-    for (const a of answers) {
-      m.set(a.xy, a)
-    }
-    return m
-  }, [answers])
-
-  return (
-    <div class="d3-check-grid grid-up" style={{ '--cols': 10, '--gap': '2px' }}>
-      {order.map((xyz, i) => {
-        const xy = xyz.slice(0, 2)
-        const z = xyz[2]
-        const answered = answerMap.get(xy)
-        const isCurrent = i === checkIdx
-        const cls =
-          'd3-check-cell' +
-          (isCurrent ? ' current' : '') +
-          (answered
-            ? answered.correct
-              ? ' correct'
-              : ' wrong'
-            : i > checkIdx
-              ? ' pending'
-              : '')
-        return (
-          <div key={xyz} class={cls}>
-            <span class="d3-check-xy">{xy}</span>
-            {answered ? (
-              answered.correct ? (
-                <span
-                  class="d3-check-z"
-                  style={{ color: DIGIT_COLORS[Number(z)] }}
-                >
-                  {z}
-                </span>
-              ) : (
-                <span class="d3-check-z" style={{ color: '#f87171' }}>
-                  {answered.digit}
-                  <span
-                    class="d3-check-ans"
-                    style={{ color: DIGIT_COLORS[Number(z)] }}
-                  >
-                    {z}
-                  </span>
-                </span>
-              )
-            ) : (
-              <span class="d3-check-z" style={{ color: 'var(--border)' }}>
-                {isCurrent ? '_' : '\u00b7'}
-              </span>
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
   const [revealed, setRevealed] = useState<RevealState>({})
   const { selected, select: setSelected } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
-  const [mode, setMode] = useState<Mode>('view')
-  const [order, setOrder] = useState<string[]>([])
-  const [checkIdx, setCheckIdx] = useState(0)
-  const [answers, setAnswers] = useState<Answer[]>([])
-  const [startTime, setStartTime] = useState<number | null>(null)
-  const [records, setRecords] = useState<TestRecord[]>(loadD3Records)
-  const [finished, setFinished] = useState(false)
-  const [showRecords, setShowRecords] = useState(false)
-  const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
-  const [reviewMeta, setReviewMeta] = useState({ score: 0, total: 0, time: 0 })
-  const [lastAnswers, setLastAnswers] = useState<Map<string, Answer>>(new Map())
-  const [elapsed, setElapsed] = useState(0)
-  const timerRef = useRef<number | null>(null)
-  const marks = useReviewMarks()
-
-  useEffect(() => {
-    if (mode === 'check' && !finished) {
-      timerRef.current = window.setInterval(() => {
-        setElapsed(startTime ? Math.round((Date.now() - startTime) / 1000) : 0)
-      }, 1000)
-    }
-    return () => {
-      if (timerRef.current !== null) {
-        clearInterval(timerRef.current)
-        timerRef.current = null
-      }
-    }
-  }, [mode, finished, startTime])
+  // 記録はテストタブで付ける。ここでは前回・最高を見出しに出すだけ
+  const [records] = useState(loadD3Records)
+  const [lastAnswers] = useState(getLastD3Answers)
 
   const numMap = useMemo(() => {
     const m = new Map<string, NumberEntry>()
@@ -193,108 +79,6 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
     setRevealed({})
     setSelected(null)
   }, [])
-
-  const deleteRecord = useCallback(
-    (idx: number) => {
-      const newRecords = records.filter((_, i) => i !== idx)
-      setRecords(newRecords)
-      saveD3Records(newRecords)
-    },
-    [records]
-  )
-
-  const clearRecords = useCallback(() => {
-    setRecords([])
-    saveD3Records([])
-  }, [])
-
-  const startCheck = useCallback(() => {
-    setOrder(shuffle(D3_LIST))
-    setMode('check')
-    setCheckIdx(0)
-    setAnswers([])
-    setStartTime(Date.now())
-    setFinished(false)
-    setSelected(null)
-    marks.reset()
-  }, [marks.reset])
-
-  const endCheck = useCallback(
-    (finalAnswers?: Answer[]) => {
-      const used = finalAnswers ?? answers
-      const elapsed = startTime
-        ? Math.round((Date.now() - startTime) / 1000)
-        : 0
-      const correctCount = used.filter((a) => a.correct).length
-      const record = {
-        date: new Date().toISOString(),
-        score: correctCount,
-        total: used.length,
-        time: elapsed,
-      }
-      const newRecords = [record, ...records].slice(0, 50)
-      setRecords(newRecords)
-      saveD3Records(newRecords)
-      const ansMap = new Map<string, Answer>()
-      for (const a of used) {
-        ansMap.set(a.xy, a)
-      }
-      setLastAnswers(ansMap)
-
-      // Build review items
-      const items: ReviewItem[] = used.map((a) => {
-        // a.idx はシャッフル後の出題順の位置。D3_LIST で引くと別の問題の答えになる
-        const xyz = order[a.idx]
-        const correctDigit = xyz[2]
-        return {
-          label: a.xy,
-          correct: a.correct,
-          userAnswer: a.correct ? undefined : a.digit,
-          rightAnswer: correctDigit,
-          num: xyz,
-        }
-      })
-      setReviewItems(applyMarks(items, marks.marks))
-      setReviewMeta({ score: correctCount, total: used.length, time: elapsed })
-
-      setMode('view')
-      setFinished(true)
-    },
-    [startTime, answers, records, order, marks.marks]
-  )
-
-  const tapDigit = useCallback(
-    (digit: number) => {
-      if (mode !== 'check' || finished) return
-      vibrate()
-      const xyz = order[checkIdx]
-      const expected = xyz[2]
-      const isCorrect = String(digit) === expected
-      const newAnswer: Answer = {
-        idx: checkIdx,
-        xy: xyz.slice(0, 2),
-        digit: String(digit),
-        correct: isCorrect,
-      }
-      const newAnswers = [...answers, newAnswer]
-      setAnswers(newAnswers)
-      const nextIdx = checkIdx + 1
-      if (nextIdx >= order.length) {
-        endCheck(newAnswers)
-        return
-      }
-      setCheckIdx(nextIdx)
-    },
-    [mode, finished, checkIdx, answers, order, endCheck]
-  )
-
-  // 直前の回答を取り消して1問前に戻る（即確定式のミスタップ救済）
-  const prevQuestion = useCallback(() => {
-    if (answers.length === 0) return
-    vibrate()
-    setCheckIdx(answers.length - 1)
-    setAnswers(answers.slice(0, -1))
-  }, [answers])
 
   // 前へ / 次へ は今の並び (順番 / 末尾グループ) で送る
   const nav = useMemo(() => {
@@ -350,101 +134,28 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
     )
   }
 
-  const overlays = (
+  const recordSummary = lastRecord ? (
     <>
-      {showRecords ? (
-        <RecordPanel
-          title="年コード"
-          records={records}
-          onDelete={deleteRecord}
-          onClear={clearRecords}
-          onClose={() => setShowRecords(false)}
-        />
+      {lastRecord ? (
+        <>
+          {' '}
+          前回:
+          <span style={{ color: 'var(--accent)' }}>
+            {lastRecord.score}/{lastRecord.total}
+          </span>
+        </>
       ) : null}
-      {reviewItems ? (
-        <ReviewPanel
-          title="年コード"
-          score={reviewMeta.score}
-          total={reviewMeta.total}
-          time={reviewMeta.time}
-          items={reviewItems}
-          onClose={() => setReviewItems(null)}
-        />
+      {bestRecord ? (
+        <>
+          {' '}
+          最高:
+          <span style={{ color: 'var(--warn)' }}>
+            {bestRecord.score}/{bestRecord.total}
+          </span>
+        </>
       ) : null}
     </>
-  )
-
-  if (mode === 'check') {
-    const dock = (
-      <>
-        <DockBar title="年コード" sub="2桁→1桁 (100問)">
-          <span
-            style={{
-              fontSize: '13px',
-              color: 'var(--accent)',
-              fontFamily: 'var(--font-mono)',
-            }}
-          >
-            {elapsed}秒 {answers.filter((a) => a.correct).length}/
-            {answers.length}
-          </span>
-          {!finished && order[checkIdx] ? (
-            <MarkButton
-              on={marks.marks.has(order[checkIdx].slice(0, 2))}
-              onToggle={() => marks.toggle(order[checkIdx].slice(0, 2))}
-            />
-          ) : null}
-          <QuitButton onClick={() => endCheck()} />
-        </DockBar>
-        {/* 1問戻る + テンキー 0-6 */}
-        <Numpad
-          colored
-          maxDigit={6}
-          onTapDigit={tapDigit}
-          header={
-            <TestNavBar
-              onPrev={prevQuestion}
-              prevDisabled={answers.length === 0}
-            />
-          }
-        />
-        {overlays}
-      </>
-    )
-    return (
-      <Screen
-        isTest
-        main={
-          <D3CheckGrid order={order} answers={answers} checkIdx={checkIdx} />
-        }
-        dock={dock}
-      />
-    )
-  }
-
-  const recordSummary =
-    lastRecord || finished ? (
-      <>
-        {lastRecord ? (
-          <>
-            {' '}
-            前回:
-            <span style={{ color: 'var(--accent)' }}>
-              {lastRecord.score}/{lastRecord.total}
-            </span>
-          </>
-        ) : null}
-        {bestRecord ? (
-          <>
-            {' '}
-            最高:
-            <span style={{ color: 'var(--warn)' }}>
-              {bestRecord.score}/{bestRecord.total}
-            </span>
-          </>
-        ) : null}
-      </>
-    ) : null
+  ) : null
 
   // 見出しは «XY → Z» (年コードの答え)。カードは XY の 0XY 番
   const panel =
@@ -545,19 +256,6 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
           全隠す
         </button>
       </DockRow>
-      <TestFeatureList
-        features={[
-          {
-            id: 'd3-check',
-            title: '3桁テスト',
-            inputMethod: 'number',
-            onStart: startCheck,
-            hasRecords: records.length > 0,
-            onShowRecords: () => setShowRecords(true),
-          },
-        ]}
-      />
-      {overlays}
     </>
   )
 

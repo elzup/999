@@ -3,7 +3,10 @@ import type { NumberEntry } from '../data/schema'
 import D3Tab from './D3Tab'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
-import SlideLauncher from './SlideLauncher'
+import { useSlideTest } from './SlideLauncher'
+import TestFeatureList from './TestFeatureList'
+import { useD3CheckTest } from './D3CheckTest'
+import { useWeekdayQuizTest } from './WeekdayQuizTest'
 import SubTabGroup from './SubTabGroup'
 import Screen from './Screen'
 import { yearCodeDeck } from './slideDecks'
@@ -16,6 +19,28 @@ type Props = {
 
 // D3_LIST は定数なので、デッキは 1 度作れば足りる
 const YEAR_CODE_DECK = yearCodeDeck()
+
+// 曜日グループのテストはすべてここに並べる (年コード・曜日計算のタブには置かない)
+function WeekdayTestTab() {
+  const d3 = useD3CheckTest()
+  const weekday = useWeekdayQuizTest()
+  const slide = useSlideTest({ deck: YEAR_CODE_DECK })
+  return (
+    <Screen
+      main={null}
+      dock={
+        <>
+          <TestFeatureList
+            features={[d3.feature, weekday.feature, slide.feature]}
+          />
+          {d3.overlay}
+          {weekday.overlay}
+          {slide.overlay}
+        </>
+      }
+    />
+  )
+}
 
 function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
   return (
@@ -48,12 +73,7 @@ function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
         {
           id: 'test',
           label: 'テスト',
-          render: () => (
-            <Screen
-              main={null}
-              dock={<SlideLauncher deck={YEAR_CODE_DECK} />}
-            />
-          ),
+          render: () => <WeekdayTestTab />,
         },
       ]}
     />
