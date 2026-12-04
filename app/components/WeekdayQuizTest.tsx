@@ -16,7 +16,8 @@ import { WeekdayExplanation } from './WeekdayCalcTab'
 
 /**
  * whole: 日付 → 曜日 を 1 つ選ぶ
- * parts: 日付を 上2桁 / 下2桁 / 月 / 日 に分け、それぞれのコード (0〜6) を選ぶ
+ * parts: 日付を 上2桁 / 下2桁 / 月 に分け、それぞれのコード (0〜6) を選ぶ
+ *        (日は 7 で割った余りで済むので聞かない)
  */
 export type WeekdayTestMode = 'whole' | 'parts'
 
@@ -61,7 +62,6 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
       part(`上2桁\n${Math.floor(r.year / 100)}`, codes.century),
       part(`下2桁\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
       part(`月\n${r.month}`, codes.month),
-      part(`日\n${r.day}`, codes.day),
     ],
   }
 }
