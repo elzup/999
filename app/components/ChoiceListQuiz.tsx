@@ -37,14 +37,20 @@ export function singlePart(q: ChoiceQuestion): ListQuestion {
 
 type Props = {
   title: string
-  questions: ListQuestion[]
+  /** 出す問題。nextQuestion を渡したエンドレスでは使わない */
+  questions?: ListQuestion[]
+  /**
+   * エンドレス: 答えるたびにこれで次の問題を 1 つ足す。«終了» で結果を出す
+   * (答えた問題があれば onComplete、無ければ onQuit)
+   */
+  nextQuestion?: () => ListQuestion
   onQuit: () => void
-  /** 全問答えたときに 1 回だけ呼ぶ。結果は呼び出し側が ReviewPanel で出す */
+  /** 全問答えたとき (エンドレスは終了したとき) に 1 回だけ呼ぶ。結果は呼び出し側が ReviewPanel で出す */
   onComplete?: (summary: QuizSummary) => void
   /** 画面 (quiz-screen) の追加クラス。選択肢の並べ方などに使う */
   screenClass?: string
   /** 問題 i の解説。渡すと答えた問題の行を押して開ける (開いている間は時計を止める) */
-  renderExplain?: (index: number) => ComponentChildren
+  renderExplain?: (index: number, question: ListQuestion) => ComponentChildren
 }
 
 type Answer = { picked: string[]; ok: boolean[]; correct: boolean }
@@ -62,12 +68,18 @@ const joinParts = (values: string[]) => values.join(' / ')
  */
 function ChoiceListQuiz({
   title,
-  questions,
+  questions: fixedQuestions,
+  nextQuestion,
   onQuit,
   onComplete,
   screenClass,
   renderExplain,
 }: Props) {
+  const endless = !!nextQuestion
+  // エンドレスは答えている問題まで (= 答えた数 + 1) だけ持ち、答えるたびに 1 つ足す
+  const [questions, setQuestions] = useState<ListQuestion[]>(() =>
+    nextQuestion ? [nextQuestion()] : (fixedQuestions ?? [])
+  )
   const [answers, setAnswers] = useState<Answer[]>([])
   // 回答中の問題で、列ごとに選んだもの (全部埋まったら確定)
   const [draft, setDraft] = useState<(string | null)[]>([])
@@ -82,7 +94,7 @@ function ChoiceListQuiz({
   const completedRef = useRef(false)
 
   const idx = answers.length
-  const finished = idx >= questions.length
+  const finished = !endless && idx >= questions.length
   const q = questions[idx]
   const score = answers.filter((a) => a.correct).length
   const isMulti = questions.some((question) => question.parts.length > 1)
@@ -96,23 +108,34 @@ function ChoiceListQuiz({
     return () => clearInterval(id)
   }, [finished, explainIdx])
 
-  useEffect(() => {
-    if (!finished || completedRef.current) return
+  // 答えた問題までで結果を出す (全問答えたとき / エンドレスの終了)
+  const complete = useCallback(() => {
+    if (completedRef.current) return
     completedRef.current = true
-    const reviews: ReviewItem[] = questions.map((question, i) => ({
-      label: question.prompt,
-      correct: answers[i].correct,
-      userAnswer: joinParts(answers[i].picked),
-      rightAnswer: joinParts(question.parts.map((p) => p.answer)),
-      bmKey: question.bmKey,
+    const reviews: ReviewItem[] = answers.map((a, i) => ({
+      label: questions[i].prompt,
+      correct: a.correct,
+      userAnswer: joinParts(a.picked),
+      rightAnswer: joinParts(questions[i].parts.map((p) => p.answer)),
+      bmKey: questions[i].bmKey,
     }))
     onComplete?.({
       score,
-      total: questions.length,
+      total: answers.length,
       time: seconds(),
       reviews: applyMarks(reviews, marks),
     })
-  }, [finished, answers, questions, score, marks, onComplete])
+  }, [answers, questions, score, marks, onComplete])
+
+  useEffect(() => {
+    if (finished) complete()
+  }, [finished, complete])
+
+  // エンドレスの «終了» は結果を出して終わる (1 問も答えていなければそのまま閉じる)
+  const quit = useCallback(() => {
+    if (endless && answers.length > 0) complete()
+    else onQuit()
+  }, [endless, answers.length, complete, onQuit])
 
   const pick = useCallback(
     (partIdx: number, choice: string) => {
@@ -131,16 +154,20 @@ function ChoiceListQuiz({
         ...prev,
         { picked, ok, correct: ok.every(Boolean) },
       ])
+      if (nextQuestion) setQuestions((prev) => [...prev, nextQuestion()])
       setDraft([])
     },
-    [q, draft]
+    [q, draft, nextQuestion]
   )
 
   const back = useCallback(() => {
+    if (answers.length === 0) return
     vibrate()
     setDraft([])
     setAnswers((prev) => prev.slice(0, -1))
-  }, [])
+    // エンドレスは答え直す問題を回答中にする (後ろに足してあった問題は捨てる)
+    if (endless) setQuestions((prev) => prev.slice(0, -1))
+  }, [answers.length, endless])
 
   const openExplain = useCallback((i: number) => {
     explainOpenedAt.current = Date.now()
@@ -160,7 +187,11 @@ function ChoiceListQuiz({
       <Screen
         isTest
         class="quiz-screen quiz-explain"
-        main={<div class="quiz-explain-body">{renderExplain(explainIdx)}</div>}
+        main={
+          <div class="quiz-explain-body">
+            {renderExplain(explainIdx, questions[explainIdx])}
+          </div>
+        }
         dock={
           <>
             <DockBar
@@ -290,14 +321,18 @@ function ChoiceListQuiz({
         <>
           <DockBar
             title={title}
-            sub={`${score}正解 · ${idx + 1}/${questions.length}`}
+            sub={
+              endless
+                ? `${score}/${idx}正解`
+                : `${score}正解 · ${idx + 1}/${questions.length}`
+            }
           >
             <span class="clq-timer">{elapsed}秒</span>
             <MarkButton
               on={marks.has(q.prompt)}
               onToggle={() => toggleMark(q.prompt)}
             />
-            <QuitButton onClick={onQuit} />
+            <QuitButton onClick={quit} />
           </DockBar>
           <TestNavBar onPrev={back} prevDisabled={idx === 0} />
           {choices}

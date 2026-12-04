@@ -68,16 +68,19 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
 }
 
 type QuizRun = {
-  questions: ListQuestion[]
-  source: WeekdayQuestion[]
+  /** 10 問。エンドレスは null (答えるたびに 1 問ずつ作る) */
+  questions: ListQuestion[] | null
   id: number
 }
 
 /**
- * 曜日テスト (日付 10 問)。mode で答え方を変える。
+ * 曜日テスト (日付 10 問、または endless で終了するまで)。mode で答え方を変える。
  * テスト一覧に並べる 1 行 (feature) と、回答画面・記録・結果の重ね描き (overlay) を返す
  */
-export function useWeekdayQuizTest(mode: WeekdayTestMode = 'whole'): {
+export function useWeekdayQuizTest(
+  mode: WeekdayTestMode = 'whole',
+  endless = false
+): {
   feature: TestFeatureAction
   overlay: h.JSX.Element
 } {
@@ -85,7 +88,26 @@ export function useWeekdayQuizTest(mode: WeekdayTestMode = 'whole'): {
   const [run, setRun] = useState<QuizRun | null>(null)
   const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [showRecords, setShowRecords] = useState(false)
-  const rec = useQuizRecords(recordsKey)
+  // 10 問とエンドレスは点の意味が違うので、記録を分ける
+  const recFixed = useQuizRecords(recordsKey)
+  const recEndless = useQuizRecords(`${recordsKey}-endless`)
+  const rec = endless ? recEndless : recFixed
+  // 解説は問題から元の日付を引く (エンドレスは 1 問戻ると問題を作り直すので、番号では引かない)
+  const [sourceOf] = useState(
+    () => new WeakMap<ListQuestion, WeekdayQuestion>()
+  )
+  const makeQuestion = useCallback(
+    (source: WeekdayQuestion) => {
+      const question = toQuestion(mode, source)
+      sourceOf.set(question, source)
+      return question
+    },
+    [mode, sourceOf]
+  )
+  const nextQuestion = useCallback(
+    () => makeQuestion(createWeekdayQuiz(1)[0]),
+    [makeQuestion]
+  )
 
   const onComplete = useCallback(
     (s: QuizSummary) => {
@@ -94,18 +116,17 @@ export function useWeekdayQuizTest(mode: WeekdayTestMode = 'whole'): {
     },
     [rec.addRecord]
   )
+  const fullTitle = endless ? `${title} エンドレス` : title
 
   const feature: TestFeatureAction = {
     id: featureId,
-    title: `${title} (10問)`,
+    title: endless ? fullTitle : `${title} (10問)`,
     inputMethod: 'choice',
     onStart: () => {
-      const source = createWeekdayQuiz(10)
       setSummary(null)
       setRun((prev) => ({
         id: (prev?.id ?? 0) + 1,
-        source,
-        questions: source.map((q) => toQuestion(mode, q)),
+        questions: endless ? null : createWeekdayQuiz(10).map(makeQuestion),
       }))
     },
     hasRecords: rec.records.length > 0,
@@ -117,7 +138,7 @@ export function useWeekdayQuizTest(mode: WeekdayTestMode = 'whole'): {
     <>
       {run && summary ? (
         <ReviewPanel
-          title={title}
+          title={fullTitle}
           score={summary.score}
           total={summary.total}
           time={summary.time}
@@ -130,19 +151,21 @@ export function useWeekdayQuizTest(mode: WeekdayTestMode = 'whole'): {
       ) : run ? (
         <ChoiceListQuiz
           key={run.id}
-          title={title}
-          questions={run.questions}
+          title={fullTitle}
+          questions={run.questions ?? undefined}
+          nextQuestion={run.questions ? undefined : nextQuestion}
           screenClass="is-weekday"
-          renderExplain={(i) => (
-            <WeekdayExplanation result={run.source[i].result} />
-          )}
+          renderExplain={(_, question) => {
+            const source = sourceOf.get(question)
+            return source ? <WeekdayExplanation result={source.result} /> : null
+          }}
           onQuit={() => setRun(null)}
           onComplete={onComplete}
         />
       ) : null}
       {showRecords ? (
         <RecordPanel
-          title={title}
+          title={fullTitle}
           records={rec.records}
           onDelete={rec.deleteRecord}
           onClear={rec.clearRecords}
