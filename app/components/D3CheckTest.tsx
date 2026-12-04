@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
-import type { Record as TestRecord } from '../data/schema'
+import type { NumberEntry, Record as TestRecord } from '../data/schema'
 import { DIGIT_COLORS, D3_LIST } from '../data/constants'
 import { loadD3Records, saveD3Records } from '../data/storage'
 import { vibrate } from '../lib/haptics'
@@ -12,6 +12,9 @@ import MarkButton from './MarkButton'
 import Numpad from './Numpad'
 import Screen, { DockBar, QuitButton } from './Screen'
 import type { TestFeatureAction } from './TestFeatureList'
+import { useNumberContext } from '../lib/numberContext'
+import { useRepSlots } from '../lib/useRepSlots'
+import { candidateAt, resolveSlot } from '../lib/choice'
 
 export type D3Answer = {
   idx: number
@@ -23,6 +26,8 @@ export type D3Answer = {
 // 直前のテストの答え (xy → 回答)。年コード一覧のマスを正誤で色付けするのに使う。
 // テストはテストタブ、一覧は年コードタブと別の画面で描くので、ここで受け渡す
 let lastAnswers = new Map<string, D3Answer>()
+const NO_NUMBERS: NumberEntry[] = []
+
 export function getLastD3Answers(): Map<string, D3Answer> {
   return lastAnswers
 }
@@ -232,6 +237,18 @@ export function useD3CheckTest(): {
     saveD3Records(next)
   }, [])
 
+  // 結果の行に 2桁 XY (番号 0XY) の語を添える。語は年マップと同じ代表①
+  const numbers = useNumberContext()?.numbers ?? NO_NUMBERS
+  const { slots: repSlots } = useRepSlots(0, numbers)
+  const wordOf = useCallback(
+    (xy: string) => {
+      const entry = numbers.find((n) => n.num === '0' + xy)
+      if (!entry) return undefined
+      return candidateAt(entry, resolveSlot(entry, repSlots))?.word
+    },
+    [numbers, repSlots]
+  )
+
   const onEnd = useCallback(
     ({ answers, order, time, marks }: Result) => {
       const score = answers.filter((a) => a.correct).length
@@ -258,6 +275,7 @@ export function useD3CheckTest(): {
           // 押して開く札は 2桁 XY の番号 (0XY)。年コード一覧の詳細と同じ。
           // XYZ の 3桁 (例 173) を開くと、問題の 17 とは別の番号の札になる
           num: '0' + a.xy,
+          note: wordOf(a.xy),
         }
       })
       setReview({
@@ -268,7 +286,7 @@ export function useD3CheckTest(): {
       })
       setRunId(null)
     },
-    [records, saveRecords]
+    [records, saveRecords, wordOf]
   )
 
   const feature: TestFeatureAction = {

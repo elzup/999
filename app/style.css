@@ -2015,6 +2015,14 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
 }
+.review-item .review-note {
+  color: var(--text2);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
 .review-item.wrong .review-label {
   color: #f87171;
 }

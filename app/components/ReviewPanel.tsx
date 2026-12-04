@@ -16,6 +16,8 @@ export type ReviewItem = {
   marked?: boolean
   /** タップで詳細パネルを開く番号。無ければ bmKey の番号を使う */
   num?: string
+  /** 行の右端に添える一言 (年コードなら 2桁 XY の語) */
+  note?: string
 }
 
 type Props = {
@@ -93,6 +95,9 @@ function ReviewPanel({
     }
   }
 
+  const note = (item: ReviewItem) =>
+    item.note ? <span class="review-note">{item.note}</span> : null
+
   const mark = (item: ReviewItem) =>
     item.marked ? <span class="review-mark">⚑</span> : null
 
@@ -115,6 +120,7 @@ function ReviewPanel({
                   <span class="review-user">{item.userAnswer}</span>
                   <span class="review-arrow">&rarr;</span>
                   <span class="review-right">{item.rightAnswer}</span>
+                  {note(item)}
                   {renderStar(item)}
                 </div>
               ))}
@@ -126,6 +132,7 @@ function ReviewPanel({
               {mark(item)}
               <span class="review-label">{item.label}</span>
               <span class="review-right">{item.rightAnswer}</span>
+              {note(item)}
               {renderStar(item)}
             </div>
           ))}
