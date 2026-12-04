@@ -4,6 +4,7 @@ import {
   createWeekdayQuiz,
   WEEKDAY_NAMES_JA,
   weekdayPartCodes,
+  formatTestDate,
   type WeekdayQuestion,
 } from '../lib/weekday'
 import { useQuizRecords } from '../lib/useQuizRecords'
@@ -43,7 +44,7 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
   const r = q.result
   if (mode === 'whole') {
     return singlePart({
-      prompt: q.date,
+      prompt: formatTestDate(r),
       answer: WEEKDAY_NAMES_JA[r.weekdayIndex],
       // 日曜から 1 行 (並びは毎問同じ)
       choices: [...WEEKDAY_NAMES_JA],
@@ -56,7 +57,7 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
     choices: CODE_CHOICES,
   })
   return {
-    prompt: q.date,
+    prompt: formatTestDate(r),
     parts: [
       part(`上2桁\n${Math.floor(r.year / 100)}`, codes.century),
       part(`下2桁\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
