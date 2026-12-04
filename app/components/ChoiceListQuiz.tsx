@@ -51,16 +51,6 @@ type Answer = { picked: string[]; ok: boolean[]; correct: boolean }
 
 const joinParts = (values: string[]) => values.join(' / ')
 
-function wrongText(q: ListQuestion, a: Answer): string {
-  if (q.parts.length === 1) return `正解は ${q.parts[0].answer}`
-  return q.parts
-    .map((p, i) =>
-      a.ok[i] ? null : `${p.label.split('\n')[0]} ${a.picked[i]}→${p.answer}`
-    )
-    .filter(Boolean)
-    .join('、')
-}
-
 /**
  * 全問を上から 1 行ずつ並べて答えていく選択肢テスト。
  * 年コード・年号・π の数字テストと同じ進め方にそろえる:
@@ -95,7 +85,6 @@ function ChoiceListQuiz({
   const finished = idx >= questions.length
   const q = questions[idx]
   const score = answers.filter((a) => a.correct).length
-  const last = idx > 0 ? answers[idx - 1] : null
   const isMulti = questions.some((question) => question.parts.length > 1)
 
   const seconds = () =>
@@ -310,21 +299,6 @@ function ChoiceListQuiz({
             />
             <QuitButton onClick={onQuit} />
           </DockBar>
-          {/* 直前の問題の正誤を、指の近くにも大きく出す */}
-          <div
-            class={
-              'clq-feedback' +
-              (last ? (last.correct ? ' correct' : ' wrong') : '')
-            }
-          >
-            {last
-              ? last.correct
-                ? `Q${idx} ○ 正解`
-                : `Q${idx} × ${wrongText(questions[idx - 1], last)}`
-              : isMulti
-                ? '列ごとに 1 つずつ選ぶと確定します'
-                : '答えると ○ / × がここと一覧に出ます'}
-          </div>
           <TestNavBar onPrev={back} prevDisabled={idx === 0} />
           {choices}
         </>

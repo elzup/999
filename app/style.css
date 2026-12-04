@@ -2971,24 +2971,6 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
 }
-.clq-feedback {
-  padding: 8px 10px;
-  border-radius: 8px;
-  text-align: center;
-  font-size: 15px;
-  font-weight: bold;
-  color: var(--text2);
-  background: var(--surface2);
-}
-.clq-feedback.correct {
-  color: #4ade80;
-  background: color-mix(in srgb, #4ade80 16%, var(--surface));
-}
-.clq-feedback.wrong {
-  color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 20%, var(--surface));
-}
-
 /* 1 行の選択肢は画面の最下端だと押しにくいので、テンキーの中段くらいまで持ち上げる */
 .test-screen.is-choice-list.is-single .screen-dock {
   padding-bottom: clamp(48px, 10vh, 96px);
