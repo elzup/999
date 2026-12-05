@@ -171,6 +171,33 @@ describe('handleConsoleRequest', () => {
     })
     expect(res.status).toBe(400)
     expect(docs['001:w1#res']).toBeUndefined()
+    // 送った枠と、Function が知っている枠を添える (食い違いの見分け用)
+    expect(res.payload.error).toContain('001 w1#res: ここが知っている枠 w2')
+  })
+
+  it('タグを足した直後の分けた枠 (DB の写しではまだ分けていない) も、元の枠に語があれば受け付ける', async () => {
+    const { request, fetcher, docs } = setup()
+    // 001 の w2 は «マオ#コードギアス» の 1 枠だけ。画面は保存を待たずに w2#ギアス を作る
+    const res = await request('POST', '/console/redo-now', {
+      id: '001',
+      slot: 'w2#ギアス',
+    })
+    expect(res.status).toBe(200)
+    expect(res.payload.ok).toBe(true)
+    // 語は元の枠の語で代える
+    expect(fetcher.calls[0].query).toBe('q:マオ#コードギアス')
+    expect(docs['001:w2#ギアス'].image.hash).toBe('new')
+  })
+
+  it('タグを外した直後の分ける前の枠も受け付ける', async () => {
+    const { request } = setup()
+    // 002 は w1 / w1#res に分けてある。分ける前の名前 w1 でも通す (語は w1 にある)
+    const res = await request('POST', '/console/keep', {
+      id: '002',
+      slot: 'w1',
+      on: true,
+    })
+    expect(res.status).toBe(200)
   })
 
   it('ロック中の枠に撮り直しの印は付けない', async () => {

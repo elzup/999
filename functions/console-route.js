@@ -108,12 +108,47 @@ function findTarget(state, { id, slot }) {
   return state.targets.find((t) => t.id === id) ?? null
 }
 
-/** 焼いた targets にある枠だけ受け付ける。タグ違いで分けた枠 (w1_2#res) は t.slots に載る */
+/** «w1_2#res» → 'w1_2' (タグ違いで分けた枠の元の枠) */
+const baseSlotOf = (slot) => slot.split('#')[0]
+
+/**
+ * targets にある枠を受け付ける。タグ違いで分けた枠 (w1_2#res) は t.slots に載る。
+ *
+ * 語にタグを足した・外した直後は、画面 (保存を待たずに分け直す) とここ (DB の写しから作る)
+ * とで分け方が食い違うことがある (例: 画面は wh3#a / wh3#b、ここはまだ wh3 だけ)。
+ * 元の枠 (wh3) に語がある限り、分けた枠・分ける前の枠のどちらの名前でも受け付ける。
+ * 枠の名前は imageSlots の文書のキーになるだけなので、語の無い枠を作らなければよい
+ */
 function isValidTarget(state, body) {
   const target = findTarget(state, body)
   if (!target) return false
   const slots = target.slots ?? state.kinds[target.kind]?.slots ?? []
-  return slots.includes(body.slot)
+  if (slots.includes(body.slot)) return true
+  const base = baseSlotOf(body.slot)
+  const baseSlots = state.kinds[target.kind]?.slots ?? []
+  return baseSlots.includes(base) && Boolean(target[base])
+}
+
+/**
+ * 断った理由の手がかり: 送られた id/slot と、ここが知っているその番号の枠。
+ * 画面とここで枠の分け方が食い違ったとき、どちらが古いかを見分けるため
+ */
+function invalidDetail(state, body) {
+  const sent = `${String(body.id ?? '')} ${String(body.slot ?? '')}`
+  const target = findTarget(state, body)
+  if (!target) return `${sent}: この番号は画像の対象にない`
+  const slots = target.slots ?? state.kinds[target.kind]?.slots ?? []
+  const known = slots.filter((slot) => target[slot]).join(', ')
+  return `${sent}: ここが知っている枠 ${known || 'なし'}`
+}
+
+/** 枠の語。分け方が食い違っている枠 (isValidTarget) は、元の枠の語で代える */
+function wordOfSlot(state, body) {
+  const target = findTarget(state, body)
+  if (!target) return ''
+  const slots = target.slots ?? state.kinds[target.kind]?.slots ?? []
+  if (slots.includes(body.slot)) return target[body.slot] ?? ''
+  return target[baseSlotOf(body.slot)] ?? ''
 }
 
 const fail = (error) => ({ status: 200, payload: { ok: false, error } })
@@ -125,7 +160,7 @@ async function handleCandidates({ body, state, slots, docs, fetcher, now }) {
   const key = docs.slotDocId(id, slot)
   const current = (await slots.listSlots({ now }))[key] ?? null
   if (current?.keep) return { status: 409, payload: { error: LOCKED } }
-  const word = findTarget(state, body)?.[slot] ?? ''
+  const word = wordOfSlot(state, body)
   // auto: 画面が語から作った検索ワード。ここでタグの最新の正式名で作り直すので、打った語とは扱わない
   // (画面も展開して送るのは、この経路を知らない古い Function でも展開済みの語で探させるため)
   const typed =
@@ -247,7 +282,7 @@ async function handleImageRequest({
       } else {
         let query
         if (path === '/console/redo-now') {
-          const word = findTarget(state, body)?.[slot]
+          const word = wordOfSlot(state, body)
           if (!word) return fail('この枠に語が無い')
           query = await fetcher.queryOf(word, state.tagNames ?? {})
           candidate = { ...current?.candidate, word, query, status: 'ok' }
@@ -308,7 +343,12 @@ export async function handleConsoleRequest({
   if (!op && !IMAGE_PATHS.has(path)) return null
   if (method !== 'POST') return { status: 405, payload: { error: 'POST だけ' } }
   if (!isValidTarget(state, body ?? {}))
-    return { status: 400, payload: { error: INVALID_TARGET } }
+    return {
+      status: 400,
+      payload: {
+        error: `${INVALID_TARGET} (${invalidDetail(state, body ?? {})})`,
+      },
+    }
 
   if (path === '/console/candidates')
     return handleCandidates({ body, state, slots, docs, fetcher, now })
