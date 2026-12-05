@@ -1034,7 +1034,7 @@ body {
 }
 .df-row {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   align-items: center;
 }
 .df-row-label {
@@ -1046,13 +1046,14 @@ body {
 }
 .df-key {
   flex: 1;
-  height: 32px;
+  min-width: 0;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--surface2);
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: bold;
   cursor: pointer;
   color: var(--text);
@@ -1072,7 +1073,7 @@ body {
 /* 3連テンキーモード */
 .df-pads {
   display: flex;
-  gap: 6px;
+  gap: 10px;
 }
 .df-pad {
   flex: 1;
@@ -1090,16 +1091,16 @@ body {
 .df-pad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
+  gap: 3px;
 }
 .df-pad-key {
-  height: 28px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--surface2);
-  border-radius: 5px;
-  font-size: 13px;
+  border-radius: 6px;
+  font-size: 17px;
   font-weight: bold;
   cursor: pointer;
   color: var(--text);

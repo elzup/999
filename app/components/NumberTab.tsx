@@ -17,14 +17,14 @@ type Props = {
 type FilterMode = 'rows' | 'pads'
 type DigitFilter = [string | null, string | null, string | null]
 
+// «*» (その桁を外す) は置かない: 選んでいる数字をもう一度押せば外れる。
+// その分 0〜9 の幅を広げて押しやすくする
 function DigitFilterRows({
   df,
   onTapDigit,
-  onClearPos,
 }: {
   df: DigitFilter
   onTapDigit: (pos: number, digit: string) => void
-  onClearPos: (pos: number) => void
 }) {
   return (
     <div class="df-rows">
@@ -40,13 +40,6 @@ function DigitFilterRows({
               {digit}
             </div>
           ))}
-          <div
-            class={'df-key' + (df[pos] === null ? ' active' : '')}
-            style={{ fontSize: '12px' }}
-            onClick={() => onClearPos(pos)}
-          >
-            *
-          </div>
         </div>
       ))}
     </div>
@@ -56,17 +49,17 @@ function DigitFilterRows({
 function DigitFilterPads({
   df,
   onTapDigit,
-  onClearPos,
 }: {
   df: DigitFilter
   onTapDigit: (pos: number, digit: string) => void
-  onClearPos: (pos: number) => void
 }) {
   return (
     <div class="df-pads">
       {[0, 1, 2].map((pos) => (
         <div key={pos} class="df-pad">
-          <div class="df-pad-label">{pos + 1}桁目</div>
+          <div class="df-pad-label">
+            {pos + 1}桁目{df[pos] !== null ? ` = ${df[pos]}` : ''}
+          </div>
           <div class="df-pad-grid">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
               <div
@@ -79,13 +72,6 @@ function DigitFilterPads({
                 {digit}
               </div>
             ))}
-            <div
-              class={'df-pad-key' + (df[pos] === null ? ' active' : '')}
-              style={{ fontSize: '10px' }}
-              onClick={() => onClearPos(pos)}
-            >
-              *
-            </div>
             <div
               class={'df-pad-key zero' + (df[pos] === '0' ? ' active' : '')}
               onClick={() => onTapDigit(pos, '0')}
@@ -162,7 +148,7 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
 
   // 前へ / 次へ は画面に出ている順 (絞り込み後) で送る
   const order = useMemo(() => filtered.map((d) => d.num), [filtered])
-  const { selected, toggle, clear, nav } = useSelection(
+  const { selected, select, toggle, clear, nav } = useSelection(
     order,
     String,
     remembered.selected
@@ -178,25 +164,18 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
     return numbers.find((d) => d.num === selected) || null
   }, [numbers, selected])
 
+  // 3 桁そろったら、その番号の詳細をそのまま開く (1 件に絞れたマスを押し直さなくてよい)
   const tapDigitAt = useCallback(
     (pos: number, digit: string) => {
-      setDf((prev) => {
-        const next = [...prev] as DigitFilter
-        next[pos] = prev[pos] === digit ? null : digit
-        return next
-      })
-      clear()
+      const next = [...df] as DigitFilter
+      next[pos] = df[pos] === digit ? null : digit
+      setDf(next)
+      const num = next.every((d) => d !== null) ? next.join('') : null
+      if (num && numbers.some((d) => d.num === num)) select(num)
+      else clear()
     },
-    [clear]
+    [df, numbers, select, clear]
   )
-
-  const clearPosAt = useCallback((pos: number) => {
-    setDf((prev) => {
-      const n = [...prev] as DigitFilter
-      n[pos] = null
-      return n
-    })
-  }, [])
 
   const clearFilter = useCallback(() => {
     setDf([null, null, null])
@@ -204,7 +183,7 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
   }, [clear])
 
   const hasFilter = df[0] !== null || df[1] !== null || df[2] !== null
-  const filterLabel = df.map((d) => (d === null ? '*' : d)).join('')
+  const filterLabel = df.map((d) => (d === null ? '_' : d)).join('')
 
   const panel = selectedData ? (
     <DetailSheet nav={nav} onClose={clear}>
@@ -273,17 +252,9 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
         />
       </DockRow>
       {filterMode === 'rows' ? (
-        <DigitFilterRows
-          df={df}
-          onTapDigit={tapDigitAt}
-          onClearPos={clearPosAt}
-        />
+        <DigitFilterRows df={df} onTapDigit={tapDigitAt} />
       ) : (
-        <DigitFilterPads
-          df={df}
-          onTapDigit={tapDigitAt}
-          onClearPos={clearPosAt}
-        />
+        <DigitFilterPads df={df} onTapDigit={tapDigitAt} />
       )}
     </>
   )
