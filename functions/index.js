@@ -664,6 +664,13 @@ async function readNumberDocs() {
   return Object.assign({}, ...snaps.map((snap) => snap.data().docs ?? {}))
 }
 
+/** 日付 (10〜12 月) の読む形の写し (snapshots/dates)。無ければ null (焼いた対象のまま使う) */
+async function readDateDocs() {
+  const { db } = await loadFirestoreLib()
+  const snap = await db.raw.collection('snapshots').doc('dates').get()
+  return snap.exists ? (snap.data().docs ?? {}) : null
+}
+
 let liveTargetsLib = null
 const loadLiveTargetsLib = async () =>
   (liveTargetsLib ??= await import('./lib/images/live-targets.js'))
@@ -674,11 +681,12 @@ const loadLiveTargetsLib = async () =>
  */
 async function withLiveTargets(state) {
   try {
-    const [docs, lib] = await Promise.all([
+    const [docs, dateDocs, lib] = await Promise.all([
       readNumberDocs(),
+      readDateDocs(),
       loadLiveTargetsLib(),
     ])
-    return lib.withLiveNumberTargets(state, docs)
+    return lib.withLiveNumberTargets(state, docs, dateDocs)
   } catch (error) {
     console.error('console(targets)', error)
     return state

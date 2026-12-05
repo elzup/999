@@ -41,6 +41,19 @@ describe('withLiveNumberTargets', () => {
     expect(targets.map((t) => t.id)).toEqual(['001', '1001'])
   })
 
+  it('日付の文書を渡すと、アプリで足した日付の語も対象になる', () => {
+    const { targets } = withLiveNumberTargets(
+      baked,
+      {},
+      { 1212: { slots: { wh3: { word: '新しい日#a#b', kana: 'ひ' } } } }
+    )
+    const date = targets.find((t) => t.id === '1212')
+    expect(date.kind).toBe('date')
+    expect(date.slots).toEqual(expect.arrayContaining(['wh3#a', 'wh3#b']))
+    // DB に無い日付は焼いた対象のまま
+    expect(targets.find((t) => t.id === '1001').w1).toBe('日付の語')
+  })
+
   it('wordRowOf は words.tsv の行と同じ形にする', () => {
     expect(
       wordRowOf('005', { slots: { wm2: { word: '孫#g', kana: 'まご' } } })
