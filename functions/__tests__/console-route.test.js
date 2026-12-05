@@ -171,6 +171,8 @@ describe('handleConsoleRequest', () => {
     })
     expect(res.status).toBe(400)
     expect(docs['001:w1#res']).toBeUndefined()
+    // 送った枠と、Function が知っている枠を添える (食い違いの見分け用)
+    expect(res.payload.error).toContain('001 w1#res: ここが知っている枠 w2')
   })
 
   it('タグを足した直後の分けた枠 (DB の写しではまだ分けていない) も、元の枠に語があれば受け付ける', async () => {

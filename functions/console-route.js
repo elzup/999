@@ -129,6 +129,19 @@ function isValidTarget(state, body) {
   return baseSlots.includes(base) && Boolean(target[base])
 }
 
+/**
+ * 断った理由の手がかり: 送られた id/slot と、ここが知っているその番号の枠。
+ * 画面とここで枠の分け方が食い違ったとき、どちらが古いかを見分けるため
+ */
+function invalidDetail(state, body) {
+  const sent = `${String(body.id ?? '')} ${String(body.slot ?? '')}`
+  const target = findTarget(state, body)
+  if (!target) return `${sent}: この番号は画像の対象にない`
+  const slots = target.slots ?? state.kinds[target.kind]?.slots ?? []
+  const known = slots.filter((slot) => target[slot]).join(', ')
+  return `${sent}: ここが知っている枠 ${known || 'なし'}`
+}
+
 /** 枠の語。分け方が食い違っている枠 (isValidTarget) は、元の枠の語で代える */
 function wordOfSlot(state, body) {
   const target = findTarget(state, body)
@@ -330,7 +343,12 @@ export async function handleConsoleRequest({
   if (!op && !IMAGE_PATHS.has(path)) return null
   if (method !== 'POST') return { status: 405, payload: { error: 'POST だけ' } }
   if (!isValidTarget(state, body ?? {}))
-    return { status: 400, payload: { error: INVALID_TARGET } }
+    return {
+      status: 400,
+      payload: {
+        error: `${INVALID_TARGET} (${invalidDetail(state, body ?? {})})`,
+      },
+    }
 
   if (path === '/console/candidates')
     return handleCandidates({ body, state, slots, docs, fetcher, now })
