@@ -6873,6 +6873,52 @@ button.is-failed {
   font-family: var(--font-mono);
   color: var(--text2);
 }
+/* 編集画面の操作列 (− 番号 ＋ 表記 ★ ↻ 閉じる)。狭い画面では «閉じる» が画面外へ
+   押し出されていたので、番号欄と表記を縮めて 1 行に収める (閉じる・★・↻ は縮めない) */
+.nd-dock .dock-bar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.nd-dock .nd-step {
+  flex: 0 1 64px;
+  min-width: 40px;
+  padding: 6px 2px;
+}
+.nd-dock .dock-bar .nd-jump {
+  flex: 1 1 4.2em;
+  width: auto;
+  min-width: 2.4em;
+  padding: 6px 2px;
+}
+.nd-dock .dock-bar,
+.nd-dock .dock-bar-actions {
+  gap: 4px;
+}
+.nd-dock .nd-ghost {
+  padding: 6px 4px;
+}
+.nd-dock .quit-btn {
+  min-width: 0;
+  padding: 8px 8px;
+}
+@media (max-width: 360px) {
+  .nd-dock .dock-bar .nd-jump {
+    min-width: 2.2em;
+    font-size: 22px;
+  }
+  .nd-dock .nd-step {
+    min-width: 34px;
+    font-size: 22px;
+  }
+}
+.nd-dock .nd-read-as {
+  white-space: nowrap;
+}
+.nd-dock .nd-read-as,
+.nd-dock .nd-ghost,
+.nd-dock .quit-btn {
+  flex-shrink: 0;
+}
 .nd-menu {
   position: relative;
 }
