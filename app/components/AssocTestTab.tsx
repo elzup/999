@@ -1,12 +1,14 @@
 import { useState, useCallback, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import ChoiceQuiz, { type ChoiceQuestion, type QuizSummary } from './ChoiceQuiz'
+import MLNumbersTest from './MLNumbersTest'
 import RecallListQuiz from './RecallListQuiz'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import { useQuizRecords } from '../lib/useQuizRecords'
 import { assocPool, buildAssocQuiz } from '../lib/assocQuiz'
 import { candidatesOf } from '../lib/choice'
+import { genDigits, ML_DIGITS } from '../lib/mlNumbers'
 import { makeRng } from '../lib/kukuQuiz'
 import SlideLauncher from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
@@ -21,12 +23,14 @@ type Props = {
 }
 
 const RECORDS_KEY = 'assoc999'
+const ML_RECORDS_KEY = 'mlNumbers'
 const QUIZ_LEN = 10
 // 自己採点は 1 回で 1000 件近く並ぶと最後まで使わないので、百の位ごと (100 件) に区切る
 const BLOCKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 type Pool = 'all' | 'bm'
 type QuizRun = { questions: ChoiceQuestion[]; id: number }
+type RecordsOf = 'choice' | 'ml'
 
 function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
   const [pool, setPool] = useState<Pool>('all')
@@ -37,8 +41,12 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
     id: number
   } | null>(null)
   const [summary, setSummary] = useState<QuizSummary | null>(null)
-  const [showRecords, setShowRecords] = useState(false)
+  const [showRecords, setShowRecords] = useState<RecordsOf | null>(null)
+  const [mlRun, setMlRun] = useState<{ digits: string; id: number } | null>(
+    null
+  )
   const rec = useQuizRecords(RECORDS_KEY)
+  const recMl = useQuizRecords(ML_RECORDS_KEY)
 
   // 語を持つ entry のみ。★のみなら bookmark された番号に絞る。
   const entries = useMemo(() => {
@@ -79,6 +87,19 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
     },
     [rec]
   )
+
+  if (mlRun) {
+    return (
+      <MLNumbersTest
+        key={mlRun.id}
+        title="数字記憶"
+        digits={mlRun.digits}
+        numbers={numbers}
+        onQuit={() => setMlRun(null)}
+        onComplete={recMl.addRecord}
+      />
+    )
+  }
 
   if (recall) {
     return (
@@ -126,6 +147,7 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
     )
   }
 
+  const shownRec = showRecords === 'ml' ? recMl : rec
   const count = entries.length
   const canStart = count > 0
   const blockCount = blockCounts[block]
@@ -156,7 +178,9 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
 
       <p class="assoc-test-desc">
         数字を見て語を連想するテスト。「4択」は選んで採点、「自己採点」は答えを見て
-        ○/×を自分で付けていく縦長リスト（×は自動でブックマーク）。
+        ○/×を自分で付けていく縦長リスト（×は自動でブックマーク）。「数字記憶」は
+        Memory League の Numbers と同じ形式（{ML_DIGITS}桁を1分で記憶 →
+        4分で再現・1桁1点）。
       </p>
     </div>
   )
@@ -210,7 +234,19 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
             onStart: () => {
               if (canStart) startChoice()
             },
-            onShowRecords: () => setShowRecords(true),
+            onShowRecords: () => setShowRecords('choice'),
+          },
+          {
+            id: 'ml-numbers',
+            title: `数字記憶 ${ML_DIGITS}桁（Memory League 形式）`,
+            inputMethod: 'number',
+            hasRecords: recMl.records.length > 0,
+            onStart: () =>
+              setMlRun((prev) => ({
+                digits: genDigits(),
+                id: (prev?.id ?? 0) + 1,
+              })),
+            onShowRecords: () => setShowRecords('ml'),
           },
         ]}
       />
@@ -223,11 +259,11 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
 
       {showRecords ? (
         <RecordPanel
-          title="連想 4択"
-          records={rec.records}
-          onDelete={rec.deleteRecord}
-          onClear={rec.clearRecords}
-          onClose={() => setShowRecords(false)}
+          title={showRecords === 'ml' ? '数字記憶' : '連想 4択'}
+          records={shownRec.records}
+          onDelete={shownRec.deleteRecord}
+          onClear={shownRec.clearRecords}
+          onClose={() => setShowRecords(null)}
         />
       ) : null}
     </>

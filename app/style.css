@@ -8632,3 +8632,134 @@ img[data-concept] {
     transition: none;
   }
 }
+
+/* --- 数字記憶 (Memory League 形式, MLNumbersTest) ---
+   3 桁 (1 語) の塊を 6 桁 (人 + 物 の 1 組) の枠で囲む。記憶・回答・答え合わせで同じ並び */
+.ml-mono {
+  font-family: var(--font-mono);
+}
+.ml-timer {
+  color: var(--accent);
+}
+.ml-timer.is-low {
+  color: var(--bad);
+}
+.ml-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.ml-row {
+  display: flex;
+  gap: 10px;
+}
+.ml-pair {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.ml-chunk {
+  display: flex;
+  padding: 2px 3px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ml-chunk.is-static {
+  cursor: default;
+}
+.ml-d {
+  width: 17px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+/* 記憶: 今の塊と、同じ組のもう 1 つの塊 */
+.ml-chunk.in-cursor-pair {
+  background: var(--surface2);
+}
+.ml-chunk.is-cursor {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+/* 回答 */
+.ml-cell {
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.ml-cell.is-empty {
+  color: var(--text2);
+}
+.ml-cell.is-caret {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* 答え合わせ: 上が正解、間違えた塊だけ下に回答 (違う桁は赤) */
+.ml-answer {
+  display: flex;
+  flex-direction: column;
+}
+.ml-digits {
+  display: flex;
+}
+.ml-digits.is-user .ml-d {
+  font-size: 15px;
+  color: var(--text2);
+}
+.ml-digits.is-user .ml-d.is-wrong {
+  color: var(--bad);
+}
+.ml-chunk.is-match {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ml-chunk.is-miss {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 60%, transparent);
+}
+.ml-chunk.is-blank .ml-d {
+  color: var(--text2);
+}
+.ml-chunk.is-selected {
+  border-color: var(--warn);
+}
+/* dock */
+.dock-row > .filter-btn.ml-step {
+  padding: 14px 0;
+  font-size: 17px;
+}
+.ml-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ml-now {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  min-width: 120px;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text2);
+}
+.ml-now .is-cursor {
+  color: var(--accent);
+}
+.ml-caret-pos {
+  min-width: 64px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text2);
+}
+.filter-btn.ml-end {
+  width: 100%;
+  padding: 12px 0;
+  font-weight: 700;
+}
