@@ -1,17 +1,20 @@
 import { h } from 'preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
-import type { Record as TestRecord } from '../data/schema'
+import type { NumberEntry, Record as TestRecord } from '../data/schema'
 import { DIGIT_COLORS, D3_LIST } from '../data/constants'
 import { loadD3Records, saveD3Records } from '../data/storage'
 import { vibrate } from '../lib/haptics'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import RecordPanel from './RecordPanel'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import Numpad from './Numpad'
 import Screen, { DockBar, QuitButton } from './Screen'
 import type { TestFeatureAction } from './TestFeatureList'
+import { useNumberContext } from '../lib/numberContext'
+import { useRepSlots } from '../lib/useRepSlots'
+import { candidateAt, resolveSlot } from '../lib/choice'
 
 export type D3Answer = {
   idx: number
@@ -23,6 +26,8 @@ export type D3Answer = {
 // 直前のテストの答え (xy → 回答)。年コード一覧のマスを正誤で色付けするのに使う。
 // テストはテストタブ、一覧は年コードタブと別の画面で描くので、ここで受け渡す
 let lastAnswers = new Map<string, D3Answer>()
+const NO_NUMBERS: NumberEntry[] = []
+
 export function getLastD3Answers(): Map<string, D3Answer> {
   return lastAnswers
 }
@@ -117,23 +122,26 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
   const [startTime] = useState(() => Date.now())
   const [elapsed, setElapsed] = useState(0)
   const marks = useReviewMarks()
+  // 全問答えた時刻。結果へは飛ばず、«結果を見る» を押すまでこの画面で止める
+  const [finishedAt, setFinishedAt] = useState(0)
 
   useEffect(() => {
+    if (finishedAt) return
     const id = window.setInterval(() => {
       setElapsed(Math.round((Date.now() - startTime) / 1000))
     }, 1000)
     return () => clearInterval(id)
-  }, [startTime])
+  }, [startTime, finishedAt])
 
   const end = useCallback(
     (used: D3Answer[]) =>
       onEnd({
         answers: used,
         order,
-        time: Math.round((Date.now() - startTime) / 1000),
+        time: Math.round(((finishedAt || Date.now()) - startTime) / 1000),
         marks: marks.marks,
       }),
-    [onEnd, order, startTime, marks.marks]
+    [onEnd, order, startTime, marks.marks, finishedAt]
   )
 
   const tapDigit = useCallback(
@@ -149,18 +157,20 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
       const nextAnswers = [...answers, next]
       setAnswers(nextAnswers)
       if (checkIdx + 1 >= order.length) {
-        end(nextAnswers)
+        setFinishedAt(Date.now())
+        setElapsed(Math.round((Date.now() - startTime) / 1000))
         return
       }
       setCheckIdx(checkIdx + 1)
     },
-    [checkIdx, answers, order, end]
+    [checkIdx, answers, order, startTime]
   )
 
   // 直前の回答を取り消して1問前に戻る（即確定式のミスタップ救済）
   const prevQuestion = useCallback(() => {
     if (answers.length === 0) return
     vibrate()
+    setFinishedAt(0)
     setCheckIdx(answers.length - 1)
     setAnswers(answers.slice(0, -1))
   }, [answers])
@@ -178,7 +188,7 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
         >
           {elapsed}秒 {answers.filter((a) => a.correct).length}/{answers.length}
         </span>
-        {current ? (
+        {current && !finishedAt ? (
           <MarkButton
             on={marks.marks.has(current.slice(0, 2))}
             onToggle={() => marks.toggle(current.slice(0, 2))}
@@ -186,24 +196,41 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
         ) : null}
         <QuitButton onClick={() => end(answers)} />
       </DockBar>
-      {/* 1問戻る + テンキー 0-6 */}
-      <Numpad
-        colored
-        maxDigit={6}
-        onTapDigit={tapDigit}
-        header={
-          <TestNavBar
-            onPrev={prevQuestion}
-            prevDisabled={answers.length === 0}
+      {/* 1問戻る + テンキー 0-6。全問答えたらテンキーの代わりに «結果を見る» */}
+      {finishedAt ? (
+        <>
+          <TestNavBar onPrev={prevQuestion} />
+          <FinishPanel
+            score={answers.filter((a) => a.correct).length}
+            total={answers.length}
+            onShow={() => end(answers)}
           />
-        }
-      />
+        </>
+      ) : (
+        <Numpad
+          colored
+          maxDigit={6}
+          onTapDigit={tapDigit}
+          header={
+            <TestNavBar
+              onPrev={prevQuestion}
+              prevDisabled={answers.length === 0}
+            />
+          }
+        />
+      )}
     </>
   )
   return (
     <Screen
       isTest
-      main={<D3CheckGrid order={order} answers={answers} checkIdx={checkIdx} />}
+      main={
+        <D3CheckGrid
+          order={order}
+          answers={answers}
+          checkIdx={finishedAt ? -1 : checkIdx}
+        />
+      }
       dock={dock}
     />
   )
@@ -232,6 +259,18 @@ export function useD3CheckTest(): {
     saveD3Records(next)
   }, [])
 
+  // 結果の行に 2桁 XY (番号 0XY) の語を添える。語は年マップと同じ代表①
+  const numbers = useNumberContext()?.numbers ?? NO_NUMBERS
+  const { slots: repSlots } = useRepSlots(0, numbers)
+  const wordOf = useCallback(
+    (xy: string) => {
+      const entry = numbers.find((n) => n.num === '0' + xy)
+      if (!entry) return undefined
+      return candidateAt(entry, resolveSlot(entry, repSlots))?.word
+    },
+    [numbers, repSlots]
+  )
+
   const onEnd = useCallback(
     ({ answers, order, time, marks }: Result) => {
       const score = answers.filter((a) => a.correct).length
@@ -255,7 +294,10 @@ export function useD3CheckTest(): {
           correct: a.correct,
           userAnswer: a.correct ? undefined : a.digit,
           rightAnswer: xyz[2],
-          num: xyz,
+          // 押して開く札は 2桁 XY の番号 (0XY)。年コード一覧の詳細と同じ。
+          // XYZ の 3桁 (例 173) を開くと、問題の 17 とは別の番号の札になる
+          num: '0' + a.xy,
+          note: wordOf(a.xy),
         }
       })
       setReview({
@@ -266,7 +308,7 @@ export function useD3CheckTest(): {
       })
       setRunId(null)
     },
-    [records, saveRecords]
+    [records, saveRecords, wordOf]
   )
 
   const feature: TestFeatureAction = {

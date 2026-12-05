@@ -1034,7 +1034,7 @@ body {
 }
 .df-row {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   align-items: center;
 }
 .df-row-label {
@@ -1046,13 +1046,14 @@ body {
 }
 .df-key {
   flex: 1;
-  height: 32px;
+  min-width: 0;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--surface2);
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: bold;
   cursor: pointer;
   color: var(--text);
@@ -1069,10 +1070,63 @@ body {
   background: var(--accent2);
   border-color: var(--accent);
 }
+/* 1 つのテンキー (既定)。左半分にキー、右半分に入っている番号 */
+.df-keypad {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.df-kp-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.df-kp-key {
+  height: 46px;
+  font-size: 20px;
+  font-weight: bold;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  user-select: none;
+}
+.df-kp-key:active {
+  background: var(--accent2);
+  border-color: var(--accent);
+}
+.df-kp-key.is-sub {
+  font-size: 20px;
+  color: var(--text2);
+}
+.df-kp-display {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.df-kp-slot {
+  width: 1.3em;
+  height: 1.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  font-weight: bold;
+  font-family: var(--font-mono);
+  color: var(--accent);
+  border-bottom: 3px solid var(--border);
+}
+.df-kp-slot.is-cursor {
+  border-bottom-color: var(--accent);
+}
 /* 3連テンキーモード */
 .df-pads {
   display: flex;
-  gap: 6px;
+  gap: 10px;
 }
 .df-pad {
   flex: 1;
@@ -1090,16 +1144,16 @@ body {
 .df-pad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
+  gap: 3px;
 }
 .df-pad-key {
-  height: 28px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--surface2);
-  border-radius: 5px;
-  font-size: 13px;
+  border-radius: 6px;
+  font-size: 17px;
   font-weight: bold;
   cursor: pointer;
   color: var(--text);
@@ -2015,8 +2069,93 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
 }
+.review-item .review-note {
+  color: var(--text2);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
 .review-item.wrong .review-label {
   color: #f87171;
+}
+/* 出題順の結果 (inOrder): Q 番号・問題・○/×・答え を 1 行に */
+.review-list.is-ordered .review-item {
+  padding: 7px 0;
+}
+.review-list.is-ordered .review-label {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: bold;
+}
+.review-item .review-no {
+  color: var(--text2);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  min-width: 2.4em;
+  flex-shrink: 0;
+}
+.review-item .review-ox {
+  font-weight: bold;
+  font-size: 15px;
+}
+.review-item .review-ox.is-ok {
+  color: #4ade80;
+}
+.review-item .review-ox.is-ng {
+  color: #f87171;
+}
+.review-list.is-ordered .review-user,
+.review-list.is-ordered .review-right {
+  font-size: 15px;
+  font-weight: bold;
+}
+/* 列ごとの答え (曜日の分解など) */
+.review-parts {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.review-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.6em;
+  padding: 1px 4px 2px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+.review-part-label {
+  font-size: 9px;
+  color: var(--text2);
+  white-space: nowrap;
+}
+.review-part-value {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: bold;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.review-part.is-ok {
+  color: #4ade80;
+  background: color-mix(in srgb, #4ade80 12%, transparent);
+}
+.review-part.is-ng {
+  color: #4ade80;
+  border-color: #f87171;
+  background: color-mix(in srgb, #f87171 22%, transparent);
+}
+.review-part.is-ng s {
+  color: #f87171;
+  font-size: 0.8em;
+}
+.review-part.is-skip {
+  color: var(--text2);
+  border: 1px dashed color-mix(in srgb, var(--text2) 50%, transparent);
 }
 /* 振り返りでその場ブックマーク(番号系クイズ)。右端に寄せる。 */
 .review-item .review-bm {
@@ -2840,6 +2979,32 @@ body {
   padding-bottom: 18px;
   text-align: center;
 }
+/* テストの解説: 自分の答えの正誤。間違えたコードは赤枠 + «×選んだ値» */
+.weekday-pair-pick {
+  font-size: 13px;
+  font-weight: bold;
+  font-family: var(--font-mono);
+  line-height: 1.2;
+}
+.weekday-pair-pick.is-ok {
+  color: #4ade80;
+}
+.weekday-pair-pick.is-ng {
+  color: #f87171;
+}
+.weekday-pair-pick.is-skip {
+  color: var(--text2);
+}
+.weekday-pair.is-ok {
+  border-color: color-mix(in srgb, #4ade80 60%, transparent);
+}
+.weekday-pair.is-ng {
+  border: 2px solid #f87171;
+  background: color-mix(in srgb, #f87171 14%, var(--surface2));
+}
+.weekday-pair.is-skip {
+  border-style: dashed;
+}
 /* 月コード表: 2 行 × 12 列。その問題の月の列を黄で出す */
 .weekday-code-table {
   border: 1px solid var(--border);
@@ -2893,6 +3058,26 @@ body {
 }
 .quiz-return-btn:active {
   background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+}
+
+/* 全問答えたあと、入力の代わりに出す «結果を見る» (TestNavBar.tsx の FinishPanel) */
+.test-finish {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+.test-finish-head {
+  text-align: center;
+  font-size: 15px;
+  color: var(--text2);
+}
+.test-finish-head b {
+  color: var(--accent);
+  font-size: 20px;
+}
+.test-finish-btn {
+  min-height: 64px;
 }
 
 /* 全問を上から並べる選択肢テスト (ChoiceListQuiz)。行の色と ○ / × で正誤を残す */
@@ -6741,6 +6926,52 @@ button.is-failed {
 .nd-read-as {
   font-family: var(--font-mono);
   color: var(--text2);
+}
+/* 編集画面の操作列 (− 番号 ＋ 表記 ★ ↻ 閉じる)。狭い画面では «閉じる» が画面外へ
+   押し出されていたので、番号欄と表記を縮めて 1 行に収める (閉じる・★・↻ は縮めない) */
+.nd-dock .dock-bar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.nd-dock .nd-step {
+  flex: 0 1 64px;
+  min-width: 40px;
+  padding: 6px 2px;
+}
+.nd-dock .dock-bar .nd-jump {
+  flex: 1 1 4.2em;
+  width: auto;
+  min-width: 2.4em;
+  padding: 6px 2px;
+}
+.nd-dock .dock-bar,
+.nd-dock .dock-bar-actions {
+  gap: 4px;
+}
+.nd-dock .nd-ghost {
+  padding: 6px 4px;
+}
+.nd-dock .quit-btn {
+  min-width: 0;
+  padding: 8px 8px;
+}
+@media (max-width: 360px) {
+  .nd-dock .dock-bar .nd-jump {
+    min-width: 2.2em;
+    font-size: 22px;
+  }
+  .nd-dock .nd-step {
+    min-width: 34px;
+    font-size: 22px;
+  }
+}
+.nd-dock .nd-read-as {
+  white-space: nowrap;
+}
+.nd-dock .nd-read-as,
+.nd-dock .nd-ghost,
+.nd-dock .quit-btn {
+  flex-shrink: 0;
 }
 .nd-menu {
   position: relative;

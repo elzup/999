@@ -14,17 +14,67 @@ type Props = {
   onToggleBm: (key: string) => void
 }
 
-type FilterMode = 'rows' | 'pads'
+type FilterMode = 'keypad' | 'rows' | 'pads'
+const FILTER_MODES: readonly FilterMode[] = ['keypad', 'rows', 'pads']
 type DigitFilter = [string | null, string | null, string | null]
 
+/**
+ * 左半分に 1 つだけのテンキー。押した順に 1 桁目 → 2 桁目 → 3 桁目と埋める。
+ * 右半分は入っている番号を大きく出す (次に入る桁にカーソル)
+ */
+function DigitFilterKeypad({
+  df,
+  onType,
+  onBackspace,
+  onClear,
+}: {
+  df: DigitFilter
+  onType: (digit: string) => void
+  onBackspace: () => void
+  onClear: () => void
+}) {
+  const cursor = df.indexOf(null)
+  const key = (label: string, onClick: () => void, cls = '') => (
+    <button key={label} class={'df-kp-key' + cls} onClick={onClick}>
+      {label}
+    </button>
+  )
+  return (
+    <div class="df-keypad">
+      <div class="df-kp-grid">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) =>
+          key(d, () => onType(d))
+        )}
+        {key('C', onClear, ' is-sub')}
+        {key('0', () => onType('0'))}
+        {key('⌫', onBackspace, ' is-sub')}
+      </div>
+      <div class="df-kp-display">
+        {df.map((d, i) => (
+          <span
+            key={i}
+            class={
+              'df-kp-slot' +
+              (d !== null ? ' is-filled' : '') +
+              (i === cursor ? ' is-cursor' : '')
+            }
+          >
+            {d ?? ''}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// «*» (その桁を外す) は置かない: 選んでいる数字をもう一度押せば外れる。
+// その分 0〜9 の幅を広げて押しやすくする
 function DigitFilterRows({
   df,
   onTapDigit,
-  onClearPos,
 }: {
   df: DigitFilter
   onTapDigit: (pos: number, digit: string) => void
-  onClearPos: (pos: number) => void
 }) {
   return (
     <div class="df-rows">
@@ -40,13 +90,6 @@ function DigitFilterRows({
               {digit}
             </div>
           ))}
-          <div
-            class={'df-key' + (df[pos] === null ? ' active' : '')}
-            style={{ fontSize: '12px' }}
-            onClick={() => onClearPos(pos)}
-          >
-            *
-          </div>
         </div>
       ))}
     </div>
@@ -56,17 +99,17 @@ function DigitFilterRows({
 function DigitFilterPads({
   df,
   onTapDigit,
-  onClearPos,
 }: {
   df: DigitFilter
   onTapDigit: (pos: number, digit: string) => void
-  onClearPos: (pos: number) => void
 }) {
   return (
     <div class="df-pads">
       {[0, 1, 2].map((pos) => (
         <div key={pos} class="df-pad">
-          <div class="df-pad-label">{pos + 1}桁目</div>
+          <div class="df-pad-label">
+            {pos + 1}桁目{df[pos] !== null ? ` = ${df[pos]}` : ''}
+          </div>
           <div class="df-pad-grid">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
               <div
@@ -79,13 +122,6 @@ function DigitFilterPads({
                 {digit}
               </div>
             ))}
-            <div
-              class={'df-pad-key' + (df[pos] === null ? ' active' : '')}
-              style={{ fontSize: '10px' }}
-              onClick={() => onClearPos(pos)}
-            >
-              *
-            </div>
             <div
               class={'df-pad-key zero' + (df[pos] === '0' ? ' active' : '')}
               onClick={() => onTapDigit(pos, '0')}
@@ -108,11 +144,12 @@ type Remembered = {
   df: DigitFilter
   filterMode: FilterMode
 }
-const REMEMBER_KEY = 'numberTab.filter'
+// v2: 入力の既定を 1 つのテンキー (keypad) にしたので、前の 3段 を覚えた値は読まない
+const REMEMBER_KEY = 'numberTab.filter.v2'
 const EMPTY_REMEMBERED: Remembered = {
   selected: null,
   df: [null, null, null],
-  filterMode: 'rows',
+  filterMode: 'keypad',
 }
 const isDigitOrNull = (v: unknown) =>
   v === null || (typeof v === 'string' && /^\d$/.test(v))
@@ -125,7 +162,7 @@ function loadRemembered(): Remembered {
       Array.isArray(raw.df) &&
       raw.df.length === 3 &&
       raw.df.every(isDigitOrNull) &&
-      (raw.filterMode === 'rows' || raw.filterMode === 'pads') &&
+      FILTER_MODES.includes(raw.filterMode) &&
       (raw.selected === null || typeof raw.selected === 'string')
     return isValid ? raw : EMPTY_REMEMBERED
   } catch {
@@ -162,7 +199,7 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
 
   // 前へ / 次へ は画面に出ている順 (絞り込み後) で送る
   const order = useMemo(() => filtered.map((d) => d.num), [filtered])
-  const { selected, toggle, clear, nav } = useSelection(
+  const { selected, select, toggle, clear, nav } = useSelection(
     order,
     String,
     remembered.selected
@@ -178,25 +215,41 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
     return numbers.find((d) => d.num === selected) || null
   }, [numbers, selected])
 
+  // 3 桁そろったら、その番号の詳細をそのまま開く (1 件に絞れたマスを押し直さなくてよい)
   const tapDigitAt = useCallback(
     (pos: number, digit: string) => {
-      setDf((prev) => {
-        const next = [...prev] as DigitFilter
-        next[pos] = prev[pos] === digit ? null : digit
-        return next
-      })
-      clear()
+      const next = [...df] as DigitFilter
+      next[pos] = df[pos] === digit ? null : digit
+      setDf(next)
+      const num = next.every((d) => d !== null) ? next.join('') : null
+      if (num && numbers.some((d) => d.num === num)) select(num)
+      else clear()
     },
-    [clear]
+    [df, numbers, select, clear]
   )
 
-  const clearPosAt = useCallback((pos: number) => {
-    setDf((prev) => {
-      const n = [...prev] as DigitFilter
-      n[pos] = null
-      return n
-    })
-  }, [])
+  // 1 つのテンキー: 空いている最初の桁に入れる。3 桁そろっていたら打ち直し
+  const typeDigit = useCallback(
+    (digit: string) => {
+      const pos = df.indexOf(null)
+      if (pos === -1) {
+        setDf([digit, null, null])
+        clear()
+        return
+      }
+      tapDigitAt(pos, digit)
+    },
+    [df, tapDigitAt, clear]
+  )
+  // 最後に入っている桁を消す
+  const backspace = useCallback(() => {
+    const pos = df.map((d) => d !== null).lastIndexOf(true)
+    if (pos === -1) return
+    const next = [...df] as DigitFilter
+    next[pos] = null
+    setDf(next)
+    clear()
+  }, [df, clear])
 
   const clearFilter = useCallback(() => {
     setDf([null, null, null])
@@ -204,7 +257,7 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
   }, [clear])
 
   const hasFilter = df[0] !== null || df[1] !== null || df[2] !== null
-  const filterLabel = df.map((d) => (d === null ? '*' : d)).join('')
+  const filterLabel = df.map((d) => (d === null ? '_' : d)).join('')
 
   const panel = selectedData ? (
     <DetailSheet nav={nav} onClose={clear}>
@@ -265,6 +318,7 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
         <Segmented
           ariaLabel="絞り込みの入力"
           options={[
+            { id: 'keypad', label: 'キー' },
             { id: 'rows', label: '3段' },
             { id: 'pads', label: 'テンキー' },
           ]}
@@ -272,18 +326,17 @@ function NumberTab({ numbers, bookmarks, onToggleBm }: Props) {
           onChange={setFilterMode}
         />
       </DockRow>
-      {filterMode === 'rows' ? (
-        <DigitFilterRows
+      {filterMode === 'keypad' ? (
+        <DigitFilterKeypad
           df={df}
-          onTapDigit={tapDigitAt}
-          onClearPos={clearPosAt}
+          onType={typeDigit}
+          onBackspace={backspace}
+          onClear={clearFilter}
         />
+      ) : filterMode === 'rows' ? (
+        <DigitFilterRows df={df} onTapDigit={tapDigitAt} />
       ) : (
-        <DigitFilterPads
-          df={df}
-          onTapDigit={tapDigitAt}
-          onClearPos={clearPosAt}
-        />
+        <DigitFilterPads df={df} onTapDigit={tapDigitAt} />
       )}
     </>
   )

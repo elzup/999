@@ -34,3 +34,30 @@ function TestNavBar({ onPrev, prevDisabled, onSkip, skipDisabled }: Props) {
 }
 
 export default TestNavBar
+
+/**
+ * 全問答えたあと、入力 (テンキー・選択肢) の代わりに出す «結果を見る»。
+ * 最後の問題に答えても勝手に結果へ飛ばず、答えた画面のまま止めておく
+ * (最後の ○ / × を見る・解説を開く・1問戻るで答え直す、ができる)。
+ * 押したら呼び出し側が記録を保存して結果を出す
+ */
+export function FinishPanel({
+  score,
+  total,
+  onShow,
+}: {
+  score: number
+  total: number
+  onShow: () => void
+}) {
+  return (
+    <div class="test-finish">
+      <div class="test-finish-head">
+        全問回答 · <b>{score}</b>/{total} 正解
+      </div>
+      <button class="quiz-return-btn test-finish-btn" onClick={onShow}>
+        結果を見る ▶
+      </button>
+    </div>
+  )
+}

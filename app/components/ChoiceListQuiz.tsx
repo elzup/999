@@ -6,7 +6,7 @@ import { vibrate } from '../lib/haptics'
 import { applyMarks, useReviewMarks } from '../lib/reviewMarks'
 import type { ReviewItem } from './ReviewPanel'
 import type { ChoiceQuestion, QuizSummary } from './ChoiceQuiz'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import Screen, { DockBar, QuitButton } from './Screen'
 
@@ -57,7 +57,12 @@ type Props = {
   /** 画面 (quiz-screen) の追加クラス。選択肢の並べ方などに使う */
   screenClass?: string
   /** 問題 i の解説。渡すと答えた問題の行を押して開ける (開いている間は時計を止める) */
-  renderExplain?: (index: number, question: ListQuestion) => ComponentChildren
+  renderExplain?: (
+    index: number,
+    question: ListQuestion,
+    /** その問題で選んだ値 (パートごと、選ばなかったパートは null)。未回答なら undefined */
+    picked?: (string | null)[]
+  ) => ComponentChildren
 }
 
 /** picked / ok は列ごと。選ばなかった (optional の) 列は null で、採点しない */
@@ -105,8 +110,11 @@ function ChoiceListQuiz({
   const pausedMsRef = useRef(0)
   const explainOpenedAt = useRef(0)
   const completedRef = useRef(false)
+  // 最後の問題に答えた時点の秒数 (結果を見るまでの間は時計に足さない)
+  const finishSecRef = useRef(0)
 
   const idx = answers.length
+  // 全問答えた。結果へは飛ばず、«結果を見る» を押すまでこの画面のまま止める
   const finished = !endless && idx >= questions.length
   const q = questions[idx]
   const score = answers.filter((a) => a.correct).length
@@ -131,24 +139,31 @@ function ChoiceListQuiz({
       userAnswer: joinParts(a.picked),
       rightAnswer: joinParts(questions[i].parts.map((p) => p.answer)),
       bmKey: questions[i].bmKey,
+      // 答えが複数ある問題は、列ごとの 正解 / スキップ / 不正解 を結果にも残す
+      parts:
+        questions[i].parts.length > 1
+          ? questions[i].parts.map((p, pi) => ({
+              // 見出しの 1 行目 (上2桁\n18 → 上2桁)
+              label: p.label.split('\n')[0],
+              answer: p.answer,
+              picked: a.picked[pi] ?? null,
+            }))
+          : undefined,
     }))
     onComplete?.({
       score,
       total: answers.length,
-      time: seconds(),
+      time: finished ? finishSecRef.current : seconds(),
       reviews: applyMarks(reviews, marks),
     })
-  }, [answers, questions, score, marks, onComplete])
+  }, [answers, questions, score, marks, onComplete, finished])
 
-  useEffect(() => {
-    if (finished) complete()
-  }, [finished, complete])
-
-  // エンドレスの «終了» は結果を出して終わる (1 問も答えていなければそのまま閉じる)
+  // エンドレスの «終了» は結果を出して終わる (1 問も答えていなければそのまま閉じる)。
+  // 全問答えたあとの «終了» も結果を出す
   const quit = useCallback(() => {
-    if (endless && answers.length > 0) complete()
+    if ((endless || finished) && answers.length > 0) complete()
     else onQuit()
-  }, [endless, answers.length, complete, onQuit])
+  }, [endless, finished, answers.length, complete, onQuit])
 
   const pick = useCallback(
     (partIdx: number, choice: string) => {
@@ -168,6 +183,8 @@ function ChoiceListQuiz({
       )
       // 列ごとの判定は 正解 (true) / スキップ (null) / 不正解 (false)。
       // スキップは正解と同じ扱いで、不正解の列が 1 つも無ければその問題は正解
+      if (!nextQuestion && answers.length + 1 >= questions.length)
+        finishSecRef.current = seconds()
       setAnswers((prev) => [
         ...prev,
         { picked: next, ok, correct: ok.every((v) => v !== false) },
@@ -175,7 +192,7 @@ function ChoiceListQuiz({
       if (nextQuestion) setQuestions((prev) => [...prev, nextQuestion()])
       setDraft([])
     },
-    [q, draft, nextQuestion]
+    [q, draft, nextQuestion, answers.length, questions.length]
   )
 
   const back = useCallback(() => {
@@ -197,8 +214,6 @@ function ChoiceListQuiz({
   }, [])
   useBackGuard(explainIdx !== null, closeExplain)
 
-  if (finished) return null
-
   if (renderExplain && explainIdx !== null) {
     const a = answers[explainIdx]
     return (
@@ -207,7 +222,7 @@ function ChoiceListQuiz({
         class="quiz-screen quiz-explain"
         main={
           <div class="quiz-explain-body">
-            {renderExplain(explainIdx, questions[explainIdx])}
+            {renderExplain(explainIdx, questions[explainIdx], a?.picked)}
           </div>
         }
         dock={
@@ -301,6 +316,7 @@ function ChoiceListQuiz({
   )
 
   const choiceRow = (pi: number) => (
+    // 全問答えたあとは呼ばれない (q が無い)
     <div class="cm-choice-list">
       {q.parts[pi].choices.map((choice) => (
         <button
@@ -313,47 +329,48 @@ function ChoiceListQuiz({
       ))}
     </div>
   )
-  const columnIdx = q.parts.flatMap((p, i) => (p.row ? [] : [i]))
-  const rowIdx = q.parts.flatMap((p, i) => (p.row ? [i] : []))
+  const columnIdx = q ? q.parts.flatMap((p, i) => (p.row ? [] : [i])) : []
+  const rowIdx = q ? q.parts.flatMap((p, i) => (p.row ? [i] : [])) : []
 
-  const choices =
-    q.parts.length === 1 ? (
-      choiceRow(0)
-    ) : (
-      // 列ごとに候補を縦に並べて 1 つずつ選ぶ。row の列はその下に横 1 行
-      <>
-        <div class="clq-columns" style={{ '--n': columnIdx.length }}>
-          {columnIdx.map((pi) => {
-            const p = q.parts[pi]
-            return (
-              <div key={pi} class="clq-column">
-                <div class="clq-column-label">
-                  {p.label}
-                  {p.optional ? <span class="clq-optional">任意</span> : null}
-                </div>
-                {p.choices.map((choice) => (
-                  <button
-                    key={choice}
-                    class={
-                      'clq-cand' + (draft[pi] === choice ? ' is-picked' : '')
-                    }
-                    onClick={() => pick(pi, choice)}
-                  >
-                    {choice}
-                  </button>
-                ))}
+  const choices = !q ? (
+    <FinishPanel score={score} total={answers.length} onShow={complete} />
+  ) : q.parts.length === 1 ? (
+    choiceRow(0)
+  ) : (
+    // 列ごとに候補を縦に並べて 1 つずつ選ぶ。row の列はその下に横 1 行
+    <>
+      <div class="clq-columns" style={{ '--n': columnIdx.length }}>
+        {columnIdx.map((pi) => {
+          const p = q.parts[pi]
+          return (
+            <div key={pi} class="clq-column">
+              <div class="clq-column-label">
+                {p.label}
+                {p.optional ? <span class="clq-optional">任意</span> : null}
               </div>
-            )
-          })}
+              {p.choices.map((choice) => (
+                <button
+                  key={choice}
+                  class={
+                    'clq-cand' + (draft[pi] === choice ? ' is-picked' : '')
+                  }
+                  onClick={() => pick(pi, choice)}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+      {rowIdx.map((pi) => (
+        <div key={pi} class="clq-row-part">
+          <div class="clq-column-label">{q.parts[pi].label}</div>
+          {choiceRow(pi)}
         </div>
-        {rowIdx.map((pi) => (
-          <div key={pi} class="clq-row-part">
-            <div class="clq-column-label">{q.parts[pi].label}</div>
-            {choiceRow(pi)}
-          </div>
-        ))}
-      </>
-    )
+      ))}
+    </>
+  )
 
   return (
     <Screen
@@ -374,14 +391,16 @@ function ChoiceListQuiz({
             sub={
               endless
                 ? `${score}/${idx}正解`
-                : `${score}正解 · ${idx + 1}/${questions.length}`
+                : `${score}正解 · ${Math.min(idx + 1, questions.length)}/${questions.length}`
             }
           >
             <span class="clq-timer">{elapsed}秒</span>
-            <MarkButton
-              on={marks.has(q.prompt)}
-              onToggle={() => toggleMark(q.prompt)}
-            />
+            {q ? (
+              <MarkButton
+                on={marks.has(q.prompt)}
+                onToggle={() => toggleMark(q.prompt)}
+              />
+            ) : null}
             <QuitButton onClick={quit} />
           </DockBar>
         </>

@@ -4,6 +4,7 @@ import Numpad from './Numpad'
 import TestPad from './TestPad'
 import MarkButton from './MarkButton'
 import Screen, { DockBar, QuitButton } from './Screen'
+import { FinishPanel } from './TestNavBar'
 import { applyMarks, useReviewMarks } from '../lib/reviewMarks'
 import type { QuizSummary } from './ChoiceQuiz'
 import type { ReviewItem } from './ReviewPanel'
@@ -69,6 +70,8 @@ function KeypadQuiz({ title, pad, questions, onQuit, onComplete }: Props) {
   const [idx, setIdx] = useState(0)
   const [typed, setTyped] = useState('')
   const [revealed, setRevealed] = useState(false)
+  // 最後の問題に答えた時刻。0 なら回答中。結果へは «結果を見る» で進む
+  const [finishedAt, setFinishedAt] = useState(0)
   const gradingRef = useRef(false)
   const scoreRef = useRef(0)
   const reviewsRef = useRef<ReviewItem[]>([])
@@ -99,28 +102,32 @@ function KeypadQuiz({ title, pad, questions, onQuit, onComplete }: Props) {
     vibrate()
     setTyped(next)
     setRevealed(true)
+    // 最後の問題は送らず、答えた画面のまま止める (パッドの代わりに «結果を見る»)
+    if (idx + 1 >= questions.length) {
+      setFinishedAt(Date.now())
+      return
+    }
     timerRef.current = setTimeout(
       () => {
-        if (idx + 1 >= questions.length) {
-          onComplete(
-            buildKeypadSummary(
-              scoreRef.current,
-              questions.length,
-              startRef.current,
-              Date.now(),
-              applyMarks(reviewsRef.current, marksRef.current)
-            )
-          )
-        } else {
-          setIdx(idx + 1)
-          setTyped('')
-          gradingRef.current = false
-          setRevealed(false)
-        }
+        setIdx(idx + 1)
+        setTyped('')
+        gradingRef.current = false
+        setRevealed(false)
       },
       ok ? 350 : 950
     )
   }
+
+  const showResult = () =>
+    onComplete(
+      buildKeypadSummary(
+        scoreRef.current,
+        questions.length,
+        startRef.current,
+        finishedAt || Date.now(),
+        applyMarks(reviewsRef.current, marksRef.current)
+      )
+    )
 
   const backspace = () => {
     if (!revealed) setTyped((t) => t.slice(0, -1))
@@ -131,7 +138,9 @@ function KeypadQuiz({ title, pad, questions, onQuit, onComplete }: Props) {
 
   const quit = () => {
     if (timerRef.current) clearTimeout(timerRef.current)
-    onQuit()
+    // 全問答えたあとは結果を出す
+    if (finishedAt) showResult()
+    else onQuit()
   }
 
   const main = (
@@ -227,7 +236,13 @@ function KeypadQuiz({ title, pad, questions, onQuit, onComplete }: Props) {
             <QuitButton onClick={quit} />
           </DockBar>
           {/* 入力パッドは dock の最下段 (親指で届く位置)。形は全テスト共通 */}
-          {pad === 'dec' ? (
+          {finishedAt ? (
+            <FinishPanel
+              score={scoreRef.current}
+              total={questions.length}
+              onShow={showResult}
+            />
+          ) : pad === 'dec' ? (
             <Numpad
               onTapDigit={(d) => press(String(d))}
               onBackspace={backspace}

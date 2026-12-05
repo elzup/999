@@ -9,7 +9,7 @@ import {
 import { useBackGuard } from '../lib/useBackGuard'
 import { vibrate } from '../lib/haptics'
 import type { ReviewItem } from './ReviewPanel'
-import TestNavBar from './TestNavBar'
+import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import Screen, { DockBar, QuitButton } from './Screen'
 import { applyMarks, useReviewMarks } from '../lib/reviewMarks'
@@ -119,6 +119,7 @@ function ChoiceQuiz({
   const { marks, toggle: toggleMark } = useReviewMarks()
   const finished = idx >= questions.length
   const q = questions[idx]
+  const isLast = idx === questions.length - 1
 
   const startRef = useRef(Date.now())
   const completedRef = useRef(false)
@@ -126,11 +127,14 @@ function ChoiceQuiz({
   const pausedMsRef = useRef(0)
   const [explainIdx, setExplainIdx] = useState<number | null>(null)
   const explainOpenedAt = useRef(0)
+  // 最後の問題に答えた時刻。«結果を見る» を押すまでの間は時間に入れない
+  const finishedAtRef = useRef(0)
 
   const pick = useCallback(
     (choice: string) => {
       if (picked !== null) return
       vibrate()
+      if (isLast) finishedAtRef.current = Date.now()
       const correct = choice === q.answer
       dispatch({
         type: 'pick',
@@ -145,19 +149,20 @@ function ChoiceQuiz({
         },
       })
     },
-    [picked, q]
+    [picked, q, isLast]
   )
 
   const advance = useCallback(() => dispatch({ type: 'next' }), [])
   const back = useCallback(() => dispatch({ type: 'prev' }), [])
 
   // 回答後、一定時間で自動送り。誤答は長め。アンマウント/再回答で解除。
+  // 最後の問題は送らない (答えた画面のまま «結果を見る» を待つ)
   useEffect(() => {
-    if (picked === null || finished || explainIdx !== null) return
+    if (picked === null || finished || isLast || explainIdx !== null) return
     const correct = picked === q.answer
     const timer = setTimeout(advance, correct ? DELAY_CORRECT : DELAY_WRONG)
     return () => clearTimeout(timer)
-  }, [picked, finished, q, advance, explainIdx])
+  }, [picked, finished, isLast, q, advance, explainIdx])
 
   // 全問終了時に1回だけ集計を通知
   useEffect(() => {
@@ -167,7 +172,10 @@ function ChoiceQuiz({
       score,
       total: questions.length,
       time: Math.round(
-        (Date.now() - startRef.current - pausedMsRef.current) / 1000
+        ((finishedAtRef.current || Date.now()) -
+          startRef.current -
+          pausedMsRef.current) /
+          1000
       ),
       reviews: applyMarks(reviews, marks),
     })
@@ -181,8 +189,8 @@ function ChoiceQuiz({
   const closeExplain = useCallback(() => {
     pausedMsRef.current += Date.now() - explainOpenedAt.current
     setExplainIdx(null)
-    if (picked !== null) advance()
-  }, [picked, advance])
+    if (picked !== null && !isLast) advance()
+  }, [picked, isLast, advance])
   useBackGuard(explainIdx !== null, closeExplain)
 
   // 全問終了後は独自の結果画面を出さず、呼び出し側が ReviewPanel を自動表示する
@@ -218,12 +226,14 @@ function ChoiceQuiz({
   // (QuitButton は押下イベントをそのまま渡してくる)
   const quit = (e?: Event) => {
     e?.stopPropagation()
-    onQuit()
+    // 全問答えたあとは結果を出す
+    if (revealed && isLast) advance()
+    else onQuit()
   }
 
   return (
     <Screen
-      onClick={revealed ? advance : undefined}
+      onClick={revealed && !isLast ? advance : undefined}
       isTest
       class={'quiz-screen is-choice' + (screenClass ? ' ' + screenClass : '')}
       main={
@@ -265,7 +275,15 @@ function ChoiceQuiz({
             />
             <QuitButton onClick={quit} />
           </DockBar>
-          <TestNavBar onPrev={back} prevDisabled={idx === 0 || revealed} />
+          {revealed && isLast ? (
+            <FinishPanel
+              score={score}
+              total={questions.length}
+              onShow={advance}
+            />
+          ) : (
+            <TestNavBar onPrev={back} prevDisabled={idx === 0 || revealed} />
+          )}
           {/* 選択肢は数字テストのテンキーと同じ dock の最下段に置いて位置を揃える */}
           <div class="cm-choice-list">
             {q.choices.map((choice, i) => {
