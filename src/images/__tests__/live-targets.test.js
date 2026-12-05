@@ -41,6 +41,26 @@ describe('withLiveNumberTargets', () => {
     expect(targets.map((t) => t.id)).toEqual(['001', '1001'])
   })
 
+  it('日付の文書を渡すと、日付の対象も DB から作る (焼いた写しに日付が無くても)', () => {
+    const noDates = {
+      targets: baked.targets.filter((t) => t.kind !== 'date'),
+    }
+    const dateDocs = {
+      1212: { slots: { wh3: { word: '日付の人', kana: 'ひにち' } } },
+      1001: { slots: {} },
+    }
+    const { targets } = withLiveNumberTargets(noDates, {}, dateDocs)
+    expect(targets.map((t) => t.id)).toEqual(['001', '002', '1212'])
+    expect(targets[2]).toMatchObject({ kind: 'date', wh3: '日付の人' })
+  })
+
+  it('日付の文書を渡さなければ焼いた日付のまま', () => {
+    const { targets } = withLiveNumberTargets(baked, {})
+    expect(targets.filter((t) => t.kind === 'date').map((t) => t.id)).toEqual([
+      '1001',
+    ])
+  })
+
   it('wordRowOf は words.tsv の行と同じ形にする', () => {
     expect(
       wordRowOf('005', { slots: { wm2: { word: '孫#g', kana: 'まご' } } })

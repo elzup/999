@@ -668,17 +668,27 @@ let liveTargetsLib = null
 const loadLiveTargetsLib = async () =>
   (liveTargetsLib ??= await import('./lib/images/live-targets.js'))
 
+/** 日付 (10〜12 月) の文書の写し (snapshots/dates、1 回の読み)。写しがまだ無ければ null */
+async function readDateDocs() {
+  const { db } = await loadFirestoreLib()
+  const snap = await db.raw.collection('snapshots').doc('dates').get()
+  return snap.exists ? (snap.data().docs ?? {}) : null
+}
+
 /**
- * console の対象 (焼いた state.targets) の番号の分を、DB の最新の語で作り直す。
- * アプリで足した語が、deploy を待たずに画像の候補タブに出るようにする。DB が読めなければ焼いたまま
+ * console の対象 (焼いた state.targets) の番号と日付の分を、DB の最新の語で作り直す。
+ * アプリで足した語が、deploy を待たずに画像の候補タブに出るようにする。DB が読めなければ焼いたまま。
+ * 日付は焼いた写しに 1 件も無い (words.tsv の日付をやめた) ので、DB から作らないと
+ * 日付の枠が «この番号は画像の対象にない» で断られる
  */
 async function withLiveTargets(state) {
   try {
-    const [docs, lib] = await Promise.all([
+    const [docs, dateDocs, lib] = await Promise.all([
       readNumberDocs(),
+      readDateDocs(),
       loadLiveTargetsLib(),
     ])
-    return lib.withLiveNumberTargets(state, docs)
+    return lib.withLiveNumberTargets(state, docs, dateDocs)
   } catch (error) {
     console.error('console(targets)', error)
     return state
@@ -750,13 +760,12 @@ async function liveNumberEntry(num) {
 /** 配信データの dates (10〜12 月) を DB の写し (snapshots/dates、1 回の読み) から作る。写しが無ければそのまま */
 async function withLiveDates(data) {
   try {
-    const [{ db }, lib] = await Promise.all([
-      loadFirestoreLib(),
+    const [dateDocs, lib] = await Promise.all([
+      readDateDocs(),
       loadAppEntryLib(),
     ])
-    const snap = await db.raw.collection('snapshots').doc('dates').get()
-    if (!snap.exists) return data
-    return { ...data, dates: lib.dateEntriesFromDocs(snap.data().docs ?? {}) }
+    if (!dateDocs) return data
+    return { ...data, dates: lib.dateEntriesFromDocs(dateDocs) }
   } catch (error) {
     console.error('app/data(dates)', error)
     return data
