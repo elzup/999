@@ -82,6 +82,45 @@ describe('v5 の画像の置き場', () => {
     expect(again['009:w1'].keep).toBe(true)
   })
 
+  it('日付 (12 月 dec:1212・10 月は保管の dec:1001) の置き場にも書けて、一覧に出る', async () => {
+    const db = fakeDb()
+    const dated = {
+      tags: [],
+      words: [word('w_tttttttttt', 'ティティ'), word('w_oooooooooo', '十月')],
+      symbols: [
+        {
+          docId: 'date:1212',
+          kind: 'date',
+          extras: {},
+          links: [{ wordId: 'w_tttttttttt', role: 'person', order: 0 }],
+        },
+        {
+          docId: 'date:1001',
+          kind: 'date',
+          extras: {},
+          links: [{ wordId: 'w_oooooooooo', role: 'person', order: 0 }],
+        },
+      ],
+      imageSlots: [],
+    }
+    await writeAll(db, convert(dated).tables)
+    const slots = createV5SlotStore({ db })
+    for (const id of ['1212', '1001']) {
+      const result = await slots.update(id, 'w1', (doc) =>
+        applyImage(doc, {
+          id,
+          slot: 'w1',
+          image: { url: `u${id}`, hash: `h${id}` },
+          now,
+        })
+      )
+      expect(result.error).toBeUndefined()
+    }
+    const docs = await createV5SlotStore({ db }).listSlots({ now })
+    expect(docs['1212:w1']).toMatchObject({ image: { hash: 'h1212' } })
+    expect(docs['1001:w1']).toMatchObject({ image: { hash: 'h1001' } })
+  })
+
   it('語の無い位置には書かない', async () => {
     const { slots } = await setup()
     const result = await slots.setMark({

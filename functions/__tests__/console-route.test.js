@@ -3,6 +3,7 @@ import * as docs from '../../src/images/slot-docs.js'
 import { createSlotStore } from '../../src/images/slot-store.js'
 import { buildSearchWord } from '../../src/images/query.js'
 import { handleConsoleRequest } from '../console-route.js'
+import { withLiveNumberTargets } from '../../src/images/live-targets.js'
 
 const NOW = '2026-11-18T00:00:00.000Z'
 
@@ -102,7 +103,7 @@ function fakeFetcher() {
   }
 }
 
-function setup(initial = initialDocs()) {
+function setup(initial = initialDocs(), targetState = state) {
   const fs = fakeFirestore(initial)
   const fetcher = fakeFetcher()
   const request = (method, path, body) =>
@@ -110,7 +111,7 @@ function setup(initial = initialDocs()) {
       method,
       path,
       body,
-      state,
+      state: targetState,
       slots: fs.slots,
       docs,
       fetcher,
@@ -732,5 +733,51 @@ describe('handleConsoleRequest: 端末の画像を上げる', () => {
     })
     expect(invalid.status).toBe(400)
     expect(fetcher.calls.some((c) => c.op === 'upload')).toBe(false)
+  })
+})
+
+// 本番と同じ形の state: 焼いた写しに日付は無く、日付の対象は DB の写し (snapshots/dates) から作る
+describe('日付の枠 (12/12 wh3)', () => {
+  const dateState = withLiveNumberTargets(
+    { targets: [] },
+    {},
+    {
+      1212: { slots: { wh3: { word: 'ティティ#アズプロ', kana: 'ていてい' } } },
+    }
+  )
+
+  it('アプリの保存と同じ順 (候補 → 確定を外す → 採用 → 確定) が通る', async () => {
+    const { request, docs: stored } = setup({}, dateState)
+    const target = { id: '1212', slot: 'wh3' }
+    const steps = [
+      [
+        'candidates',
+        await request('POST', '/console/candidates', { ...target, auto: true }),
+      ],
+      [
+        'unlock',
+        await request('POST', '/console/keep', { ...target, on: false }),
+      ],
+      [
+        'pick',
+        await request('POST', '/console/set-image', {
+          ...target,
+          image: { hash: 'c1' },
+        }),
+      ],
+      ['keep', await request('POST', '/console/keep', { ...target, on: true })],
+    ]
+    expect(
+      steps.map(([name, res]) => [name, res.status, res.payload?.error])
+    ).toEqual([
+      ['candidates', 200, undefined],
+      ['unlock', 200, undefined],
+      ['pick', 200, undefined],
+      ['keep', 200, undefined],
+    ])
+    expect(stored['1212:wh3']).toMatchObject({
+      keep: true,
+      image: { hash: 'c1' },
+    })
   })
 })

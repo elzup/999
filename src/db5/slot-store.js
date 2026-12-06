@@ -1,5 +1,6 @@
 // 画像の置き場 (043:w1) の口を v5_ の表の上に作る。src/images/slot-store.js と同じ口。
 // 画像は語に付くので、置き場の位置は «今その位置に出ている語» に読み替える。語を動かしても画像は付いて回る
+import { isDateKey4 } from '../date-keys.js'
 import { applyMark, HISTORY_LIMIT, slotDocId } from '../images/slot-docs.js'
 import { pegIdOf } from './model.js'
 import { collectionOf, loadPegs } from './store.js'
@@ -17,14 +18,22 @@ const NUMBER_SLOTS = {
 }
 const CARD_SLOTS = { person: ['P'], thing: ['O'], action: ['A'] }
 const CARD_ID = /^(10|[2-9AJQK])([SHCD])$/
-/** 置き場の ID (043 / AS) ⇔ 今の記号の ID */
+/** 置き場の ID (043 / 1212 / AS) ⇔ 今の記号の ID */
 const symbolIdOfSlot = (id) => {
   const card = id.match(CARD_ID)
-  return card ? `card:${card[2]}${card[1]}` : `num:${id}`
+  if (card) return `card:${card[2]}${card[1]}`
+  return isDateKey4(id) ? `date:${id}` : `num:${id}`
 }
-const pegIdOfSlot = (id) => {
+/**
+ * 置き場の ID → 語を持ちうる peg。10 月の日付 (10dd) は移行で保管 (dec:10dd、archive) に入り、
+ * 日付のカテゴリは dec:0dd に置く (model.js の dateKeys) ので両方を読む
+ */
+const pegIdsOfSlot = (id) => {
   const [kind, key] = symbolIdOfSlot(id).split(':')
-  return pegIdOf(kind === 'card' ? 'card' : 'dec', key)
+  if (kind === 'card') return [pegIdOf('card', key)]
+  if (kind === 'date' && key.startsWith('10'))
+    return [pegIdOf('dec', `0${key.slice(2)}`), pegIdOf('dec', key)]
+  return [pegIdOf('dec', key)]
 }
 
 /** 記号の結び付き → [{ slot, wordId }] (置き場のある位置だけ) */
@@ -34,6 +43,17 @@ function positionsOf(symbol) {
     const slot = table[link.role]?.[link.order]
     return slot ? [{ slot, wordId: link.wordId }] : []
   })
+}
+
+/** 置き場の ID の記号のうち、その位置に語があるもの (10 月は同じ ID の記号が 2 つありうる) */
+function findPosition(symbols, id, position) {
+  const symbolId = symbolIdOfSlot(id)
+  return (
+    symbols
+      .filter((s) => s.id === symbolId)
+      .flatMap(positionsOf)
+      .find((p) => p.slot === position) ?? null
+  )
 }
 
 const imageOfRow = (row) => ({
@@ -120,7 +140,13 @@ function rowsOf(doc, wordId) {
 
 const indexBy = (rows, key) => new Map(rows.map((r) => [r[key], r]))
 
-/** 渡した表にある番号・カードの置き場の文書 */
+/** 記号 → 置き場の ID (番号 043・日付 1212 はそのまま、カード card:SA → AS) */
+const slotIdOfSymbol = (symbol) => {
+  const key = symbol.id.split(':')[1]
+  return symbol.kind === 'card' ? `${key.slice(1)}${key.slice(0, 1)}` : key
+}
+
+/** 渡した表にある番号・日付・カードの置き場の文書 */
 export function slotDocs(t) {
   const images = indexBy(t.images, 'hash')
   const words = indexBy(t.words, 'id')
@@ -134,11 +160,9 @@ export function slotDocs(t) {
   const symbols = toLegacySymbols({ ...t, hex_details: [] }).symbols
   return Object.fromEntries(
     symbols
-      .filter((s) => s.kind === 'num' || s.kind === 'card')
+      .filter((s) => ['num', 'date', 'card'].includes(s.kind))
       .flatMap((symbol) => {
-        const key = symbol.id.split(':')[1]
-        const id =
-          symbol.kind === 'card' ? `${key.slice(1)}${key.slice(0, 1)}` : key
+        const id = slotIdOfSymbol(symbol)
         return positionsOf(symbol).map(({ slot, wordId }) => [
           slotDocId(id, slot),
           docOf({
@@ -184,10 +208,13 @@ const rowsWhere = async (db, get, table, field, values) =>
     )
   ).flatMap((snap) => snap.docs.map((d) => d.data()))
 
-/** 番号・カードの peg (写しを持つもの) → 置き場の ID */
+/** 番号・日付・カードの peg (写しを持つもの) → 置き場の ID */
 export function slotIdOfAssignment({ peg_id: pegId, category }) {
   const key = pegId.split(':')[1]
   if (category === 'number') return key
+  // 日付のカテゴリの 10 月は dec:0dd に置く (model.js の dateKeys)。置き場の ID は 10dd
+  if (category === 'date') return key.length === 3 ? `10${key.slice(1)}` : key
+  if (category === 'archive') return key
   if (category === 'card') return `${key.slice(1)}${key.slice(0, 1)}`
   return null
 }
@@ -199,7 +226,7 @@ export function slotIdOfAssignment({ peg_id: pegId, category }) {
 export async function prepareSlotViews(db, get, ids) {
   const unique = [...new Set(ids.filter(Boolean))]
   if (!unique.length) return () => []
-  const t = await loadPegs(db, unique.map(pegIdOfSlot), get)
+  const t = await loadPegs(db, [...new Set(unique.flatMap(pegIdsOfSlot))], get)
   const image_searches = await rowsWhere(
     db,
     get,
@@ -251,11 +278,12 @@ export function createV5SlotStore({ db }) {
     const [position] = slot.split('#')
     return db.runTransaction(async (tx) => {
       const get = (query) => tx.get(query)
-      const t = await loadPegs(db, [pegIdOfSlot(id)], get)
-      const symbol = toLegacySymbols({ ...t, hex_details: [] }).symbols.find(
-        (s) => s.id === symbolIdOfSlot(id)
+      const t = await loadPegs(db, pegIdsOfSlot(id), get)
+      const hit = findPosition(
+        toLegacySymbols({ ...t, hex_details: [] }).symbols,
+        id,
+        position
       )
-      const hit = symbol && positionsOf(symbol).find((p) => p.slot === position)
       if (!hit) return { error: 'no_word' }
       const rows = t.word_images.filter((r) => r.word_id === hit.wordId)
       const [search] = await rowsWhere(db, get, 'image_searches', 'word_id', [

@@ -47,6 +47,20 @@ function isCropRect(rect) {
 
 const INVALID_TARGET = 'id/slot が不正です。画面を再読み込みしてください'
 const LOCKED = 'ロック中の枠です。取り直すならロックを外してから'
+const NO_WORD =
+  'この枠に今の語が見つかりません。語の保存が済んでから画面を再読み込みしてください'
+
+/**
+ * 枠の書き込みが通らなかった理由を返事にする。通ったなら null。
+ * 語が無い (no_word) を見落とすと、候補は返るのに文書に残らず、次の採用が «載ったことのない画像» で落ちる
+ */
+function updateFailure(result) {
+  if (result.error === 'locked')
+    return { status: 409, payload: { error: LOCKED } }
+  if (result.error === 'no_word')
+    return { status: 400, payload: { error: NO_WORD } }
+  return null
+}
 
 const MARK_OPS = { '/console/keep': 'keep', '/console/redo': 'redo' }
 const IMAGE_PATHS = new Set([
@@ -98,8 +112,8 @@ async function handleUpload({ body, slots, docs, fetcher, now }) {
       now,
     })
   })
-  if (result.error === 'locked')
-    return { status: 409, payload: { error: LOCKED } }
+  const failure = updateFailure(result)
+  if (failure) return failure
   return { status: 200, payload: { ok: true, image } }
 }
 
@@ -218,8 +232,8 @@ async function handleCandidates({ body, state, slots, docs, fetcher, now }) {
   const result = await slots.update(id, slot, (doc) =>
     docs.applyChoices(doc, { id, slot, choices, candidate, now })
   )
-  if (result.error === 'locked')
-    return { status: 409, payload: { error: LOCKED } }
+  const failure = updateFailure(result)
+  if (failure) return failure
   return {
     status: 200,
     payload: {
@@ -306,8 +320,8 @@ async function handleImageRequest({
     docs.applyImage(doc, { id, slot, image, candidate, now })
   )
   // 取得している間にロックされた
-  if (result.error === 'locked')
-    return { status: 409, payload: { error: LOCKED } }
+  const failure = updateFailure(result)
+  if (failure) return failure
   return { status: 200, payload: { ok: true, image: result.doc.image } }
 }
 
@@ -366,8 +380,8 @@ export async function handleConsoleRequest({
     reason: body.reason,
     now,
   })
-  if (result.error === 'locked')
-    return { status: 409, payload: { error: LOCKED } }
+  const failure = updateFailure(result)
+  if (failure) return failure
   const current = docs.marksView(await slots.listSlots({ now }))
   return { status: 200, payload: { [op]: current[op] } }
 }
