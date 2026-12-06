@@ -1,7 +1,6 @@
 import { createSign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { onRequest } from 'firebase-functions/v2/https'
-import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { defineSecret } from 'firebase-functions/params'
 import {
   handleNumbersRangeRequest,
@@ -67,84 +66,6 @@ const REGION = process.env.FUNCTION_REGION || 'asia-northeast1'
 
 // スプレッドシートとの同期 (sheetSync) は止めた (D-0174: スプレッドシート廃止、正本は DB、編集はアプリ)。
 // 同期のコード (runSheetSync 等) は片付けまで残す
-
-const BACKUP_BUCKET = 'anoz-memosupo-db-backup'
-
-/** gs://anoz-memosupo-db-backup/nightly/<日時>/{numbers,symbols,words}.json */
-async function backupNightly({ checkedAt, ...collections }) {
-  const { getStorage } = await import('firebase-admin/storage')
-  const bucket = getStorage().bucket(BACKUP_BUCKET)
-  const dir = `nightly/${checkedAt.replace(/[:.]/g, '-')}`
-  await Promise.all(
-    Object.entries(collections).map(([name, docs]) =>
-      bucket
-        .file(`${dir}/${name}.json`)
-        .save(JSON.stringify(docs), { contentType: 'application/json' })
-    )
-  )
-}
-
-// 毎晩のバックアップと読む形の写しの作り直し (D-0174)。変更があった日だけ動く。
-// 保存のたびに meta/dbChange に時刻を書くので、変わっていない日は 1 回の読みで終わる。
-// 変わった日は全件 (約 3,700 回) を読み、非公開バケットへ書き出して、写し (snapshots) を作り直す
-// (共有している語の属性を変えたとき、他の記号の写しがずれるのを直す)。検査はしない (通知が無いので役に立たない)
-export const db4Check = onSchedule(
-  {
-    schedule: 'every day 04:00',
-    timeZone: 'Asia/Tokyo',
-    region: REGION,
-    timeoutSeconds: 300,
-  },
-  async () => {
-    const [{ db }, { decodeWords }, snapshot] = await Promise.all([
-      loadFirestoreLib(),
-      import('./lib/db4/tag-codec.js'),
-      import('./lib/db4/snapshot.js'),
-    ])
-    const meta = db.raw.collection('meta')
-    const [change, state] = await Promise.all([
-      meta.doc('dbChange').get(),
-      meta.doc('backupState').get(),
-    ])
-    const changedAt = change.exists ? change.data().at : null
-    const backedAt = state.exists ? state.data().at : null
-    // 一度取ったあと、保存が無い (dbChange が無い) か、取った時刻より前の保存だけなら何もしない
-    if (backedAt && (!changedAt || changedAt <= backedAt)) {
-      console.log('db4Check skip (変更なし)', backedAt)
-      return
-    }
-    // 読み始める前の時刻を «ここまで取った» とする。途中で入った保存は翌晩に拾われる
-    const at = new Date().toISOString()
-    const readAll = async (col) =>
-      (await db.raw.collection(col).get()).docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }))
-    const [symbols, words, tags] = await Promise.all([
-      readAll('symbols'),
-      readAll('words'),
-      readAll('tags'),
-    ])
-    await backupNightly({ symbols, words, tags, checkedAt: at })
-    const built = snapshot.buildSnapshots({
-      symbols,
-      words: decodeWords(words, tags),
-    })
-    const batch = db.raw.batch()
-    for (const [id, doc] of Object.entries(built)) {
-      batch.set(
-        db.raw.collection(snapshot.SNAPSHOTS).doc(id),
-        JSON.parse(JSON.stringify(doc))
-      )
-    }
-    batch.set(meta.doc('backupState'), { at })
-    await batch.commit()
-    console.log(
-      'db4Check backup',
-      JSON.stringify({ symbols: symbols.length, words: words.length, at })
-    )
-  }
-)
 
 export const api = onRequest(
   {

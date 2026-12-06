@@ -1,6 +1,5 @@
 // 読む形の写し (snapshots)。アプリを開くたびに記号と語を全部 (約 3,500 回) 読まないため、
-// 番号は 100 件ずつ 10 文書、日付とカードは 1 文書ずつに旧の形で持つ。保存のたびに同じ transaction で書き換え、
-// 毎晩 (変更があった日だけ) 全件から作り直す (共有している語の属性を変えたときのずれを直す)
+// 番号は 100 件ずつ 10 文書、日付とカードは 1 文書ずつに旧の形で持つ。保存のたびに同じ transaction で書き換える
 import { withDerived } from '../firestore/derived.js'
 import { toCard, toNumberDoc } from './to-legacy.js'
 
@@ -10,7 +9,7 @@ export const CARDS_SNAPSHOT = 'cards'
 export const DATES_SNAPSHOT = 'dates'
 export const NUMBER_SNAPSHOTS = Array.from({ length: 10 }, (_, i) => `num_${i}`)
 
-/** 最後に DB を書いた時刻を置く文書 (毎晩のバックアップが «変更があったか» を 1 回の読みで見る) */
+/** 最後に DB を書いた時刻を置く文書 */
 export const CHANGE_DOC = { col: 'meta', id: 'dbChange' }
 
 export const snapshotIdOf = (symbolId) =>

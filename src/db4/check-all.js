@@ -1,5 +1,5 @@
 // 旧 DB (numbers) と新しい形 (symbols / words) を全部見る検査 (DB 計画 P3-7・P5-4)。
-// 毎晩の Function (functions/index.js の db4Check) と scripts/db4-build.ts が使う
+// scripts/db4-build.ts が使う
 import { checkIntegrity } from './integrity.js'
 import { shapeErrors } from './schema.js'
 import { encodeWords } from './tag-codec.js'
