@@ -55,7 +55,7 @@ describe('v5 の画像の置き場', () => {
     expect(docs['009:w2']).toBeUndefined()
   })
 
-  it('差し替えると前の画像は履歴に残る', async () => {
+  it('差し替えると前の画像は残さない (履歴は持たない: D-0259)', async () => {
     const { db, slots } = await setup()
     await slots.update('009', 'w1', (doc) =>
       applyImage(doc, {
@@ -66,13 +66,45 @@ describe('v5 の画像の置き場', () => {
       })
     )
     const rows = [...db.data.get('v5_word_images').values()]
-    expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([
-      ['h1', 'history'],
-      ['h2', 'current'],
-    ])
+    expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([['h2', 'current']])
     const again = await createV5SlotStore({ db }).listSlots({ now })
     expect(again['009:w1'].image.url).toBe('u2')
-    expect(again['009:w1'].history.map((i) => i.hash)).toEqual(['h1'])
+    expect(again['009:w1'].history).toBeUndefined()
+  })
+
+  it('wordId を渡すと位置ではなくその word に書く', async () => {
+    const { db, slots } = await setup()
+    // 位置 w1 (人の 1 番目) は真姫。wordId で木を指せば、木に書く
+    await slots.update(
+      '009',
+      'w1',
+      (doc) =>
+        applyImage(doc, {
+          id: '009',
+          slot: 'w1',
+          image: { url: 'u3', hash: 'h3' },
+          now,
+        }),
+      { wordId: 'w_kkkkkkkkkk' }
+    )
+    const rows = [...db.data.get('v5_word_images').values()]
+    expect(
+      rows.map((r) => [r.word_id, r.image_hash, r.state]).sort()
+    ).toEqual([
+      ['w_kkkkkkkkkk', 'h3', 'current'],
+      ['w_mmmmmmmmmm', 'h1', 'current'],
+    ])
+    const docs = await slots.listSlots({ now })
+    expect(docs['009:w1'].wordId).toBe('w_mmmmmmmmmm')
+    expect(docs['009:w2']).toMatchObject({ wordId: 'w_kkkkkkkkkk' })
+  })
+
+  it('wordId の word がその peg に無ければ書かない', async () => {
+    const { slots } = await setup()
+    const result = await slots.update('009', 'w1', (doc) => ({ doc }), {
+      wordId: 'w_nonexistent',
+    })
+    expect(result).toEqual({ error: 'no_word' })
   })
 
   it('ロックと撮り直しの印が往復する', async () => {

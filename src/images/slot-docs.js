@@ -186,7 +186,17 @@ export function marksView(docs) {
     // 画像を取ったときの語と検索ワード (語が変わった枠を見分ける)
     candidates: candidates.items,
     choices: pendingChoicesOf(docs),
+    // 枠 → その枠の word。画面はこれを送り、書き込み先を位置ではなく word に固定する
+    wordIds: wordIdsOf(docs),
   }
+}
+
+export function wordIdsOf(docs) {
+  return Object.fromEntries(
+    Object.values(docs)
+      .filter((doc) => doc.wordId)
+      .map((doc) => [slotDocId(doc.id, doc.slot), doc.wordId])
+  )
 }
 
 /**

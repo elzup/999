@@ -1,7 +1,7 @@
 // 画像の置き場 (043:w1) の口を v5_ の表の上に作る。src/images/slot-store.js と同じ口。
 // 画像は語に付くので、置き場の位置は «今その位置に出ている語» に読み替える。語を動かしても画像は付いて回る
 import { isDateKey4 } from '../date-keys.js'
-import { applyMark, HISTORY_LIMIT, slotDocId } from '../images/slot-docs.js'
+import { applyMark, slotDocId } from '../images/slot-docs.js'
 import { pegIdOf } from './model.js'
 import { collectionOf, loadPegs } from './store.js'
 import { applyChanges, rowKey } from './tables.js'
@@ -44,6 +44,10 @@ function positionsOf(symbol) {
     return slot ? [{ slot, wordId: link.wordId }] : []
   })
 }
+
+/** 画面が固定した word。その peg の assignment に残っているときだけ */
+const pinnedHit = (t, wordId) =>
+  t.assignments.some((a) => a.word_id === wordId) ? { wordId } : null
 
 /** 置き場の ID の記号のうち、その位置に語があるもの (10 月は同じ ID の記号が 2 つありうる) */
 function findPosition(symbols, id, position) {
@@ -88,6 +92,7 @@ function docOf({ id, slot, word, rows, images, search }) {
   return {
     id,
     slot,
+    ...(word?.id ? { wordId: word.id } : {}),
     image,
     keep: rows.some((r) => r.state === 'current' && r.locked),
     redo: redo === null || redo === undefined ? null : { reason: redo },
@@ -102,7 +107,6 @@ function docOf({ id, slot, word, rows, images, search }) {
               : {}),
           }
         : null,
-    history: of('history'),
     ...(choices.length ? { choices } : {}),
   }
 }
@@ -112,9 +116,6 @@ function rowsOf(doc, wordId) {
   const entries = [
     ...(doc.image ? [[doc.image, 'current']] : []),
     ...(doc.choices ?? []).map((image) => [image, 'choice']),
-    ...(doc.history ?? [])
-      .slice(0, HISTORY_LIMIT)
-      .map((image) => [image, 'history']),
   ]
   // 同じ画像は 1 行。先に並べた状態 (今の画像) を残す
   const byHash = new Map()
@@ -273,17 +274,23 @@ export function createV5SlotStore({ db }) {
     return docs
   }
 
-  async function update(id, slot, fn) {
+  /**
+   * wordId を渡すと、位置から探さずにその word へ書く (画面が開いた時点の word に固定する)。
+   * 並びが変わっても別の word に書かない。その word がもう peg に無ければ no_word
+   */
+  async function update(id, slot, fn, { wordId } = {}) {
     // タグ違いの置き場 (w1#res) は無くなった。語が分かれたので位置だけで決まる
     const [position] = slot.split('#')
     return db.runTransaction(async (tx) => {
       const get = (query) => tx.get(query)
       const t = await loadPegs(db, pegIdsOfSlot(id), get)
-      const hit = findPosition(
-        toLegacySymbols({ ...t, hex_details: [] }).symbols,
-        id,
-        position
-      )
+      const hit = wordId
+        ? pinnedHit(t, wordId)
+        : findPosition(
+            toLegacySymbols({ ...t, hex_details: [] }).symbols,
+            id,
+            position
+          )
       if (!hit) return { error: 'no_word' }
       const rows = t.word_images.filter((r) => r.word_id === hit.wordId)
       const [search] = await rowsWhere(db, get, 'image_searches', 'word_id', [
@@ -336,7 +343,7 @@ export function createV5SlotStore({ db }) {
   return {
     listSlots,
     update,
-    setMark: (mark) =>
-      update(mark.id, mark.slot, (doc) => applyMark(doc, mark)),
+    setMark: (mark, options) =>
+      update(mark.id, mark.slot, (doc) => applyMark(doc, mark), options),
   }
 }

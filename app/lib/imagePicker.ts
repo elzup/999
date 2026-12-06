@@ -41,6 +41,7 @@ export type ImageState = {
   kinds: Record<string, { label: string; slots: string[] }>
   slotNames?: Record<string, string>
   images: Record<string, Record<string, SlotImage>>
+  wordIds?: Record<string, string>
   keep: Record<string, true>
   redo: Record<string, { flaggedAt: string; reason?: string }>
   /** 画像を取ったときの語と検索ワード (枠 → )。今の語と違えば «語変更» */
@@ -114,12 +115,26 @@ export class StoppedError extends Error {
   }
 }
 
+/**
+ * 枠 (番号:枠) → その枠の word ID。state を読んだ時点の word に書き込み先を固定する。
+ * 並びが変わっても Function が位置から探し直して別の word に書かないため (T-0038)
+ */
+let wordIdBySlot: Record<string, string> = {}
+
+const withWordId = (body?: Record<string, unknown>) => {
+  if (!body || typeof body.id !== 'string' || typeof body.slot !== 'string')
+    return body
+  const wordId = wordIdBySlot[`${body.id}:${body.slot.split('#')[0]}`]
+  return wordId ? { ...body, wordId } : body
+}
+
 async function call<T>(
   path: string,
   token: string,
-  body?: Record<string, unknown>,
+  rawBody?: Record<string, unknown>,
   stop?: AbortSignal
 ): Promise<T> {
+  const body = withWordId(rawBody)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   const onStop = () => controller.abort()
@@ -159,6 +174,7 @@ async function call<T>(
 /** 画像タブの状態。読めた画像はストアにも入れる (どの画面も同じ画像を出すため) */
 export const fetchImageState = async (token: string) => {
   const state = await call<ImageState>('state', token)
+  wordIdBySlot = state.wordIds ?? {}
   imageStore.getState().loadServer(state.images ?? {}, state.candidates ?? {})
   return state
 }

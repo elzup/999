@@ -9,7 +9,7 @@
 //                                       rect: {x,y,w,h} 元画像に対する割合 (0〜1)。あれば position より優先
 //   POST /console/candidates {id,slot,query?,reuse?} ピッカーに並べる候補を最大 6 枚取る (採用はしない。D-0088)
 //                                       reuse なら前に取った候補が残っていれば検索せずに返す
-//   POST /console/set-image {id,slot,image}  画像を採用する。今の画像・history・ピッカーに出した候補だけ
+//   POST /console/set-image {id,slot,image}  画像を採用する。今の画像・ピッカーに出した候補だけ
 //   POST /console/upload {id,slot,data}      端末の画像 (base64) を上げ、ピッカーの候補の先頭に足す (採用はしない)
 //                                       採用・切り抜きは検索の候補と同じく set-image / recrop で行う
 //
@@ -91,7 +91,7 @@ function decodeUpload(data) {
 async function handleUpload({ body, slots, docs, fetcher, now }) {
   const { id, slot } = body
   const key = docs.slotDocId(id, slot)
-  const current = (await slots.listSlots({ now }))[key] ?? null
+  const current = pinnedDoc(await slots.listSlots({ now }), key, body)
   if (current?.keep) return { status: 409, payload: { error: LOCKED } }
   const decoded = decodeUpload(body.data)
   if (decoded.error) return { status: 400, payload: { error: decoded.error } }
@@ -116,6 +116,29 @@ async function handleUpload({ body, slots, docs, fetcher, now }) {
   if (failure) return failure
   return { status: 200, payload: { ok: true, image } }
 }
+
+/**
+ * 今の置き場の文書。wordId があればその word の文書だけを見る (位置がずれても別の word を見ない)。
+ * wordId を持たない古い写しだけは位置で引く (その番号を一度書けば作り直される)
+ */
+function pinnedDoc(all, key, { id, wordId }) {
+  const atKey = all[key] ?? null
+  if (typeof wordId !== 'string' || !wordId) return atKey
+  const pinned = Object.values(all).find(
+    (doc) => doc?.id === id && doc.wordId === wordId
+  )
+  return pinned ?? (atKey && !atKey.wordId ? atKey : null)
+}
+
+/** 画面が送った wordId に書き込み先を固定する (位置から探し直さない) */
+const pinTo = (slots, wordId) =>
+  typeof wordId === 'string' && wordId
+    ? {
+        ...slots,
+        update: (id, slot, fn) => slots.update(id, slot, fn, { wordId }),
+        setMark: (mark) => slots.setMark(mark, { wordId }),
+      }
+    : slots
 
 function findTarget(state, { id, slot }) {
   if (typeof id !== 'string' || typeof slot !== 'string') return null
@@ -263,7 +286,7 @@ async function handleImageRequest({
   let image
   let candidate
   if (path === '/console/set-image') {
-    // 画面から来た画像をそのまま書かない。この枠に一度載った画像 (今・history・出した候補) だけ
+    // 画面から来た画像をそのまま書かない。この枠に一度載った画像 (今・出した候補) だけ
     image = docs.findSlotImage(current, body.image?.hash)
     if (!image)
       return {
@@ -355,6 +378,7 @@ export async function handleConsoleRequest({
 
   const op = MARK_OPS[path]
   if (!op && !IMAGE_PATHS.has(path)) return null
+  slots = pinTo(slots, body?.wordId)
   if (method !== 'POST') return { status: 405, payload: { error: 'POST だけ' } }
   if (!isValidTarget(state, body ?? {}))
     return {
