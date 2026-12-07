@@ -352,7 +352,9 @@ async function loadImageSlots() {
       import('./lib/db4/word-image-write.js'),
     ])
     // 画像は語に付く。置き場の口だけを表の上に作る
-    const tableSlots = db.isTables ? await import('./lib/db/slot-store.js') : null
+    const tableSlots = db.isTables
+      ? await import('./lib/db/slot-store.js')
+      : null
     const slots = tableSlots
       ? tableSlots.createTableSlotStore({ db: db.base })
       : store.createSlotStore({

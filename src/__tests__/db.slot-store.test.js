@@ -2,7 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { applyImage } from '../images/slot-docs.js'
 import { convert } from '../db/convert.js'
-import { createTableSlotStore, SLOT_VIEWS, slotViews } from '../db/slot-store.js'
+import {
+  createTableSlotStore,
+  SLOT_VIEWS,
+  slotViews,
+} from '../db/slot-store.js'
 import { writeAll } from '../db/store.js'
 import { fakeDb } from './db.fake-firestore.js'
 
@@ -66,7 +70,9 @@ describe('表の上の画像の置き場', () => {
       })
     )
     const rows = [...db.data.get('word_images').values()]
-    expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([['h2', 'current']])
+    expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([
+      ['h2', 'current'],
+    ])
     const again = await createTableSlotStore({ db }).listSlots({ now })
     expect(again['009:w1'].image.url).toBe('u2')
     expect(again['009:w1'].history).toBeUndefined()
@@ -88,9 +94,7 @@ describe('表の上の画像の置き場', () => {
       { wordId: 'w_kkkkkkkkkk' }
     )
     const rows = [...db.data.get('word_images').values()]
-    expect(
-      rows.map((r) => [r.word_id, r.image_hash, r.state]).sort()
-    ).toEqual([
+    expect(rows.map((r) => [r.word_id, r.image_hash, r.state]).sort()).toEqual([
       ['w_kkkkkkkkkk', 'h3', 'current'],
       ['w_mmmmmmmmmm', 'h1', 'current'],
     ])
