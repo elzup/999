@@ -56,8 +56,16 @@ type Props = {
 
 type Loaded = { query: string; candidates: SlotImage[]; reused: boolean }
 
-/** 走っている検索。auto は開いたときの自動の検索 */
-type Searching = { query: string; isAuto: boolean; startedAt: number }
+/**
+ * 走っている検索。auto は語から作った検索ワードでの検索。
+ * reuse は開いたときに前の候補を読むだけのもの: 押した検索をふさがない (押せば止めて検索する)
+ */
+type Searching = {
+  query: string
+  isAuto: boolean
+  startedAt: number
+  reuse?: boolean
+}
 
 /** 何で検索しているか・何秒たったかを出す帯 (開いた瞬間に検索が走っているのが見えるように) */
 function SearchStatus({ searching }: { searching: Searching }) {
@@ -73,7 +81,11 @@ function SearchStatus({ searching }: { searching: Searching }) {
       <div class="ip-status-text">
         <div class="ip-status-main">
           {searching.query ? `«${searching.query}» で` : ''}
-          {searching.isAuto ? '自動で検索中' : '検索中'}
+          {searching.reuse
+            ? '前に取った候補を読んでいます'
+            : searching.isAuto
+              ? '自動で検索中'
+              : '検索中'}
         </div>
         <div class="ip-status-sub">
           候補の画像を取り込んでいます · {seconds}秒
@@ -189,10 +201,16 @@ export default function ImagePickerSheet({
 
   const phase: Phase = !isStateReady
     ? 'loading'
-    : searching
+    : searching && !searching.reuse
       ? 'searching'
       : 'idle'
-  const canSearch = phase === 'idle' && !isSending && !isUploading
+  // 前の候補を読んでいる間は «検索中» にしない (開いた直後の押下を «中断» や無効で取りこぼさない)
+  const isReusing = Boolean(searching?.reuse)
+  const canUpload = phase === 'idle' && !isReusing && !isSending && !isUploading
+  // 確定状態を読み込み中の押下は覚えておき、読み込めたら検索する
+  const canSearch =
+    (phase === 'idle' || phase === 'loading') && !isSending && !isUploading
+  const [isQueued, setIsQueued] = useState(false)
   const selectedKey = selected?.hash ?? CURRENT
   const selectedImage = selected ?? currentImage
   const selectedCrop = crops[selectedKey] ?? null
@@ -243,6 +261,7 @@ export default function ImagePickerSheet({
       query: typed ?? query,
       isAuto: typed === undefined,
       startedAt: Date.now(),
+      reuse: reuseOnly,
     })
     setIsStopped(false)
     isEditedRef.current = false
@@ -260,6 +279,8 @@ export default function ImagePickerSheet({
         reuseOnly,
         stop: stop.signal,
       })
+      // 押した検索に替わった (前の候補を読むのを止めた) ら何も出さない
+      if (stopRef.current !== stop) return
       // 前に取った候補が無い・今の検索ワードと違う (タグを展開できなかった頃の候補) ときは出さない
       if (reuseOnly && !result.reused) return
       if (
@@ -275,6 +296,7 @@ export default function ImagePickerSheet({
       })
       if (!isEditedRef.current && result.query) setQuery(result.query)
     } catch (err) {
+      if (stopRef.current !== stop) return
       if (err instanceof StoppedError) setIsStopped(true)
       else if (isLockedError(err)) setIsLocked(true)
       else showError('candidates', err)
@@ -289,6 +311,13 @@ export default function ImagePickerSheet({
   const search = () =>
     runOnce(async () => {
       if (!canSearch) return
+      if (phase === 'loading') {
+        setIsQueued(true)
+        return
+      }
+      setIsQueued(false)
+      // 前の候補を読んでいる途中なら止めて、押した検索に替える
+      stopRef.current?.abort()
       // 語から作った検索ワードのままなら «自動» として送る (Function がタグの最新の正式名で作り直す)
       const typed = query.trim()
       const sent = typed && typed !== autoQuery ? typed : undefined
@@ -336,6 +365,11 @@ export default function ImagePickerSheet({
     }
   }, [])
 
+  // 読み込み中に押した検索を、読み込めたら走らせる
+  useEffect(() => {
+    if (isStateReady && isQueued) search()
+  }, [isStateReady, isQueued])
+
   useEffect(() => {
     // 開いただけでは検索しない (検索の回数を使わない)。前に取った候補が残っている枠だけ出す
     if (!isLocked && choices > 0) load(undefined, true)
@@ -346,7 +380,7 @@ export default function ImagePickerSheet({
   /** 端末の画像を上げて候補の先頭に足し、選んだ状態にする。保存・切り抜きは検索の候補と同じ */
   const upload = (file: File) =>
     runOnce(async () => {
-      if (!canSearch) return
+      if (!canUpload) return
       setIsUploading(true)
       setError('')
       try {
@@ -513,7 +547,9 @@ export default function ImagePickerSheet({
             </button>
           )}
         </form>
-        {searching ? (
+        {isQueued && phase === 'loading' ? (
+          <div class="ip-status-note">読み込めたら検索します</div>
+        ) : searching ? (
           <SearchStatus searching={searching} />
         ) : isStopped ? (
           <div class="ip-status-note">
@@ -571,7 +607,7 @@ export default function ImagePickerSheet({
           <button
             class="filter-btn"
             type="button"
-            disabled={!canSearch}
+            disabled={!canUpload}
             onClick={() => fileRef.current?.click()}
             title="端末の写真・画像を候補に足す (選んで保存すると、この枠の画像になる)"
           >
