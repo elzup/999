@@ -61,39 +61,18 @@ export function toLegacyWords(t) {
 }
 
 /**
- * role ごとに並び順を振り直して、今の «結び付き» にする。
- * 同じ表記で出典だけ違う語 (カレン#ｺｰﾄﾞｷﾞｱｽ と カレン#ﾄﾘｯｶﾙ) は、よみが同じか片方が空なら、今の形では
- * 1 つの欄 (カレン#ｺｰﾄﾞｷﾞｱｽ#ﾄﾘｯｶﾙ) の語なので同じ順にする。別の順にすると欄が増え、
- * 3 つを超えた分が番号の文書 (slots) から落ちて、保存した語が編集画面から消える
+ * role ごとに並び順を振り直して、今の «結び付き» にする。1 つの word が 1 つの欄。
+ * 同じ表記で出典だけ違う語 (凪#akiba と 凪#シノネク) も別の欄にする。同じ欄にまとめると
+ * 2 つの word が同じ位置になり、画像の置き場と word ID を取り違える (欄の数に上限は無い。D-0264)
  */
 function linksOf(rows, symbolId, words, roles, marks) {
   const counts = new Map()
-  const variantOrder = new Map()
   const isHex = symbolId.startsWith('hex:')
   return [...rows].sort(byCreated).map((a) => {
     const role = isHex ? 'hex' : LEGACY_ROLE[roles.get(a.word_id)]
     const word = words[a.word_id]
-    const kana = a.kana ?? ''
-    const variantKey = word.source ? `${role}|${word.text}` : null
-    // よみが空の語 (出典だけ違う語を後から足した分) も同じ欄に寄せる。よみが違えば別の欄
-    const sibling = variantKey
-      ? (variantOrder.get(variantKey) ?? []).find(
-          (v) => v.kana === kana || v.kana === '' || kana === ''
-        )
-      : undefined
-    const isVariant = sibling !== undefined && !sibling.sources.has(word.source)
-    const order = isVariant ? sibling.order : (counts.get(role) ?? 0)
-    if (isVariant) {
-      sibling.sources.add(word.source)
-      if (sibling.kana === '') sibling.kana = kana
-    } else {
-      counts.set(role, order + 1)
-      if (variantKey && sibling === undefined)
-        variantOrder.set(variantKey, [
-          ...(variantOrder.get(variantKey) ?? []),
-          { order, kana, sources: new Set([word.source]) },
-        ])
-    }
+    const order = counts.get(role) ?? 0
+    counts.set(role, order + 1)
     const labels = (marks.get(a.id) ?? []).map((m) => m.mark)
     const imageUrl = word.imageUrl
     return {

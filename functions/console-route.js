@@ -178,13 +178,19 @@ function invalidDetail(state, body) {
   return `${sent}: ここが知っている枠 ${known || 'なし'}`
 }
 
-/** 枠の語。分け方が食い違っている枠 (isValidTarget) は、元の枠の語で代える */
+/**
+ * 枠の語。分け方が食い違っている枠 (isValidTarget) は、元の枠の語の本体に、送られた枠のタグを付けて代える。
+ * 元の枠の語をそのまま使うと、別の出典の語で検索してしまう (凪#シノネク を 凪#akiba で探した)
+ */
 function wordOfSlot(state, body) {
   const target = findTarget(state, body)
   if (!target) return ''
   const slots = target.slots ?? state.kinds[target.kind]?.slots ?? []
   if (slots.includes(body.slot)) return target[body.slot] ?? ''
-  return target[baseSlotOf(body.slot)] ?? ''
+  const base = target[baseSlotOf(body.slot)] ?? ''
+  const tag = body.slot.split('#')[1]
+  if (!tag || !base) return base
+  return `${base.split('#')[0].trim()}#${tag}`
 }
 
 const fail = (error) => ({ status: 200, payload: { ok: false, error } })

@@ -70,73 +70,32 @@ describe('番号の文書', () => {
   })
 })
 
-describe('出典だけ違う同じ語', () => {
-  // 表では別の語になるが、今の形では 1 つの欄。別の欄にすると 3 つを超えた分が slots から落ちる
-  const { tables: t } = convert({
-    tags: [
-      { docId: 't_cg', code: 'cg', title: 'コードギアス', short: '' },
-      { docId: 't_tr', code: 'tr', title: 'トリッカル', short: '' },
-    ],
-    words: [
-      word('w_k1', 'カレン', { sourceId: 't_cg' }),
-      word('w_a', '花蓮'),
-      word('w_b', '可憐'),
-      word('w_k2', 'カレン', { sourceId: 't_tr' }),
-    ],
-    symbols: [
-      {
-        docId: 'num:009',
-        kind: 'num',
-        extras: {},
-        links: [
-          { wordId: 'w_k1', role: 'person', order: 0, kana: 'かれん' },
-          { wordId: 'w_a', role: 'person', order: 1, kana: 'かれん' },
-          { wordId: 'w_b', role: 'person', order: 2, kana: 'かれん' },
-          { wordId: 'w_k2', role: 'person', order: 3, kana: 'かれん' },
-        ],
-      },
-    ],
-    imageSlots: [],
-  })
-  it('1 つの欄にまとまり、人の欄が 3 つに収まる', () => {
-    const { symbols, words } = toLegacySymbols(t)
-    const doc = toNumberDoc(
-      symbols.find((s) => s.id === 'num:009'),
-      words
-    )
-    expect(doc.slots.wh1.word).toBe('カレン#cg#tr')
-    expect(doc.slots.wh3.word).toBe('可憐')
-  })
-})
-
-describe('出典だけ違う同じ語を、よみを付けずに足した', () => {
-  // 900 で起きた形: 後から足した カレン#ﾄﾘｯｶﾙ の assignment だけよみが空だった
-  const build = (k2Kana) =>
+describe('出典だけ違う同じ表記の語', () => {
+  // 079 の形: 凪#akiba と、後から足した 凪#シノネク (よみが空)
+  const build = (kana2) =>
     convert({
       tags: [
-        { docId: 't_cg', code: 'cg', title: 'コードギアス', short: '' },
-        { docId: 't_tr', code: 'tr', title: 'トリッカル', short: '' },
+        { docId: 't_ak', code: 'akiba', title: 'アキバ冥途戦争', short: '' },
+        { docId: 't_sn', code: 'シノネク', title: 'シノネク', short: '' },
       ],
       words: [
-        word('w_a', 'クマ'),
-        word('w_k1', 'カレン', { sourceId: 't_cg' }),
-        word('w_b', '紅蓮'),
-        word('w_k2', 'カレン', { sourceId: 't_tr' }),
+        word('w_a', 'ナギ'),
+        word('w_n1', '凪', { sourceId: 't_ak' }),
+        word('w_n2', '凪', { sourceId: 't_sn' }),
       ],
       symbols: [
         {
-          docId: 'num:900',
+          docId: 'num:079',
           kind: 'num',
           extras: {},
           links: [
-            { wordId: 'w_a', role: 'person', order: 0, kana: 'くま' },
-            { wordId: 'w_k1', role: 'person', order: 1, kana: 'かれん' },
-            { wordId: 'w_b', role: 'person', order: 2, kana: 'ぐれん' },
+            { wordId: 'w_a', role: 'person', order: 0, kana: 'なぎ' },
+            { wordId: 'w_n1', role: 'person', order: 1, kana: 'なぎ' },
             {
-              wordId: 'w_k2',
+              wordId: 'w_n2',
               role: 'person',
-              order: 3,
-              ...(k2Kana ? { kana: k2Kana } : {}),
+              order: 2,
+              ...(kana2 ? { kana: kana2 } : {}),
             },
           ],
         },
@@ -146,20 +105,16 @@ describe('出典だけ違う同じ語を、よみを付けずに足した', () =
   const docOf = (t) => {
     const { symbols, words } = toLegacySymbols(t)
     return toNumberDoc(
-      symbols.find((s) => s.id === 'num:900'),
+      symbols.find((s) => s.id === 'num:079'),
       words
     )
   }
-  it('よみが空でも同じ表記の欄にまとまり、よみは先の語のもの', () => {
-    const doc = docOf(build(''))
-    expect(doc.slots.wh2).toMatchObject({
-      word: 'カレン#cg#tr',
-      kana: 'かれん',
-    })
-    expect(doc.slots.wh3.word).toBe('紅蓮')
-  })
-  it('よみが違えば別の語なのでまとめない', () => {
-    const doc = docOf(build('かれ'))
-    expect(doc.slots.wh2.word).toBe('カレン#cg')
+  it.each([
+    ['よみが空', ''],
+    ['よみが同じ', 'なぎ'],
+  ])('%s でも別の欄にする (同じ欄だと画像の置き場を取り違える)', (_, kana2) => {
+    const doc = docOf(build(kana2))
+    expect(doc.slots.wh2.word).toBe('凪#akiba')
+    expect(doc.slots.wh3.word).toBe('凪#シノネク')
   })
 })

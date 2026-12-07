@@ -185,8 +185,8 @@ describe('handleConsoleRequest', () => {
     })
     expect(res.status).toBe(200)
     expect(res.payload.ok).toBe(true)
-    // 語は元の枠の語で代える
-    expect(fetcher.calls[0].query).toBe('q:マオ#コードギアス')
+    // 語は元の枠の語の本体に、送られた枠のタグを付ける (別の出典の語で探さない)
+    expect(fetcher.calls[0].query).toBe('q:マオ#ギアス')
     expect(docs['001:w2#ギアス'].image.hash).toBe('new')
   })
 
