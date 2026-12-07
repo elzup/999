@@ -232,7 +232,8 @@ function main() {
   const samplePath = join(srcDir, 'visualize-words.data.sample.json')
   writeFileSync(
     samplePath,
-    JSON.stringify({ data: sampleData, ruleStats: sampleRuleStats }, null, 2)
+    // 末尾の改行は biome の整形に合わせる (無いと deploy のたびに差分が出て deploy-guard が止める)
+    `${JSON.stringify({ data: sampleData, ruleStats: sampleRuleStats }, null, 2)}\n`
   )
   logStats(samplePath, sampleData)
 }
