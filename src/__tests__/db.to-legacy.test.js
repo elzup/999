@@ -108,3 +108,58 @@ describe('出典だけ違う同じ語', () => {
     expect(doc.slots.wh3.word).toBe('可憐')
   })
 })
+
+describe('出典だけ違う同じ語を、よみを付けずに足した', () => {
+  // 900 で起きた形: 後から足した カレン#ﾄﾘｯｶﾙ の assignment だけよみが空だった
+  const build = (k2Kana) =>
+    convert({
+      tags: [
+        { docId: 't_cg', code: 'cg', title: 'コードギアス', short: '' },
+        { docId: 't_tr', code: 'tr', title: 'トリッカル', short: '' },
+      ],
+      words: [
+        word('w_a', 'クマ'),
+        word('w_k1', 'カレン', { sourceId: 't_cg' }),
+        word('w_b', '紅蓮'),
+        word('w_k2', 'カレン', { sourceId: 't_tr' }),
+      ],
+      symbols: [
+        {
+          docId: 'num:900',
+          kind: 'num',
+          extras: {},
+          links: [
+            { wordId: 'w_a', role: 'person', order: 0, kana: 'くま' },
+            { wordId: 'w_k1', role: 'person', order: 1, kana: 'かれん' },
+            { wordId: 'w_b', role: 'person', order: 2, kana: 'ぐれん' },
+            {
+              wordId: 'w_k2',
+              role: 'person',
+              order: 3,
+              ...(k2Kana ? { kana: k2Kana } : {}),
+            },
+          ],
+        },
+      ],
+      imageSlots: [],
+    }).tables
+  const docOf = (t) => {
+    const { symbols, words } = toLegacySymbols(t)
+    return toNumberDoc(
+      symbols.find((s) => s.id === 'num:900'),
+      words
+    )
+  }
+  it('よみが空でも同じ表記の欄にまとまり、よみは先の語のもの', () => {
+    const doc = docOf(build(''))
+    expect(doc.slots.wh2).toMatchObject({
+      word: 'カレン#cg#tr',
+      kana: 'かれん',
+    })
+    expect(doc.slots.wh3.word).toBe('紅蓮')
+  })
+  it('よみが違えば別の語なのでまとめない', () => {
+    const doc = docOf(build('かれ'))
+    expect(doc.slots.wh2.word).toBe('カレン#cg')
+  })
+})
