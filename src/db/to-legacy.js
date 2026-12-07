@@ -60,16 +60,33 @@ export function toLegacyWords(t) {
   )
 }
 
-/** role ごとに並び順を振り直して、今の «結び付き» にする */
+/**
+ * role ごとに並び順を振り直して、今の «結び付き» にする。
+ * 同じ表記・同じよみで出典だけ違う語 (カレン#ｺｰﾄﾞｷﾞｱｽ と カレン#ﾄﾘｯｶﾙ) は、今の形では
+ * 1 つの欄 (カレン#ｺｰﾄﾞｷﾞｱｽ#ﾄﾘｯｶﾙ) の語なので同じ順にする。別の順にすると欄が増え、
+ * 3 つを超えた分が番号の文書 (slots) から落ちて、保存した語が編集画面から消える
+ */
 function linksOf(rows, symbolId, words, roles, marks) {
   const counts = new Map()
+  const variantOrder = new Map()
   const isHex = symbolId.startsWith('hex:')
   return [...rows].sort(byCreated).map((a) => {
     const role = isHex ? 'hex' : LEGACY_ROLE[roles.get(a.word_id)]
-    const order = counts.get(role) ?? 0
-    counts.set(role, order + 1)
+    const word = words[a.word_id]
+    const variantKey = word.source
+      ? `${role}|${word.text}|${a.kana ?? ''}`
+      : null
+    const sibling = variantKey ? variantOrder.get(variantKey) : undefined
+    const isVariant = sibling !== undefined && !sibling.sources.has(word.source)
+    const order = isVariant ? sibling.order : (counts.get(role) ?? 0)
+    if (isVariant) sibling.sources.add(word.source)
+    else {
+      counts.set(role, order + 1)
+      if (variantKey && sibling === undefined)
+        variantOrder.set(variantKey, { order, sources: new Set([word.source]) })
+    }
     const labels = (marks.get(a.id) ?? []).map((m) => m.mark)
-    const imageUrl = words[a.word_id].imageUrl
+    const imageUrl = word.imageUrl
     return {
       wordId: a.word_id,
       role,

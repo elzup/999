@@ -69,3 +69,42 @@ describe('番号の文書', () => {
     })
   })
 })
+
+describe('出典だけ違う同じ語', () => {
+  // 表では別の語になるが、今の形では 1 つの欄。別の欄にすると 3 つを超えた分が slots から落ちる
+  const { tables: t } = convert({
+    tags: [
+      { docId: 't_cg', code: 'cg', title: 'コードギアス', short: '' },
+      { docId: 't_tr', code: 'tr', title: 'トリッカル', short: '' },
+    ],
+    words: [
+      word('w_k1', 'カレン', { sourceId: 't_cg' }),
+      word('w_a', '花蓮'),
+      word('w_b', '可憐'),
+      word('w_k2', 'カレン', { sourceId: 't_tr' }),
+    ],
+    symbols: [
+      {
+        docId: 'num:009',
+        kind: 'num',
+        extras: {},
+        links: [
+          { wordId: 'w_k1', role: 'person', order: 0, kana: 'かれん' },
+          { wordId: 'w_a', role: 'person', order: 1, kana: 'かれん' },
+          { wordId: 'w_b', role: 'person', order: 2, kana: 'かれん' },
+          { wordId: 'w_k2', role: 'person', order: 3, kana: 'かれん' },
+        ],
+      },
+    ],
+    imageSlots: [],
+  })
+  it('1 つの欄にまとまり、人の欄が 3 つに収まる', () => {
+    const { symbols, words } = toLegacySymbols(t)
+    const doc = toNumberDoc(
+      symbols.find((s) => s.id === 'num:009'),
+      words
+    )
+    expect(doc.slots.wh1.word).toBe('カレン#cg#tr')
+    expect(doc.slots.wh3.word).toBe('可憐')
+  })
+})
