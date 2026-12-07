@@ -1,16 +1,16 @@
-// 合意した ER (db5) の画面を、手元の Firestore エミュレータで動かすための API (開発用)。
+// 合意した ER の画面を、手元の Firestore エミュレータで動かすための API (開発用)。
 // 本番には読み書きしない。データは手元の書き出しを変換した tables.json を起動のたびに入れ直す
-//   1. (cd scripts/db5-dev && firebase emulators:start --only firestore --project demo-999)
-//   2. node scripts/db5-dev/server.ts            → http://127.0.0.1:8790
+//   1. (cd scripts/db-dev && firebase emulators:start --only firestore --project demo-999)
+//   2. node scripts/db-dev/server.ts            → http://127.0.0.1:8790
 //   3. nr dev:raw                                → http://localhost:5173/peg.html
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { handleV5Request } from '../../functions/v5-route.js'
-import * as ops from '../../src/db5/ops.js'
-import * as store from '../../src/db5/store.js'
-import * as view from '../../src/db5/view.js'
+import { handleDbRequest } from '../../functions/db-route.js'
+import * as ops from '../../src/db/ops.js'
+import * as store from '../../src/db/store.js'
+import * as view from '../../src/db/view.js'
 
 const PORT = 8790
 const MAX_BODY = 4096
@@ -29,7 +29,7 @@ if (!cleared.ok)
   throw new Error(`エミュレータを空にできない: ${cleared.status}`)
 const tables = JSON.parse(
   readFileSync(
-    new URL('../../.metarc/migration-v5/tables.json', import.meta.url),
+    new URL('../../.metarc/migration-tables/tables.json', import.meta.url),
     'utf8'
   )
 )
@@ -56,7 +56,7 @@ createServer(async (req, res) => {
       chunks.push(chunk)
     }
     const raw = Buffer.concat(chunks).toString('utf8')
-    const result = await handleV5Request({
+    const result = await handleDbRequest({
       method: req.method ?? 'GET',
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
@@ -71,5 +71,5 @@ createServer(async (req, res) => {
     send(500, { ok: false, error: 'server_error' })
   }
 }).listen(PORT, '127.0.0.1', () =>
-  console.log(`db5 dev API http://127.0.0.1:${PORT}`)
+  console.log(`db dev API http://127.0.0.1:${PORT}`)
 )

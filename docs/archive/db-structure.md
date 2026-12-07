@@ -172,7 +172,5 @@ ROLES / LINK_LABELS / ATTRS / WORD_LABELS は Firestore のコレクションで
 ## 写し・バックアップ・同期
 
 - **snapshots**: 開くたびに記号と語を全部 (約 3,500 回) 読まないための写し。中身は画面が読む旧の形。
-  保存のたびに同じ transaction で書き換える。毎晩も全件から作り直し、共有している語を変えたときのずれを直す
-- **毎晩のバックアップ** (Function `db4Check`、毎日 04:00): `meta/dbChange` が `meta/backupState` より新しい日だけ動く。
-  symbols / words / tags を GCS `anoz-memosupo-db-backup` の `nightly/<時刻>/` に JSON で書き、写しを作り直す
+  保存のたびに同じ transaction で書き換える。
 - **シート同期** (Function `sheetSync`、5 分おき): シートと DB を 3-way merge で揃える。基準と状態は `sync/sheetBase` / `sync/sheetState`

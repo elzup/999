@@ -187,16 +187,16 @@ export const api = onRequest(
         return
       }
 
-      // 合意した ER (db5) の読み書き
-      if (path.startsWith('/v5/')) {
+      // 合意した ER の読み書き
+      if (path.startsWith('/db/')) {
         const [{ db }, route, ops, store, view] = await Promise.all([
           loadFirestoreLib(),
-          import('./v5-route.js'),
-          import('./lib/db5/ops.js'),
-          import('./lib/db5/store.js'),
-          import('./lib/db5/view.js'),
+          import('./db-route.js'),
+          import('./lib/db/ops.js'),
+          import('./lib/db/store.js'),
+          import('./lib/db/view.js'),
         ])
-        const { status, payload } = await route.handleV5Request({
+        const { status, payload } = await route.handleDbRequest({
           method: req.method,
           path,
           query: req.query ?? {},
@@ -351,10 +351,10 @@ async function loadImageSlots() {
       import('./lib/images/slot-docs.js'),
       import('./lib/db4/word-image-write.js'),
     ])
-    // v5 では画像は語に付く。置き場の口だけを表の上に作る
-    const v5 = db.isV5 ? await import('./lib/db5/slot-store.js') : null
-    const slots = v5
-      ? v5.createV5SlotStore({ db: db.base })
+    // 画像は語に付く。置き場の口だけを表の上に作る
+    const tableSlots = db.isTables ? await import('./lib/db/slot-store.js') : null
+    const slots = tableSlots
+      ? tableSlots.createTableSlotStore({ db: db.base })
       : store.createSlotStore({
           col: db.raw.collection(docs.IMAGE_SLOTS),
           runTransaction: (fn) => db.raw.runTransaction(fn),
@@ -376,8 +376,8 @@ async function loadImageSlots() {
  * 失敗しても語の保存は巻き戻さない (画像が前の枠に残るだけ)
  */
 async function moveImageSlots({ num, before, after, carry }) {
-  // v5 では画像が語に付いて回る。位置の文書を書き直すと、別の語の画像を上書きしてしまう
-  if ((await loadFirestoreLib()).db.isV5) return
+  // 表では画像が語に付いて回る。位置の文書を書き直すと、別の語の画像を上書きしてしまう
+  if ((await loadFirestoreLib()).db.isTables) return
   const { slots } = await loadImageSlots()
   const moves = await import('./lib/images/slot-moves.js')
   const plan = moves.planSlotMoves(num, before, after, carry)

@@ -243,7 +243,7 @@ export async function prepareSlotViews(db, get, ids) {
     )
 }
 
-export function createV5SlotStore({ db }) {
+export function createTableSlotStore({ db }) {
   let docs = null
   let pulledAt = null
 

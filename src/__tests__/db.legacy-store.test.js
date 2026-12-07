@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { saveCard } from '../db4/cards.js'
 import { createDb4Reader } from '../db4/reader.js'
-import { checkTables } from '../db5/check.js'
-import { convert } from '../db5/convert.js'
-import { legacyStore } from '../db5/legacy-store.js'
-import { writeAll } from '../db5/store.js'
-import { fakeDb } from './db5.fake-firestore.js'
+import { checkTables } from '../db/check.js'
+import { convert } from '../db/convert.js'
+import { legacyStore } from '../db/legacy-store.js'
+import { writeAll } from '../db/store.js'
+import { fakeDb } from './db.fake-firestore.js'
 
 const word = (docId, text, extra = {}) => ({
   docId,

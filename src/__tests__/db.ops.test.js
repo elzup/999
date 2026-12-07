@@ -1,10 +1,10 @@
 // 新しい表の読み (pegView) と操作 (ops)
 import { describe, expect, it } from 'vitest'
-import { checkTables } from '../db5/check.js'
-import { CATEGORY_ROLES } from '../db5/model.js'
-import * as ops from '../db5/ops.js'
-import { applyChanges } from '../db5/tables.js'
-import { pegView } from '../db5/view.js'
+import { checkTables } from '../db/check.js'
+import { CATEGORY_ROLES } from '../db/model.js'
+import * as ops from '../db/ops.js'
+import { applyChanges } from '../db/tables.js'
+import { pegView } from '../db/view.js'
 
 const assignment = (id, category, word_id, extra = {}) => ({
   id,

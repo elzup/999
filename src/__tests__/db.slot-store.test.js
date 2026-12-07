@@ -1,10 +1,10 @@
 // 画像の置き場の口が合意した ER の表を通ること
 import { describe, expect, it } from 'vitest'
 import { applyImage } from '../images/slot-docs.js'
-import { convert } from '../db5/convert.js'
-import { createV5SlotStore, SLOT_VIEWS, slotViews } from '../db5/slot-store.js'
-import { writeAll } from '../db5/store.js'
-import { fakeDb } from './db5.fake-firestore.js'
+import { convert } from '../db/convert.js'
+import { createTableSlotStore, SLOT_VIEWS, slotViews } from '../db/slot-store.js'
+import { writeAll } from '../db/store.js'
+import { fakeDb } from './db.fake-firestore.js'
 
 const word = (docId, text) => ({ docId, text, labels: [] })
 const source = {
@@ -40,10 +40,10 @@ async function setup() {
   await writeAll(db, tables)
   for (const view of slotViews(tables, now))
     await db.collection(SLOT_VIEWS).doc(view.id).set(view)
-  return { db, slots: createV5SlotStore({ db }) }
+  return { db, slots: createTableSlotStore({ db }) }
 }
 
-describe('v5 の画像の置き場', () => {
+describe('表の上の画像の置き場', () => {
   it('今の位置の語の画像が置き場として読める', async () => {
     const { slots } = await setup()
     const docs = await slots.listSlots({ now })
@@ -67,7 +67,7 @@ describe('v5 の画像の置き場', () => {
     )
     const rows = [...db.data.get('word_images').values()]
     expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([['h2', 'current']])
-    const again = await createV5SlotStore({ db }).listSlots({ now })
+    const again = await createTableSlotStore({ db }).listSlots({ now })
     expect(again['009:w1'].image.url).toBe('u2')
     expect(again['009:w1'].history).toBeUndefined()
   })
@@ -110,7 +110,7 @@ describe('v5 の画像の置き場', () => {
   it('ロックと撮り直しの印が往復する', async () => {
     const { db, slots } = await setup()
     await slots.setMark({ id: '009', slot: 'w1', op: 'keep', on: true, now })
-    const again = await createV5SlotStore({ db }).listSlots({ now })
+    const again = await createTableSlotStore({ db }).listSlots({ now })
     expect(again['009:w1'].keep).toBe(true)
   })
 
@@ -136,7 +136,7 @@ describe('v5 の画像の置き場', () => {
       imageSlots: [],
     }
     await writeAll(db, convert(dated).tables)
-    const slots = createV5SlotStore({ db })
+    const slots = createTableSlotStore({ db })
     for (const id of ['1212', '1001']) {
       const result = await slots.update(id, 'w1', (doc) =>
         applyImage(doc, {
@@ -148,7 +148,7 @@ describe('v5 の画像の置き場', () => {
       )
       expect(result.error).toBeUndefined()
     }
-    const docs = await createV5SlotStore({ db }).listSlots({ now })
+    const docs = await createTableSlotStore({ db }).listSlots({ now })
     expect(docs['1212:w1']).toMatchObject({ image: { hash: 'h1212' } })
     expect(docs['1001:w1']).toMatchObject({ image: { hash: 'h1001' } })
   })

@@ -1,10 +1,10 @@
 // 今の保存の口が作った記号 → 新しい表への変更
 import { describe, expect, it } from 'vitest'
-import { checkTables } from '../db5/check.js'
-import { convert } from '../db5/convert.js'
-import { applyChanges } from '../db5/tables.js'
-import { toLegacySymbols } from '../db5/to-legacy.js'
-import { targetOf, writeBack } from '../db5/write-back.js'
+import { checkTables } from '../db/check.js'
+import { convert } from '../db/convert.js'
+import { applyChanges } from '../db/tables.js'
+import { toLegacySymbols } from '../db/to-legacy.js'
+import { targetOf, writeBack } from '../db/write-back.js'
 
 const word = (docId, text, extra = {}) => ({
   docId,

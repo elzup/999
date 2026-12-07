@@ -1,4 +1,4 @@
-// 毎晩の検査 (checkAll): 整合・形・旧と新の食い違いを数える
+// 全件の検査 (checkAll): 整合・形・旧と新の食い違いを数える
 import { describe, expect, it } from 'vitest'
 import { checkAll } from '../db4/check-all.js'
 import { fromLegacy } from '../db4/from-legacy.js'

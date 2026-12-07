@@ -6,7 +6,7 @@ import { migrationWordId } from '../db4/ids.js'
 import { byOrder } from './view.js'
 import { legacySymbolId } from './to-legacy.js'
 
-const V5_ROLE = { person: 'person', thing: 'object', action: 'action' }
+const TABLE_ROLE = { person: 'person', thing: 'object', action: 'action' }
 const OCTOBER_DATE = /^10(0[1-9]|[12]\d|3[01])$/
 const sha = (seed) => createHash('sha1').update(seed).digest('hex').slice(0, 12)
 
@@ -55,7 +55,7 @@ function wordRow(t, legacyWord, id, role) {
  */
 function resolveWord(t, link, legacyWords) {
   const known = t.words.find((w) => w.id === link.wordId)
-  const role = link.role === 'hex' ? known?.role : V5_ROLE[link.role]
+  const role = link.role === 'hex' ? known?.role : TABLE_ROLE[link.role]
   if (!role) throw new Error(`区分が決まらない: ${link.wordId}`)
   const id =
     known && known.role !== role

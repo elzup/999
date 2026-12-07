@@ -1,8 +1,8 @@
 // 合意した ER (.metarc/er/er-agreed.md) への変換
 import { describe, expect, it } from 'vitest'
-import { checkCoverage, checkTables } from '../db5/check.js'
-import { convert } from '../db5/convert.js'
-import { allPegs } from '../db5/model.js'
+import { checkCoverage, checkTables } from '../db/check.js'
+import { convert } from '../db/convert.js'
+import { allPegs } from '../db/model.js'
 
 const word = (docId, text, extra = {}) => ({
   docId,

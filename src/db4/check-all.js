@@ -14,7 +14,7 @@ export function driftedNums(numbers, symbols, words) {
     const symbol = symbolsById.get(`num:${doc.num}`)
     if (!symbol) return [doc.num]
     // 語が欠けた記号は旧の形に戻せず投げる。その違反は C1 として別に数えるので、ここでは食い違いに数えて先へ進む
-    // (投げたままだと毎晩の検査ごと落ち、何も報告されない)
+    // (投げたままだと検査ごと落ち、何も報告されない)
     try {
       const back = toNumberDoc(symbol, wordsById)
       const form = sheetFormOfDoc(doc)

@@ -1,6 +1,6 @@
-// 合意した ER (db5) の API。認証は呼ぶ側 (index.js) が済ませている。
-//   GET  /v5/pegs/:pegId?category=number  1 つの peg をカテゴリで見る
-//   POST /v5/ops  { op, ... }             操作 1 つ (src/db5/ops.js)
+// 合意した ER の API。認証は呼ぶ側 (index.js) が済ませている。
+//   GET  /db/pegs/:pegId?category=number  1 つの peg をカテゴリで見る
+//   POST /db/ops  { op, ... }             操作 1 つ (src/db/ops.js)
 // db は Firestore そのもの。lib = { ops, store, view } は呼ぶ側が渡す (テストは src から、Function は写しから)
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -101,7 +101,7 @@ const viewOf = (view, tables, peg, cat) => ({
   bookmarked: tables.bookmarks.some((b) => b.peg_id === peg),
 })
 
-export async function handleV5Request({
+export async function handleDbRequest({
   method,
   path,
   query,
@@ -110,7 +110,7 @@ export async function handleV5Request({
   now,
   lib,
 }) {
-  const viewMatch = path.match(/^\/v5\/pegs\/([^/]+)$/)
+  const viewMatch = path.match(/^\/db\/pegs\/([^/]+)$/)
   if (viewMatch) {
     if (method !== 'GET') return bad(405, 'method_not_allowed')
     const peg = pegId.safeParse(decodeURIComponent(viewMatch[1]))
@@ -123,7 +123,7 @@ export async function handleV5Request({
       view: viewOf(lib.view, tables, peg.data, cat.data),
     })
   }
-  if (path !== '/v5/ops') return bad(404, 'not_found')
+  if (path !== '/db/ops') return bad(404, 'not_found')
   if (method !== 'POST') return bad(405, 'method_not_allowed')
   const parsed = bodies.safeParse(body)
   if (!parsed.success) return bad(400, 'invalid_body')

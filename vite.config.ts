@@ -84,8 +84,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // 合意した ER の画面 (peg.html) は手元のエミュレータを使う (scripts/db5-dev)。/api より先に置く
-      '/api/v5': {
+      // 合意した ER の画面 (peg.html) は手元のエミュレータを使う (scripts/db-dev)。/api より先に置く
+      '/api/db': {
         target: 'http://127.0.0.1:8790',
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

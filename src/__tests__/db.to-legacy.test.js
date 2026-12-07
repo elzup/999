@@ -1,9 +1,9 @@
 // 新しい表 → 今の形 (画面と API が読む形)
 import { describe, expect, it } from 'vitest'
 import { toNumberDoc } from '../db4/to-legacy.js'
-import { convert } from '../db5/convert.js'
+import { convert } from '../db/convert.js'
 import { validateNumberDoc } from '../firestore/number-doc.js'
-import { legacySymbolId, toLegacySymbols } from '../db5/to-legacy.js'
+import { legacySymbolId, toLegacySymbols } from '../db/to-legacy.js'
 
 const word = (docId, text, extra = {}) => ({
   docId,

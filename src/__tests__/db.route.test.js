@@ -1,11 +1,11 @@
-// 合意した ER (db5) の API
+// 合意した ER の API
 import { describe, expect, it } from 'vitest'
-import { handleV5Request } from '../../functions/v5-route.js'
-import { convert } from '../db5/convert.js'
-import * as ops from '../db5/ops.js'
-import * as store from '../db5/store.js'
-import * as view from '../db5/view.js'
-import { fakeDb } from './db5.fake-firestore.js'
+import { handleDbRequest } from '../../functions/db-route.js'
+import { convert } from '../db/convert.js'
+import * as ops from '../db/ops.js'
+import * as store from '../db/store.js'
+import * as view from '../db/view.js'
+import { fakeDb } from './db.fake-firestore.js'
 
 const lib = { ops, store, view }
 const source = {
@@ -26,7 +26,7 @@ async function setup() {
   const db = fakeDb()
   await store.writeAll(db, convert(source).tables)
   const call = (method, path, extra = {}) =>
-    handleV5Request({
+    handleDbRequest({
       method,
       path,
       query: {},
@@ -36,18 +36,18 @@ async function setup() {
       lib,
       ...extra,
     })
-  const post = (body) => call('POST', '/v5/ops', { body })
+  const post = (body) => call('POST', '/db/ops', { body })
   const get = async (peg, category = 'number') =>
-    (await call('GET', `/v5/pegs/${peg}`, { query: { category } })).payload.view
+    (await call('GET', `/db/pegs/${peg}`, { query: { category } })).payload.view
   return { call, post, get }
 }
 
-describe('/v5', () => {
+describe('/db', () => {
   it('peg をカテゴリで読む。無い peg は 404、形の違うキーは 400', async () => {
     const { call, get } = await setup()
     expect((await get('dec:009', 'date')).source).toBe('number')
-    expect((await call('GET', '/v5/pegs/dec:9999')).status).toBe(404)
-    expect((await call('GET', '/v5/pegs/abc')).status).toBe(400)
+    expect((await call('GET', '/db/pegs/dec:9999')).status).toBe(404)
+    expect((await call('GET', '/db/pegs/abc')).status).toBe(400)
   })
 
   it('語を足し、別の peg へ移し、ブックマークする', async () => {

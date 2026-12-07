@@ -1,10 +1,10 @@
 // 新しい表を Firestore に置く口 (偽の Firestore で確かめる)
 import { describe, expect, it } from 'vitest'
-import { convert } from '../db5/convert.js'
-import * as ops from '../db5/ops.js'
-import { collectionOf, loadPegs, runOperation, writeAll } from '../db5/store.js'
-import { pegView } from '../db5/view.js'
-import { fakeDb } from './db5.fake-firestore.js'
+import { convert } from '../db/convert.js'
+import * as ops from '../db/ops.js'
+import { collectionOf, loadPegs, runOperation, writeAll } from '../db/store.js'
+import { pegView } from '../db/view.js'
+import { fakeDb } from './db.fake-firestore.js'
 
 const source = {
   tags: [],
@@ -20,7 +20,7 @@ const source = {
   imageSlots: [],
 }
 
-describe('db5 の store', () => {
+describe('表の store', () => {
   it('変換した表を書き、peg を読むと同じ中身になる', async () => {
     const db = fakeDb()
     await writeAll(db, convert(source).tables)
