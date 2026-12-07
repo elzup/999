@@ -819,8 +819,9 @@ function SlotCard({
         >
           ⠿
         </span>
+        {/* 枠の名前 (wh1 など) は出さず、人か物かだけ出す (順はカードの並びで分かる) */}
         <span class="nd-slot">
-          {row.slot}
+          {row.slot.startsWith('wm') ? '物' : '人'}
           {pending ? (
             <span class="nd-draft-tag">{isSaved ? '未保存' : '新規'}</span>
           ) : null}
