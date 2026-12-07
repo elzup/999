@@ -7010,6 +7010,10 @@ button.is-failed {
   padding: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
+.nd-menu-pop.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
 .nd-menu-side {
   display: flex;
   flex-direction: column;

@@ -5,7 +5,14 @@
 // 4 つの面 (シート / 編集画面 / 代表語コンソール / 画像コンソール) に散っていた
 // 操作を 1 番号ぶんの 1 画面に集める。読み書きは numbers/{num} だけを見る。
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'preact/hooks'
 import { headingOf, type ReadAs } from '../lib/dateKeys'
 import { Segmented } from './Segmented'
 import { fetchNumber, type PatchOp } from '../lib/numberApi'
@@ -1006,6 +1013,20 @@ type MenuItem = {
 }
 
 /** たまにしか使わない操作をまとめる «⋯»。外を押すか Esc で閉じる */
+/** 要素が見えている範囲: はみ出しを切る祖先と画面の重なり */
+function visibleRect(el: HTMLElement) {
+  let top = 0
+  let bottom = window.innerHeight
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p)
+    if (overflowY === 'visible') continue
+    const rect = p.getBoundingClientRect()
+    top = Math.max(top, rect.top)
+    bottom = Math.min(bottom, rect.bottom)
+  }
+  return { top, bottom }
+}
+
 function CardMenu({
   side,
   sideWhy,
@@ -1019,7 +1040,25 @@ function CardMenu({
   items: MenuItem[]
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  // 下に入りきらない (一番下のカード) ときは上に開く。見える範囲は、はみ出しを切る祖先 (一覧のスクロール) で決まる
+  const [isUp, setIsUp] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setIsUp(false)
+      return
+    }
+    const anchor = box.current
+    const menu = pop.current
+    if (!anchor || !menu) return
+    const view = visibleRect(anchor)
+    const at = anchor.getBoundingClientRect()
+    const height = menu.offsetHeight + 4
+    const below = view.bottom - at.bottom
+    const above = at.top - view.top
+    setIsUp(below < height && above > below)
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
     const close = (event: Event) => {
@@ -1053,7 +1092,7 @@ function CardMenu({
         ⋯
       </button>
       {isOpen ? (
-        <div class="nd-menu-pop" role="menu">
+        <div ref={pop} class={'nd-menu-pop' + (isUp ? ' up' : '')} role="menu">
           <div class="nd-menu-side">
             <Segmented
               ariaLabel="人か物か"
