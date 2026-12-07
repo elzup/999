@@ -349,7 +349,10 @@ export default function ImagePickerSheet({
   useEffect(() => {
     if (isStateReady) return
     let isAlive = true
+    // 読めなければ 1 度だけ取り直す。それでも駄目なら今の画像のまま使えるようにする
+    // (確定済みかは分からないので、検索で断られたら確定済みとして出す)
     fetchSlotState(token, id, slot, word)
+      .catch(() => fetchSlotState(token, id, slot, word))
       .then((state) => {
         if (!isAlive) return
         if (state.image) setCurrentImage(state.image)
@@ -359,6 +362,7 @@ export default function ImagePickerSheet({
       .catch((err) => {
         if (!isAlive) return
         showError('slot state', err)
+        setIsStateReady(true)
       })
     return () => {
       isAlive = false

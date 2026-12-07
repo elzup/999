@@ -158,7 +158,15 @@ async function call<T>(
     clearTimeout(timer)
     stop?.removeEventListener('abort', onStop)
   }
-  const data = await res.json().catch(() => null)
+  // 返事の読み途中で切れると json が読めない (モバイル回線で大きな state を読むとき)
+  const data = await res.json().catch(() => undefined)
+  if (res.ok && (data === undefined || data === null)) {
+    if (stop?.aborted) throw new StoppedError()
+    throw new ImageApiError(
+      '返事を読み切れませんでした (通信が途中で切れた)。もう一度試してください',
+      -1
+    )
+  }
   if (!res.ok) {
     throw new ImageApiError(
       data?.error || `失敗しました (${res.status})`,
@@ -172,11 +180,22 @@ async function call<T>(
 }
 
 /** 画像タブの状態。読めた画像はストアにも入れる (どの画面も同じ画像を出すため) */
-export const fetchImageState = async (token: string) => {
-  const state = await call<ImageState>('state', token)
-  wordIdBySlot = state.wordIds ?? {}
-  imageStore.getState().loadServer(state.images ?? {}, state.candidates ?? {})
-  return state
+let stateLoading: Promise<ImageState> | null = null
+
+/** 同時に読もうとしたら 1 本にまとめる (state は大きいので、起動時の読み込みとピッカーで二重に取らない) */
+export const fetchImageState = (token: string) => {
+  stateLoading ??= call<ImageState>('state', token)
+    .then((state) => {
+      wordIdBySlot = state.wordIds ?? {}
+      imageStore
+        .getState()
+        .loadServer(state.images ?? {}, state.candidates ?? {})
+      return state
+    })
+    .finally(() => {
+      stateLoading = null
+    })
+  return stateLoading
 }
 
 /** 撮り直しの印を付け外す。印の付いた枠は Mac の nr images:redo-flagged がまとめて取り直す */
