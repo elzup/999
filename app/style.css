@@ -6828,6 +6828,22 @@ button.is-failed {
 .rp-decade-bar .lv2 {
   background: var(--rep-lv2);
 }
+/* 十の位の未確定の割合。格のバーのすぐ上に、未確定の分だけ左から赤 */
+.rp-decade-unset {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 7px;
+  height: 2px;
+  display: flex;
+  border-radius: 1px;
+  overflow: hidden;
+}
+.rp-decade-unset i {
+  display: block;
+  height: 100%;
+  background: var(--rep-lv0);
+}
 /* 十の位の格の内訳 (D-0171)。語なしは地のまま、-1 だけは暗い赤 */
 .rp-decade-bar .is-empty {
   background: transparent;

@@ -505,6 +505,12 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
                   aria-label={`${hundred}${decade}0 へ (①② ${two} · ① だけ ${one} · 未確定 ${none} / ${total}。格の内訳: -1 だけ ${bad} · 語なし ${empty})`}
                 >
                   {decade}0
+                  {/* 未確定の割合 (左から赤)。格のバーの上に重ねずに 1 段上へ出す */}
+                  {none > 0 ? (
+                    <span class="rp-decade-unset" aria-hidden="true">
+                      <i style={{ width: `${(none / total) * 100}%` }} />
+                    </span>
+                  ) : null}
                   {/* 10 番号の格を良い順に並べた内訳 (D-5)。語なしは地の色、-1 だけは暗い赤 */}
                   <span class="rp-decade-bar" aria-hidden="true">
                     {decadeGrade.map((g, i) => (
