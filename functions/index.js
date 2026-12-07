@@ -201,7 +201,7 @@ export const api = onRequest(
           path,
           query: req.query ?? {},
           body: req.body || {},
-          db: db.raw,
+          db: db.base,
           now: new Date().toISOString(),
           lib: { ops, store, view },
         })
