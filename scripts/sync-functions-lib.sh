@@ -33,19 +33,18 @@ done
 
 # web 版の画像コンソール (console-route.js / index.js が読む)。印と、その場の取り直し (検索 → DL → webp → GCS)
 # targets / tag-variants / live-targets は /console/state に DB の最新の語を重ねるのに使う
-# slot-moves は番号の語を並べ替え・移動したときに画像を語に付いて回らせる (/numbers/:num の slots)
 # model は db4/notation.js が表記の分解に使う
 for name in model; do
   cp "$root/src/symbols/$name.js" "$lib/symbols/$name.js"
 done
 
-# DB 作り直し v4: numbers を書く transaction で symbols / words も書く (db.js → db4/write-layer.js。DB4_WRITE=on のときだけ)
-for name in roles ids notation items refs from-legacy integrity schema sync-number write-layer check-all to-legacy reader word-image word-image-write cards tag-codec marks snapshot merge-words; do
+# 旧形 (symbols / words / tags) の読み書きの層。表の上の見せかけ (src/db/legacy-store.js) を通して表に書く
+for name in roles ids notation items refs from-legacy integrity schema sync-number write-layer to-legacy reader cards tag-codec marks snapshot merge-words; do
   cp "$root/src/db4/$name.js" "$lib/db4/$name.js"
 done
 
-for name in slot-docs slot-store uploader fetch-one search ddg bing download process query \
-  targets tag-variants live-targets slot-moves; do
+for name in slot-docs uploader fetch-one search ddg bing download process query \
+  targets tag-variants live-targets; do
   cp "$root/src/images/$name.js" "$lib/images/$name.js"
 done
 

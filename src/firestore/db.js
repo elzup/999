@@ -16,28 +16,10 @@ import { legacyStore } from '../db/legacy-store.js'
 import { TAGS as DB4_TAGS } from '../db4/tag-codec.js'
 import {
   commitNumberWrite,
-  isDb4WriteOn,
   prepareNumberWrite,
   SYMBOLS as DB4_SYMBOLS,
   WORDS as DB4_WORDS,
 } from '../db4/write-layer.js'
-
-const NUMBERS = 'numbers'
-const BUNDLES = 'bundles'
-
-/**
- * 番号の文書をどこから読むか。
- * - numbers (既定): numbers を正本として読む
- * - symbols: 新しい形 (v4) を正本として読む (保存の競合検出も、表示の読みも)。numbers は同じ transaction で書く写し (DB 計画 P6・P7)。
- *   DB4_WRITE=on が要る
- * 新しい形への書き込みは NUMBERS_SOURCE と別に DB4_WRITE で決める (src/db4/write-layer.js)
- * 設定を変えたら `gcloud functions describe` で環境変数を確かめる (.env を消しても消えない)
- */
-export const numbersSource = () =>
-  process.env.NUMBERS_SOURCE === 'symbols' ? 'symbols' : 'numbers'
-
-/** DATA_SOURCE=tables なら symbols / words / tags を合意した ER の表から組み立てて読み書きする (src/db) */
-export const isDataTables = () => process.env.DATA_SOURCE === 'tables'
 
 /**
  * 認証情報を解決する。GOOGLE_SERVICE_ACCOUNT_PATH は画像アップロードと
@@ -98,22 +80,13 @@ function defaultProjectId() {
   }
 }
 
-export function connect({
-  projectId = defaultProjectId(),
-  source = numbersSource(),
-} = {}) {
+export function connect({ projectId = defaultProjectId() } = {}) {
   if (!projectId)
     throw new Error('project id が解決できない (.firebaserc を確認)')
   const base = openStore(projectId)
-  if (isDataTables() && source !== 'symbols') {
-    throw new Error('DATA_SOURCE=tables は NUMBERS_SOURCE=symbols と一緒に使う')
-  }
-  const store = isDataTables() ? legacyStore(base) : base
-  // 新しい形から読むなら、新しい形にも書いていないと古いものを読むことになる
-  if (source === 'symbols' && !isDb4WriteOn()) {
-    throw new Error('NUMBERS_SOURCE=symbols は DB4_WRITE=on と一緒に使う')
-  }
-  const symbols = source === 'symbols' ? createDb4Reader(store) : null
+  // symbols / words / tags は合意した ER の表から組み立てて読み書きする (src/db/legacy-store.js)
+  const store = legacyStore(base)
+  const symbols = createDb4Reader(store)
   // array-contains-any は 1 回 30 値まで (Firestore の上限)
   const ANY_LIMIT = 30
   const adminIo = (tx) => ({
@@ -172,8 +145,6 @@ export function connect({
     raw: store,
     /** 素の Firestore (表を直接読む口が使う) */
     base,
-    isTables: isDataTables(),
-    source,
 
     /** 新しい形だけを 1 transaction で読み書きする (カードの保存など)。fn(io) は write-layer の口を受け取る */
     runDb4Transaction: (fn) => store.runTransaction((tx) => fn(adminIo(tx))),
@@ -181,89 +152,34 @@ export function connect({
     async runTransaction(fn) {
       return store.runTransaction(async (tx) => {
         return fn({
-          // 保存の前の読み (競合検出) は正本から。symbols のときは新しい形が正本 (P7)、numbers はその写し
-          get: async (num) => {
-            if (symbols) return symbols.readInTransaction(tx, num)
-            const snap = await tx.get(store.collection(NUMBERS).doc(num))
-            return snap.exists ? snap.data() : undefined
+          // 保存の前の読み (競合検出)
+          get: (num) => symbols.readInTransaction(tx, num),
+          // 番号の文書 (旧 DB の形) は書かない。表へは mirror が書く
+          set: async () => {},
+          prepareMirror: (num, doc) =>
+            prepareNumberWrite(adminIo(tx), num, doc),
+          mirror: async (_num, doc, plan) => {
+            commitNumberWrite(adminIo(tx), plan, doc)
           },
-          // 新しい形が正本のときは旧 DB (numbers) に書かない (写しは廃止: D-0174)。新しい形は mirror が書く
-          set: async (num, doc) => {
-            if (symbols) return
-            tx.set(store.collection(NUMBERS).doc(num), doc)
-          },
-          // 新しい形 (v4) への書き込み。DB4_WRITE=on のときだけ (本番は P5 から on)
-          ...(isDb4WriteOn()
-            ? {
-                prepareMirror: (num, doc) =>
-                  prepareNumberWrite(adminIo(tx), num, doc),
-                mirror: async (_num, doc, plan) => {
-                  commitNumberWrite(adminIo(tx), plan, doc)
-                },
-              }
-            : {}),
         })
       })
     },
 
     /** 1 件だけ読む。書き込み前の現在値取得と統合ビューの表示に使う */
     async readNumber(num) {
-      if (symbols) return (await symbols.readNumbers([num]))[num]
-      const snap = await store.collection(NUMBERS).doc(num).get()
-      return snap.exists ? snap.data() : undefined
+      return (await symbols.readNumbers([num]))[num]
     },
 
     /** 指定した番号をまとめて読む。無い番号は結果に含めない */
     async readNumbers(nums) {
       if (!nums.length) return []
-      if (symbols) return Object.values(await symbols.readNumbers(nums))
-      const refs = nums.map((num) => store.collection(NUMBERS).doc(num))
-      const snaps = await store.getAll(...refs)
-      return snaps.filter((snap) => snap.exists).map((snap) => snap.data())
-    },
-
-    /** 既存の numbers を全部読む (同期・移行のプラン作成用) */
-    async readAllNumbers() {
-      if (symbols) return symbols.readChangedSince(null)
-      const snap = await store.collection(NUMBERS).get()
-      return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]))
+      return Object.values(await symbols.readNumbers(nums))
     },
 
     /** 番号 → 文書。iso が null なら全件、あれば updatedAt がそれより新しいものだけ */
-    async readChangedSince(iso) {
-      if (symbols) return symbols.readChangedSince(iso)
-      const numbers = store.collection(NUMBERS)
-      const query = iso ? numbers.where('updatedAt', '>', iso) : numbers
-      const snap = await query.get()
-      return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]))
-    },
+    readChangedSince: (iso) => symbols.readChangedSince(iso),
 
     /** 番号 → 文書。無い番号は含めない */
-    async readNumberMap(nums) {
-      if (symbols) return symbols.readNumbers(nums)
-      if (!nums.length) return {}
-      const refs = nums.map((num) => store.collection(NUMBERS).doc(num))
-      const snaps = await store.getAll(...refs)
-      return Object.fromEntries(
-        snaps
-          .filter((snap) => snap.exists)
-          .map((snap) => [snap.id, snap.data()])
-      )
-    },
-
-    async readChunk(id) {
-      const snap = await store.collection(BUNDLES).doc(id).get()
-      return snap.exists ? snap.data() : null
-    },
-
-    /** チャンクはサーバが作る派生物なのでそのまま置き換える */
-    async writeChunks(bundles) {
-      const batch = store.batch()
-      for (const bundle of bundles) {
-        batch.set(store.collection(BUNDLES).doc(bundle.id), bundle)
-      }
-      await batch.commit()
-      return bundles.length
-    },
+    readNumberMap: (nums) => symbols.readNumbers(nums),
   }
 }

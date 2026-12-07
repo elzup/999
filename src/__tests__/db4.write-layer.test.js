@@ -66,7 +66,7 @@ const save = (db, slots, expectedUpdatedAt) =>
     intent: ['slots', 'hito', 'mono'],
   })
 
-describe('writeNumber + 新しい形 (DB4_WRITE)', () => {
+describe('writeNumber + 新しい形', () => {
   it('保存すると記号と語ができ、形の検査を通る', async () => {
     const db = memoryDb()
     const r = await save(db, {

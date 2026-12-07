@@ -1,11 +1,7 @@
-// imageSlots を読み書きする口 (web 版 console の Function 用。spec:image-store 段階 4)。
-// Function のインスタンスが生きている間は全件をメモリに持ち、updatedAt が新しい文書だけ読み足す。
-// 画面は書くたびに確定・撮り直しの一覧を丸ごと受け取るので、毎回全件を読むと 1 操作で約 2200 回の読み取りになる。
-//
-// col は Firestore の CollectionReference、runTransaction は Firestore#runTransaction。
-// どちらも引数で受け取る (Firestore 無しでテストするため)。
+// console-route のテスト用の画像の置き場。本番の src/db/slot-store.js (createTableSlotStore) と同じ口を、
+// 枠ごとの文書 (043:w1) を持つ簡単なコレクションの上に作る。口の振る舞いだけを試すので表は使わない
 
-import { applyMark, slotDocId } from './slot-docs.js'
+import { applyMark, slotDocId } from '../../src/images/slot-docs.js'
 
 /** 端末やインスタンスの時計のずれを吸収する重なり。読み直しは無害 */
 const PULL_OVERLAP_MS = 5 * 60 * 1000

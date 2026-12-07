@@ -7,11 +7,6 @@ import {
 import { splitVariants as appSplitVariants } from '../../app/lib/tagVariants.ts'
 import { buildTargets, imageFieldsOf } from '../images/targets.js'
 import { tagImagesOf } from '../images/tag-images.js'
-import {
-  renameTagInKeys,
-  renameTagInManifest,
-  renameTagInSlotKey,
-} from '../tag-rename.js'
 
 const WORDS = [
   'ニーナ#ｺｰﾄﾞｷﾞｱｽ#res#meme',
@@ -79,38 +74,5 @@ describe('expandVariants', () => {
   it('parseSlot', () => {
     expect(parseSlot('w1_2#res')).toEqual({ base: 'w1_2', tag: 'res' })
     expect(parseSlot('P')).toEqual({ base: 'P', tag: null })
-  })
-})
-
-describe('タグの改名で画像のキーも変える', () => {
-  it('末尾のタグだけを置き換える', () => {
-    expect(renameTagInSlotKey('042:w1_2#スプラ', 'スプラ', 'splatoon')).toBe(
-      '042:w1_2#splatoon'
-    )
-    expect(renameTagInSlotKey('042:w1_2', 'スプラ', 'splatoon')).toBe(
-      '042:w1_2'
-    )
-    expect(renameTagInSlotKey('042:w1#xスプラ', 'スプラ', 'y')).toBe(
-      '042:w1#xスプラ'
-    )
-  })
-
-  it('置き換え先が既にあれば上書きしない', () => {
-    const { next, moved } = renameTagInKeys(
-      { '1:w1#a': 1, '1:w1#b': 2, '2:w1#a': 3 },
-      'a',
-      'b'
-    )
-    expect(next).toEqual({ '1:w1#a': 1, '1:w1#b': 2, '2:w1#b': 3 })
-    expect(moved).toEqual(['2:w1#a → 2:w1#b'])
-  })
-
-  it('manifest は番号ごとの枠のキー', () => {
-    const { next } = renameTagInManifest(
-      { 900: { w1: { url: 'x' }, 'w1_2#a': { url: 'y' } } },
-      'a',
-      'b'
-    )
-    expect(next).toEqual({ 900: { w1: { url: 'x' }, 'w1_2#b': { url: 'y' } } })
   })
 })

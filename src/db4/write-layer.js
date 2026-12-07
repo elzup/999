@@ -26,9 +26,6 @@ import { decodeWords, encodeWords, TAGS } from './tag-codec.js'
 export const SYMBOLS = 'symbols'
 export const WORDS = 'words'
 
-/** 新しい形にも書くか。P5 (本番に新しい形を作る) までは既定で書かない */
-export const isDb4WriteOn = () => process.env.DB4_WRITE === 'on'
-
 export class Db4WriteError extends Error {
   constructor(problems) {
     super(`新しい形に書けない: ${problems.slice(0, 5).join(' / ')}`)

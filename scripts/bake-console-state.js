@@ -5,14 +5,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildState } from '../console/server.js'
+import { buildState } from '../console/state.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const outDir = join(here, '..', 'functions', 'private')
 
 const state = buildState()
 // 候補の生データ (検索結果の URL 一式) は web の画面が使わないので焼かない。
-// 画像と印は Function が正本 (imageSlots) から重ねるので焼かない (spec:image-store)
+// 画像と印は Function が表から重ねるので焼かない
 const baked = { ...state, candidates: {}, images: {}, keep: {}, redo: {} }
 
 mkdirSync(outDir, { recursive: true })

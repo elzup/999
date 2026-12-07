@@ -1,7 +1,7 @@
 // web 版の画像コンソール (hosting の /console/) の経路 (D-0073)。
-//   GET  /console/state                      焼き込んだ対象一覧に、正本 imageSlots の画像・印を重ねて返す
+//   GET  /console/state                      焼き込んだ対象一覧に、表の画像・印を重ねて返す
 //   POST /console/keep {id,slot,on}          ロックの印
-//   POST /console/redo {id,slot,on}          撮り直しの印 (Mac の nr images:redo-flagged がまとめて取り直す)
+//   POST /console/redo {id,slot,on}          撮り直しの印
 //   POST /console/redo-now {id,slot}         その場で語から検索して取り直す (段階 5)
 //   POST /console/search-custom {id,slot,query}  検索ワードを指定して取り直す
 //   POST /console/recrop {id,slot,position?,rect?} 今の画像の元画像を寄せ方を決めて切り抜き直す
@@ -13,14 +13,13 @@
 //   POST /console/upload {id,slot,data}      端末の画像 (base64) を上げ、ピッカーの候補の先頭に足す (採用はしない)
 //                                       採用・切り抜きは検索の候補と同じく set-image / recrop で行う
 //
-// 取り直しの応答は Mac の console/server.js と同じ { ok, image } / { ok: false, error }。
-// 画面が同じ処理で受けられるようにするため。
+// 取り直しの応答は { ok, image } / { ok: false, error }。
 //
-// 画像と印の正本は Firestore imageSlots (spec:image-store, D-0084)。Mac の console と同じ文書を直接読み書きする。
+// 画像と印は表 (word_images / images / image_searches) にあり、word に付く。
 // state は nr deploy のときに手元の buildState() を functions/private/console-state.json に
 // 焼いたもの。語を含むので認証の後ろでだけ返す。使うのは対象 (targets / kinds) と表示用の名前だけ。
 //
-// slots は src/images/slot-store.js ({ listSlots, setMark, update })、docs は slot-docs.js
+// slots は src/db/slot-store.js ({ listSlots, setMark, update })、docs は slot-docs.js
 // ({ marksView, applyImage, applyChoices, findSlotImage, rejectedUrlsOf, slotDocId })、fetcher は画像の取得
 // ({ queryOf, bySearch, candidates, recrop, upload }) を
 // 引数で受け取る。Firestore・GCS・検索サイトにも、生成物の functions/lib にも頼らずにテストできるようにするため。
@@ -154,7 +153,7 @@ const baseSlotOf = (slot) => slot.split('#')[0]
  * 語にタグを足した・外した直後は、画面 (保存を待たずに分け直す) とここ (DB の写しから作る)
  * とで分け方が食い違うことがある (例: 画面は wh3#a / wh3#b、ここはまだ wh3 だけ)。
  * 元の枠 (wh3) に語がある限り、分けた枠・分ける前の枠のどちらの名前でも受け付ける。
- * 枠の名前は imageSlots の文書のキーになるだけなので、語の無い枠を作らなければよい
+ * 枠の名前は置き場のキーになるだけなので、語の無い枠を作らなければよい
  */
 function isValidTarget(state, body) {
   const target = findTarget(state, body)

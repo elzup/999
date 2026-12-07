@@ -121,7 +121,7 @@ export const api = onRequest(
 
       requireAuth(auth)
 
-      // web 版の画像コンソール (/console/)。画像と印は正本 imageSlots を直接読み書きする (spec:image-store)
+      // web 版の画像コンソール (/console/)。画像と印は表 (word_images / images / image_searches) を読み書きする
       if (path.startsWith('/console/')) {
         const result = await handleConsoleRequest({
           method: req.method,
@@ -259,15 +259,6 @@ export const api = onRequest(
       const numberMatch = path.match(/^\/numbers\/(\d{3}|1[0-2]\d{2})$/)
       if (numberMatch) {
         const { db, writes } = await loadFirestoreLib()
-        // 語の並べ替え・削除・移動は、画像 (imageSlots) を語に付いて回らせるため書く前の slots を覚える
-        const isSlots = req.method === 'PATCH' && req.body?.op === 'slots'
-        const before = isSlots
-          ? await handleNumbersRequest({
-              method: 'GET',
-              num: numberMatch[1],
-              db,
-            })
-          : null
         const { status, payload } = await handleNumbersRequest({
           method: req.method,
           num: numberMatch[1],
@@ -284,20 +275,6 @@ export const api = onRequest(
             num: numberMatch[1],
             db,
           })
-          // 即時反映が枠を詰め直すこともあるので、詰めた後の slots と突き合わせる
-          if (isSlots && before?.status === 200) {
-            await moveImageSlots({
-              num: numberMatch[1],
-              before: before.payload?.number?.slots ?? {},
-              after:
-                (latest.status === 200
-                  ? latest.payload?.number?.slots
-                  : payload?.number?.slots) ?? {},
-              carry: Array.isArray(req.body.carry) ? req.body.carry : [],
-            }).catch((error) =>
-              console.error('moveImageSlots', numberMatch[1], error)
-            )
-          }
           res
             .status(status)
             .json(latest.status === 200 ? latest.payload : payload)
@@ -341,54 +318,19 @@ export const api = onRequest(
 // 初期化コストを負わせないため、モジュールごと遅延させる
 let imageSlots = null
 
-// 画像の正本 (imageSlots)。インスタンスが生きている間は全件をメモリに持ち、更新分だけ読み足す
-// (slot-store.js)。numbers と違い writeNumber の不変条件は無いので、1 枠ずつ transaction で書く
+// 画像の置き場の口 (src/db/slot-store.js)。1 枠ずつ transaction で書く
 async function loadImageSlots() {
   if (!imageSlots) {
-    const [{ db }, store, docs, wordImage] = await Promise.all([
+    const [{ db }, docs, tableSlots] = await Promise.all([
       loadFirestoreLib(),
-      import('./lib/images/slot-store.js'),
       import('./lib/images/slot-docs.js'),
-      import('./lib/db4/word-image-write.js'),
+      import('./lib/db/slot-store.js'),
     ])
-    // 画像は語に付く。置き場の口だけを表の上に作る
-    const tableSlots = db.isTables
-      ? await import('./lib/db/slot-store.js')
-      : null
-    const slots = tableSlots
-      ? tableSlots.createTableSlotStore({ db: db.base })
-      : store.createSlotStore({
-          col: db.raw.collection(docs.IMAGE_SLOTS),
-          runTransaction: (fn) => db.raw.runTransaction(fn),
-          // 画像を確定したら語の画像も同じ transaction で書く (DB 計画 P8)
-          wordImage: {
-            prepare: (tx, id, slot) =>
-              wordImage.prepareWordImage(db.raw, tx, id, slot),
-            commit: (tx, plan, url) =>
-              wordImage.commitWordImage(db.raw, tx, plan, url),
-          },
-        })
+    // 画像は word に付く。置き場の口だけを表の上に作る
+    const slots = tableSlots.createTableSlotStore({ db: db.base })
     imageSlots = { slots, docs, fetcher: createImageFetcher() }
   }
   return imageSlots
-}
-
-/**
- * 番号の slots を書いた後に、画像の文書を語と同じ枠へ動かす (src/images/slot-moves.js)。
- * 失敗しても語の保存は巻き戻さない (画像が前の枠に残るだけ)
- */
-async function moveImageSlots({ num, before, after, carry }) {
-  // 表では画像が語に付いて回る。位置の文書を書き直すと、別の語の画像を上書きしてしまう
-  if ((await loadFirestoreLib()).db.isTables) return
-  const { slots } = await loadImageSlots()
-  const moves = await import('./lib/images/slot-moves.js')
-  const plan = moves.planSlotMoves(num, before, after, carry)
-  if (plan.length === 0) return
-  const now = new Date().toISOString()
-  const docs = await slots.listSlots({ now })
-  for (const write of moves.slotMoveWrites(num, plan, docs, now)) {
-    await slots.update(write.id, write.slot, () => ({ doc: write.doc }))
-  }
 }
 
 // 取り直し (検索 → DL → webp → GCS) の口。sharp を読むのは取り直しを叩いたときだけ。

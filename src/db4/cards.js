@@ -52,7 +52,7 @@ export async function readCards(store) {
 
 /**
  * カード 1 枚の欄を直す。今の値に patch を重ねて、番号と同じ保存の口 (語の ID の引き継ぎ・検査) を通す
- * @param runDb4Transaction db.js / rest.js の口 (fn(io) を 1 transaction で)
+ * @param runDb4Transaction db.js の口 (fn(io) を 1 transaction で)
  */
 export async function saveCard(runDb4Transaction, cardId, patch) {
   const match = String(cardId).match(CARD_ID_RE)

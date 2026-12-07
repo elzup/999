@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as docs from '../../src/images/slot-docs.js'
-import { createSlotStore } from '../../src/images/slot-store.js'
+import { createSlotStore } from './memory-slot-store.js'
 import { buildSearchWord } from '../../src/images/query.js'
 import { handleConsoleRequest } from '../console-route.js'
 import { withLiveNumberTargets } from '../../src/images/live-targets.js'
@@ -20,7 +20,7 @@ const state = {
 
 const img = (hash) => ({ url: `https://example.test/${hash}.webp`, hash })
 
-/** imageSlots だけを持つ Firestore のモック。読んだ回数も数える */
+/** 枠ごとの文書だけを持つ Firestore のモック。読んだ回数も数える */
 function fakeFirestore(initial) {
   const docs = { ...initial }
   const reads = { full: 0, since: 0 }
