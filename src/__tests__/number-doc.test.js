@@ -196,6 +196,19 @@ describe('firestore number document', () => {
         slots: { zzz: { word: '', kana: '', imageUrl: '' } },
       })
     ).toMatchObject({ error: 'unknown slot: zzz' })
+    // 人・物の枠の数に上限は無い (D-0264)。番号は 1 から
+    expect(
+      validateNumberDoc('051', {
+        ...base,
+        slots: { wh4: { word: 'x', kana: 'え', imageUrl: '' } },
+      })
+    ).toMatchObject({ ok: true })
+    expect(
+      validateNumberDoc('051', {
+        ...base,
+        slots: { wm0: { word: 'x', kana: 'え', imageUrl: '' } },
+      })
+    ).toMatchObject({ error: 'unknown slot: wm0' })
     expect(
       validateNumberDoc('051', { ...base, slots: { wh1: { word: 1 } } })
     ).toMatchObject({ error: 'slot wh1.word must be a string' })

@@ -10,13 +10,21 @@
 import { IMAGE_KINDS, buildTargets } from './targets.js'
 
 const WORD_KEYS = ['wh1', 'wh2', 'wh3', 'wm1', 'wm2', 'wm3']
+/** 4 つ目以降の枠 (wh4 / wm4 …。D-0264) */
+const EXTRA_KEY = /^w[hm][1-9]\d*$/
 
 /** 番号文書 (numbers/{num}) を words.tsv の 1 行と同じ形 ({num, wh1, wh1k, …}) にする */
 export function wordRowOf(num, doc) {
   const slots = doc?.slots ?? {}
+  const keys = [
+    ...WORD_KEYS,
+    ...Object.keys(slots).filter(
+      (key) => EXTRA_KEY.test(key) && !WORD_KEYS.includes(key)
+    ),
+  ]
   return Object.fromEntries([
     ['num', num],
-    ...WORD_KEYS.flatMap((key) => [
+    ...keys.flatMap((key) => [
       [key, slots[key]?.word ?? ''],
       [`${key}k`, slots[key]?.kana ?? ''],
     ]),

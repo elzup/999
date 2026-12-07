@@ -7,7 +7,6 @@ const SIDES = [
   { role: 'person', prefix: 'wh' },
   { role: 'thing', prefix: 'wm' },
 ]
-const SLOTS_PER_SIDE = 3
 
 /** 末尾の空だけ落として連結する (sheet-bisync の joinItems と同じ) */
 function joinItems(items) {
@@ -51,7 +50,8 @@ function sideOf(symbol, items, { role, prefix }, wordsById) {
     { length },
     (_, order) => own.find((i) => i.order === order)?.notation ?? ''
   )
-  const slots = Array.from({ length: SLOTS_PER_SIDE }, (_, order) => {
+  // 枠の数に上限は無い (D-0264)。並びの数だけ枠を作る
+  const slots = Array.from({ length }, (_, order) => {
     const item = own.find((i) => i.order === order)
     const kana = kanaOnly.find((k) => k.order === order)
     if (!item && !kana) return []

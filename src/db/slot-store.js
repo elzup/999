@@ -36,11 +36,19 @@ const pegIdsOfSlot = (id) => {
   return [pegIdOf('dec', key)]
 }
 
+/** 番号の 4 つ目以降の置き場は枠の名前のまま (wh4 / wm4 …。D-0264) */
+const NUMBER_PREFIX = { person: 'wh', thing: 'wm' }
+const numberSlotOf = (role, order) =>
+  NUMBER_SLOTS[role]?.[order] ??
+  (NUMBER_PREFIX[role] ? `${NUMBER_PREFIX[role]}${order + 1}` : undefined)
+
 /** 記号の結び付き → [{ slot, wordId }] (置き場のある位置だけ) */
 function positionsOf(symbol) {
-  const table = symbol.kind === 'card' ? CARD_SLOTS : NUMBER_SLOTS
+  const isCard = symbol.kind === 'card'
   return symbol.links.flatMap((link) => {
-    const slot = table[link.role]?.[link.order]
+    const slot = isCard
+      ? CARD_SLOTS[link.role]?.[link.order]
+      : numberSlotOf(link.role, link.order)
     return slot ? [{ slot, wordId: link.wordId }] : []
   })
 }

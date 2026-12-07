@@ -17,8 +17,19 @@ import { candidatesOf, slotCandidates } from './choice'
 import { rankeyOf } from './rankey'
 import { splitVariants, variantTag } from './tagVariants'
 
-/** 候補スロットの並び。rep-store の SLOT_ORDER と同じ */
-export const SLOT_ORDER = ['wh1', 'wh2', 'wh3', 'wm1', 'wm2', 'wm3'] as const
+/** 枠の名前。人 wh・物 wm の番号に上限は無い (D-0264) */
+const SLOT_KEY = /^w([hm])([1-9]\d*)$/
+
+/** 枠の名前を 人 → 物、それぞれ番号の順に並べる。枠でない名前は落とす */
+export function orderSlots(slots: Iterable<string>): string[] {
+  return [...slots]
+    .map((slot) => ({ slot, m: slot.match(SLOT_KEY) }))
+    .filter((x): x is { slot: string; m: RegExpMatchArray } => x.m !== null)
+    .sort(
+      (a, b) => a.m[1].localeCompare(b.m[1]) || Number(a.m[2]) - Number(b.m[2])
+    )
+    .map((x) => x.slot)
+}
 
 /** 主観評価の許容値。未評価はエントリを持たないことで表す */
 export const RATING_VALUES = [-1, 0, 1, 2] as const
@@ -89,27 +100,30 @@ export function repRankOf(doc: NumberDoc, slot: string): number {
   return repRankOfValue(doc, { k: value.kana, w: value.word })
 }
 
-/** 1 番号ぶんの表示行。語が入っているスロットだけを SLOT_ORDER 順に返す */
+/** 1 番号ぶんの表示行。語が入っているスロットだけを 人 → 物 の番号順に返す */
 export function slotRows(doc: NumberDoc): SlotRow[] {
-  return SLOT_ORDER.filter((slot) => doc.slots?.[slot]).map((slot) => {
-    const value = doc.slots![slot]!
-    return {
-      key: slot,
-      slot,
-      word: value.word,
-      kana: value.kana,
-      imageUrl: value.imageUrl,
-      imageStale: Boolean(
-        value.imageUrl &&
-          value.confirmedFor &&
-          nameOf(value.confirmedFor) !== nameOf(value.word)
-      ),
-      rankey: rankeyOf(value.kana, doc.num, value.word),
-      pt: doc.derived?.ptBySlot?.[slot],
-      rating: ratingOf(doc, slot),
-      repRank: repRankOf(doc, slot),
+  const slots = doc.slots ?? {}
+  return orderSlots(Object.keys(slots).filter((slot) => slots[slot])).map(
+    (slot) => {
+      const value = doc.slots![slot]!
+      return {
+        key: slot,
+        slot,
+        word: value.word,
+        kana: value.kana,
+        imageUrl: value.imageUrl,
+        imageStale: Boolean(
+          value.imageUrl &&
+            value.confirmedFor &&
+            nameOf(value.confirmedFor) !== nameOf(value.word)
+        ),
+        rankey: rankeyOf(value.kana, doc.num, value.word),
+        pt: doc.derived?.ptBySlot?.[slot],
+        rating: ratingOf(doc, slot),
+        repRank: repRankOf(doc, slot),
+      }
     }
-  })
+  )
 }
 
 /**
@@ -288,8 +302,8 @@ export function slotsFromRows(
     if (!word && !kana) continue
 
     const family: 'wh' | 'wm' = row.slot.startsWith('wm') ? 'wm' : 'wh'
+    // 枠の数に上限は無い (D-0264)
     groups[family] += 1
-    if (groups[family] > 3) continue // シートの枠は各 3 つまで
 
     const before = source.slots?.[row.slot]
     next[`${family}${groups[family]}`] = {
@@ -306,7 +320,7 @@ export function slotsFromRows(
 }
 
 /**
- * 1 枠の語を、反対の側 (人 ⇄ 物) の末尾へ移した slots。移す先が埋まっていれば null。
+ * 1 枠の語を、反対の側 (人 ⇄ 物) の末尾へ移した slots。移す語が無ければ null。
  * 語の欄 (画像・確定時点の語・タグ違いの画像) はそのまま運ぶ。代表と評価は値 (語 + よみ) で
  * 持っているので付いて回り、画像の置き場はサーバが語とよみを突き合わせて動かす
  */
@@ -323,7 +337,6 @@ export function switchSideSlots(
     source
   )
   const count = Object.keys(rest).filter((key) => key.startsWith(family)).length
-  if (count >= 3) return null
   const moved = slotsFromRows([target], source)
   const value = Object.values(moved)[0]
   return value ? { ...rest, [`${family}${count + 1}`]: value } : null
@@ -334,7 +347,7 @@ export function switchSideSlots(
  *
  * 保存済みスロットを走査するだけだと、«候補を追加» で作った新しいスロットの
  * draft がどこにも現れず、追加が効かないように見える (実際に踏んだ)。
- * draft にしか無いスロットも SLOT_ORDER の位置に混ぜる。
+ * draft にしか無いスロットも 人 → 物 の番号順の位置に混ぜる。
  */
 export function mergeDraftRows(
   saved: SlotRow[],
@@ -343,9 +356,7 @@ export function mergeDraftRows(
   const bySlot = new Map(saved.map((row) => [row.slot, row]))
   for (const [slot, draft] of Object.entries(drafts)) bySlot.set(slot, draft)
 
-  return SLOT_ORDER.filter((slot) => bySlot.has(slot)).map(
-    (slot) => bySlot.get(slot) as SlotRow
-  )
+  return orderSlots(bySlot.keys()).map((slot) => bySlot.get(slot) as SlotRow)
 }
 
 /**
@@ -369,7 +380,7 @@ export function changedSlots(
   doc: NumberDoc,
   drafts: Record<string, SlotRow>
 ): string[] {
-  return SLOT_ORDER.filter((slot) => {
+  return orderSlots(Object.keys(drafts)).filter((slot) => {
     const draft = drafts[slot]
     if (!draft) return false
     const saved = doc.slots?.[slot]
@@ -390,16 +401,14 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 export type SlotFamily = 'wh' | 'wm'
 
 /**
- * 人 (wh) / 物 (wm) の指定した側で次に使える枠。各 3 つまで、埋まっていれば null。
+ * 人 (wh) / 物 (wm) の指定した側で次に使える枠。数に上限は無い (D-0264)。
  * 件数 + 1 で名付けると wh1・wh3 だけ残っているときに wh3 と衝突するので、空いている番号を探す。
  */
-export function nextFreeSlot(
-  rows: SlotRow[],
-  family: SlotFamily
-): string | null {
+export function nextFreeSlot(rows: SlotRow[], family: SlotFamily): string {
   const used = new Set(rows.map((row) => row.slot))
-  const free = [1, 2, 3].find((i) => !used.has(`${family}${i}`))
-  return free === undefined ? null : `${family}${free}`
+  let index = 1
+  while (used.has(`${family}${index}`)) index++
+  return `${family}${index}`
 }
 
 export type DetailState = {
@@ -434,8 +443,6 @@ export function ratedCount(doc: NumberDoc): number {
 }
 
 export type { NumberDoc, Rating }
-
-const FAMILY_LABEL: Record<SlotFamily, string> = { wh: '人', wm: '物' }
 
 export type MovePlan =
   | {
@@ -481,12 +488,6 @@ export function planMove(
 
   const family: SlotFamily = row.slot.startsWith('wm') ? 'wm' : 'wh'
   const free = nextFreeSlot(slotRows(target), family)
-  if (!free) {
-    return {
-      ok: false,
-      error: `${target.num} の${FAMILY_LABEL[family]}の枠が埋まっています`,
-    }
-  }
 
   const targetSlots: Record<string, NumberSlot> = {
     ...target.slots,

@@ -3,7 +3,7 @@
 // 配信データは nr deploy のときに words.tsv から焼くので、アプリやシートで直した語は
 // 次の deploy まで一覧・詳細・テストに出なかった。/api/app/data が返す前にここで重ねる。
 //
-// 重ねるのは語・かな (6 スロット) と、そこから決まる人/物の一覧・スコアだけ。
+// 重ねるのは語・かな (先頭の 6 スロット) と、そこから決まる人/物の一覧 (4 つ目以降も入る)・スコアだけ。
 // 画像は枠の位置 (w1 / w2 ...) に付いていて語とは別の経路 (imageSlots) なので触らない。
 // ga (割当グラフ) と yomiUse は全体の集計なので deploy のときに作り直す。
 //
@@ -25,12 +25,20 @@ const slotOf = (doc, slot) => ({
   kana: text(doc?.slots?.[slot]?.kana),
 })
 
-/** 配信データにもう文書の語・かなが入っているか (入っていれば重ねない) */
+/**
+ * 配信データにもう文書の語・かなが入っているか (入っていれば重ねない)。
+ * 4 つ目以降の語 (wh4 …。D-0264) は人/物の一覧にだけ出るので、一覧も比べる
+ */
 export function isDocReflected(entry, doc) {
-  return SLOT_KEYS.every((slot) => {
-    const { word, kana } = slotOf(doc, slot)
-    return text(entry?.[slot]) === word && text(entry?.[`${slot}k`]) === kana
-  })
+  const form = sheetFormOfDoc(doc)
+  return (
+    text(entry?.hito) === text(form.hito) &&
+    text(entry?.mono) === text(form.mono) &&
+    SLOT_KEYS.every((slot) => {
+      const { word, kana } = slotOf(doc, slot)
+      return text(entry?.[slot]) === word && text(entry?.[`${slot}k`]) === kana
+    })
+  )
 }
 
 const isImageField = (key) => key.endsWith('Img')

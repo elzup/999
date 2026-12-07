@@ -44,9 +44,37 @@ const isDateId = (id) => isDateKey4(id)
 
 export const cardId = (card) => `${card.rank}${card.suit}`
 
+/** 4 つ目以降の枠 (wh4 / wm4 …)。数に上限は無く、枠の名前のまま持つ (D-0264) */
+const EXTRA_SLOT = /^w([hm])([1-9]\d*)$/
+const extraSlotsOf = (w) =>
+  Object.keys(w)
+    .map((key) => key.match(EXTRA_SLOT))
+    .filter((m) => m && Number(m[2]) > 3)
+    .sort((a, b) => a[1].localeCompare(b[1]) || Number(a[2]) - Number(b[2]))
+    .map((m) => m[0])
+
+/** 対象の枠の並び: 人 1〜3 → 人 4〜 → 物 1〜3 → 物 4〜 */
+function baseSlotsOf(target) {
+  const base = IMAGE_KINDS[target.kind].slots
+  if (target.kind === 'card') return base
+  const extras = extraSlotsOf(target)
+  return [
+    ...base.slice(0, 3),
+    ...extras.filter((s) => s.startsWith('wh')),
+    ...base.slice(3),
+    ...extras.filter((s) => s.startsWith('wm')),
+  ]
+}
+
 // 多候補スキーマ (wh1-3=人 / wm1-3=物) を console の枠に寄せる (1・2 番目は旧スロット名)
 export function wordTarget(kind, w) {
+  const extras = Object.fromEntries(
+    extraSlotsOf(w)
+      .filter((key) => w[key])
+      .map((key) => [key, w[key]])
+  )
   return {
+    ...extras,
     id: w.num,
     kind,
     w1: w.w1 || w.wh1,
@@ -70,7 +98,7 @@ export function cardTarget(card) {
   }
 }
 
-const hasAnyWord = (t) => IMAGE_KINDS[t.kind].slots.some((slot) => t[slot])
+const hasAnyWord = (t) => baseSlotsOf(t).some((slot) => t[slot])
 
 /**
  * 語のある対象だけを、番号 → 日付 → カードの順に並べる。
@@ -83,7 +111,7 @@ export function buildTargets({ words = [], dates = [], cards = [] }) {
     ...cards.map(cardTarget),
   ]
     .filter(hasAnyWord)
-    .map((t) => expandVariants(t, IMAGE_KINDS[t.kind].slots))
+    .map((t) => expandVariants(t, baseSlotsOf(t)))
 }
 
 /** manifest の 1 対象分 ({slot: {url}}) を配信データの画像列に写す */

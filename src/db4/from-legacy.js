@@ -1,8 +1,8 @@
 // 今の形 (numbers の文書・カード・FF) → v4 の { symbols, words }。移行で 1 回だけ使う。
 // spec: .metarc/db-design-v4.md / D-0163 (最初だけ自動で寄せる) / D-0164 (語の ID)
 //
-// 番号の語は «1〜3 番目 = 枠 (slots)、4 番目以降 = 一覧の文字列»。一覧の 1〜3 番目は読まない
-// (アプリの語編集は枠だけを書くので古いことがある。2026-11-26 の事故の原因: incident-symbols-switch)。
+// 番号の語は枠 (slots) だけから読む。枠の数に上限は無い (D-0264)。一覧の文字列 (hito / mono) は
+// 枠の写しで、アプリの語編集は枠だけを書くので古いことがある (2026-11-26 の事故: incident-symbols-switch)。
 
 import { migrationWordId, symbolIdOf } from './ids.js'
 import { parseItem } from './notation.js'
@@ -11,11 +11,10 @@ import { splitMarks, unionMarks } from './marks.js'
 import { roleFamily } from './roles.js'
 
 const SIDES = [
-  // field は旧の形の一覧の欄名 (hito / mono)。DB の role は person / thing (D-0175)
-  { role: 'person', prefix: 'wh', field: 'hito' },
-  { role: 'thing', prefix: 'wm', field: 'mono' },
+  // DB の role は person / thing (D-0175)
+  { role: 'person', prefix: 'wh' },
+  { role: 'thing', prefix: 'wm' },
 ]
-const SLOTS_PER_SIDE = 3
 const NUMBER_STRUCTURED = new Set([
   'num',
   'hito',
@@ -41,12 +40,6 @@ const groupBy = (list, keyOf) =>
 
 const text = (value) =>
   value === null || value === undefined ? '' : String(value).trim()
-const itemsOfList = (list) =>
-  text(list) === ''
-    ? []
-    : text(list)
-        .split(',')
-        .map((item) => item.trim())
 
 /** 1 項目 → 結び付きの下書き (出典ごと)。値 (kana など) は先頭の部品にだけ載せる */
 function draftLinks(raw, role, order, values = {}) {
@@ -71,12 +64,15 @@ function slotExtrasOf(slot, withImage = false) {
   return Object.keys(extras).length ? { slotExtras: extras } : {}
 }
 
-function numberSideLinks(doc, { role, prefix, field }) {
-  // 枠は詰めて読む (sheet-bisync の packGroup と同じ)。本番の中抜けは 0 件 (2026-11-26)
-  const filled = Array.from(
-    { length: SLOTS_PER_SIDE },
-    (_, i) => doc.slots?.[`${prefix}${i + 1}`]
-  ).filter((slot) => text(slot?.word) !== '' || text(slot?.kana) !== '')
+function numberSideLinks(doc, { role, prefix }) {
+  // 枠は数の上限なく (D-0264)、番号の順に詰めて読む (sheet-bisync の packGroup と同じ)
+  const pattern = new RegExp(`^${prefix}([1-9]\\d*)$`)
+  const filled = Object.keys(doc.slots ?? {})
+    .map((key) => key.match(pattern))
+    .filter(Boolean)
+    .sort((a, b) => Number(a[1]) - Number(b[1]))
+    .map((m) => doc.slots[m[0]])
+    .filter((slot) => text(slot?.word) !== '' || text(slot?.kana) !== '')
   const slotLinks = filled.flatMap((slot, order) =>
     draftLinks(slot.word, role, order, {
       kana: text(slot.kana),
@@ -89,10 +85,9 @@ function numberSideLinks(doc, { role, prefix, field }) {
       ? [{ role, order, kana: text(slot.kana), ...slotExtrasOf(slot, true) }]
       : []
   )
-  const listLinks = itemsOfList(doc[field])
-    .slice(SLOTS_PER_SIDE)
-    .flatMap((raw, i) => draftLinks(raw, role, SLOTS_PER_SIDE + i))
-  return { links: [...slotLinks, ...listLinks], kanaOnly }
+  // 一覧 (hito / mono) は枠から作る写しなので読まない。保存では前の一覧が残っていて、
+  // 読むと消した語が戻ってくる
+  return { links: slotLinks, kanaOnly }
 }
 
 function numberDraft(doc) {

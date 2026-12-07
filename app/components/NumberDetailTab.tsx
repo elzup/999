@@ -370,10 +370,6 @@ export default function NumberDetailTab({
   const addRow = useCallback(
     (family: SlotFamily) => {
       const slot = nextFreeSlot(rows, family)
-      if (!slot) {
-        setNote({ status: '空き枠がありません (各 3 つまで)' })
-        return
-      }
       setDrafts((prev) => ({
         ...prev,
         [slot]: {
@@ -645,18 +641,10 @@ export default function NumberDetailTab({
           {/* 追加と保存を 1 行にまとめる。未保存バーを別の行で出し入れすると、
               dock の高さが変わって画面全体が上下に揺れる */}
           <div class="nd-editrow">
-            <button
-              class="nd-add"
-              onClick={() => addRow('wh')}
-              disabled={!nextFreeSlot(rows, 'wh')}
-            >
+            <button class="nd-add" onClick={() => addRow('wh')}>
               ＋ 人
             </button>
-            <button
-              class="nd-add"
-              onClick={() => addRow('wm')}
-              disabled={!nextFreeSlot(rows, 'wm')}
-            >
+            <button class="nd-add" onClick={() => addRow('wm')}>
               ＋ 物
             </button>
             {dirty ? (

@@ -50,7 +50,7 @@ const doc: NumberDoc = {
 }
 
 describe('slotRows', () => {
-  it('語のあるスロットだけを SLOT_ORDER 順に出す (REQ-NDV-001)', () => {
+  it('語のあるスロットだけを 人 → 物 の番号順に出す (REQ-NDV-001)', () => {
     expect(slotRows(doc).map((row) => row.slot)).toEqual(['wh1', 'wh2', 'wm1'])
   })
 
@@ -269,7 +269,7 @@ describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
     expect(merged[0].word).toBe('鯉のぼり')
   })
 
-  it('人 / 物 それぞれ空いている番号を返す。埋まったら null', () => {
+  it('人 / 物 それぞれ空いている番号を返す。数に上限は無い (D-0264)', () => {
     expect(nextFreeSlot(slotRows(doc), 'wm')).not.toBeNull()
 
     const full = {
@@ -281,7 +281,7 @@ describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
         ])
       ),
     }
-    expect(nextFreeSlot(slotRows(full), 'wh')).toBeNull()
+    expect(nextFreeSlot(slotRows(full), 'wh')).toBe('wh4')
     expect(nextFreeSlot(slotRows(full), 'wm')).toBe('wm3')
 
     const packed = {
@@ -293,7 +293,28 @@ describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
         ])
       ),
     }
-    expect(nextFreeSlot(slotRows(packed), 'wm')).toBeNull()
+    expect(nextFreeSlot(slotRows(packed), 'wm')).toBe('wm4')
+  })
+
+  it('4 つ目以降の枠も 人 → 物、番号の順に並べる', () => {
+    const many = {
+      ...doc,
+      slots: Object.fromEntries(
+        ['wm1', 'wh10', 'wh2', 'wh1', 'wm4', 'wh4', 'wh3'].map((slot) => [
+          slot,
+          { word: slot, kana: 'えっくす' },
+        ])
+      ),
+    }
+    expect(slotRows(many).map((row) => row.slot)).toEqual([
+      'wh1',
+      'wh2',
+      'wh3',
+      'wh4',
+      'wh10',
+      'wm1',
+      'wm4',
+    ])
   })
 
   it('歯抜けの番号を埋める (件数 + 1 だと既存と衝突する)', () => {
@@ -519,18 +540,6 @@ describe('planMove', () => {
 
   it.each([
     [
-      '枠が埋まっている',
-      {
-        num: '510',
-        slots: {
-          wh1: { word: 'a', kana: 'a' },
-          wh2: { word: 'b', kana: 'b' },
-          wh3: { word: 'c', kana: 'c' },
-        },
-      },
-      '510 の人の枠が埋まっています',
-    ],
-    [
       '同じ語がある',
       { num: '510', slots: { wm2: { word: '鯉', kana: 'こい' } } },
       '510 に同じ語があります',
@@ -654,7 +663,7 @@ describe('switchSideSlots (人 ⇄ 物)', () => {
     })
   })
 
-  it('反対の側が 3 つ埋まっていれば移さない', () => {
+  it('反対の側が 3 つ埋まっていても 4 つ目に移す (D-0264)', () => {
     const full = {
       num: '100',
       slots: {
@@ -663,7 +672,11 @@ describe('switchSideSlots (人 ⇄ 物)', () => {
         wm3: { word: 'c', kana: 'c', imageUrl: '' },
       },
     }
-    expect(switchSideSlots(slotRows(full), full, 'wh1')).toBeNull()
+    expect(switchSideSlots(slotRows(full), full, 'wh1')?.wm4).toEqual({
+      word: 'トマス',
+      kana: 'とます',
+      imageUrl: 'u1',
+    })
   })
 })
 

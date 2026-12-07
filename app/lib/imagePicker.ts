@@ -73,7 +73,9 @@ export const IMAGE_SLOT_OF: Record<string, string> = {
 export function appSlotOf(imageSlot: string): string | null {
   const base = imageSlot.split('#')[0]
   const hit = Object.entries(IMAGE_SLOT_OF).find(([, image]) => image === base)
-  return hit ? hit[0] : null
+  if (hit) return hit[0]
+  // 4 つ目以降の枠 (wh4 / wm4 …) は画像データでも同じ名前 (D-0264)
+  return /^w[hm][1-9]\d*$/.test(base) ? base : null
 }
 
 /** 画像の枠名。タグ違いで分けた語は «旧スロット#タグ» (D-0041) */
