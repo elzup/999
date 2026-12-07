@@ -36,7 +36,7 @@ const BUNDLES = 'bundles'
 export const numbersSource = () =>
   process.env.NUMBERS_SOURCE === 'symbols' ? 'symbols' : 'numbers'
 
-/** DATA_SOURCE=v5 なら symbols / words / tags を v5_ の表から組み立てて読み書きする (src/db5) */
+/** DATA_SOURCE=v5 なら symbols / words / tags を 合意した ER の表から組み立てて読み書きする (src/db5) */
 export const isDataV5 = () => process.env.DATA_SOURCE === 'v5'
 
 /**
@@ -170,7 +170,7 @@ export function connect({
 
   return {
     raw: store,
-    /** 素の Firestore (v5_ の表を直接読む口が使う) */
+    /** 素の Firestore (表を直接読む口が使う) */
     base,
     isV5: isDataV5(),
     source,

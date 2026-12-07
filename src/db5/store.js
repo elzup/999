@@ -1,11 +1,10 @@
 // 新しい表を Firestore に置く口。表 1 つ = コレクション 1 つ、行 1 つ = 文書 1 つ。
-// 移行の間は v5_ を付けて今のコレクションと並べる (今の形は書き換えない)
+// コレクション名は表の名前そのまま (words / assignments …)
 //
 // db は Admin SDK の Firestore (テストでは同じ口の偽物)
 import { applyChanges, KEYS, rowKey } from './tables.js'
 
-export const PREFIX = 'v5_'
-export const collectionOf = (table) => PREFIX + table
+export const collectionOf = (table) => table
 // Firestore の 1 回の書き込みは 500 件まで
 const BATCH = 400
 // 'in' 条件は 1 回 30 値まで

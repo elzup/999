@@ -1,4 +1,4 @@
-// 画像の置き場の口が v5_ の表を通ること
+// 画像の置き場の口が合意した ER の表を通ること
 import { describe, expect, it } from 'vitest'
 import { applyImage } from '../images/slot-docs.js'
 import { convert } from '../db5/convert.js'
@@ -65,7 +65,7 @@ describe('v5 の画像の置き場', () => {
         now,
       })
     )
-    const rows = [...db.data.get('v5_word_images').values()]
+    const rows = [...db.data.get('word_images').values()]
     expect(rows.map((r) => [r.image_hash, r.state]).sort()).toEqual([['h2', 'current']])
     const again = await createV5SlotStore({ db }).listSlots({ now })
     expect(again['009:w1'].image.url).toBe('u2')
@@ -87,7 +87,7 @@ describe('v5 の画像の置き場', () => {
         }),
       { wordId: 'w_kkkkkkkkkk' }
     )
-    const rows = [...db.data.get('v5_word_images').values()]
+    const rows = [...db.data.get('word_images').values()]
     expect(
       rows.map((r) => [r.word_id, r.image_hash, r.state]).sort()
     ).toEqual([

@@ -1,4 +1,4 @@
-// 画像の置き場 (043:w1) の口を v5_ の表の上に作る。src/images/slot-store.js と同じ口。
+// 画像の置き場 (043:w1) の口を 合意した ER の表の上に作る。src/images/slot-store.js と同じ口。
 // 画像は語に付くので、置き場の位置は «今その位置に出ている語» に読み替える。語を動かしても画像は付いて回る
 import { isDateKey4 } from '../date-keys.js'
 import { applyMark, slotDocId } from '../images/slot-docs.js'
@@ -8,7 +8,7 @@ import { applyChanges, rowKey } from './tables.js'
 import { toLegacySymbols } from './to-legacy.js'
 
 /** 番号・カード 1 つ = 1 文書の写し。一覧はこれだけを読む (多くて 1,100 回ほど) */
-export const SLOT_VIEWS = 'v5_slot_views'
+export const SLOT_VIEWS = 'slot_views'
 /** 端末やインスタンスの時計のずれを吸収する重なり。読み直しは無害 */
 const PULL_OVERLAP_MS = 5 * 60 * 1000
 

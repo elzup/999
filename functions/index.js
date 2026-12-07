@@ -187,7 +187,7 @@ export const api = onRequest(
         return
       }
 
-      // 合意した ER (db5) の読み書き。移行して読み先を切り替えるまでは v5_ が空なので 404 になる
+      // 合意した ER (db5) の読み書き
       if (path.startsWith('/v5/')) {
         const [{ db }, route, ops, store, view] = await Promise.all([
           loadFirestoreLib(),
@@ -351,7 +351,7 @@ async function loadImageSlots() {
       import('./lib/images/slot-docs.js'),
       import('./lib/db4/word-image-write.js'),
     ])
-    // v5 では画像は語に付く。置き場の口だけを v5_ の表の上に作る
+    // v5 では画像は語に付く。置き場の口だけを表の上に作る
     const v5 = db.isV5 ? await import('./lib/db5/slot-store.js') : null
     const slots = v5
       ? v5.createV5SlotStore({ db: db.base })

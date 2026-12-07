@@ -1,4 +1,4 @@
-// 今のコードの読み書きが、そのまま v5_ の表を通ること
+// 今のコードの読み書きが、そのまま合意した ER の表を通ること
 import { describe, expect, it } from 'vitest'
 import { saveCard } from '../db4/cards.js'
 import { createDb4Reader } from '../db4/reader.js'
@@ -68,7 +68,7 @@ describe('書き', () => {
         ],
       })
     })
-    const rows = (name) => [...db.data.get(`v5_${name}`).values()]
+    const rows = (name) => [...db.data.get(name).values()]
     expect(rows('words').find((w) => w.id === 'w_new')).toMatchObject({
       role: 'object',
       work_id: null,
@@ -127,8 +127,8 @@ describe('カード', () => {
     imageSlots: [],
   }
   const actionsOf = (db) => {
-    const words = [...db.data.get('v5_words').values()]
-    return [...db.data.get('v5_assignments').values()]
+    const words = [...db.data.get('words').values()]
+    return [...db.data.get('assignments').values()]
       .map((a) => words.find((w) => w.id === a.word_id))
       .filter((w) => w.role === 'action')
       .map((w) => w.text)

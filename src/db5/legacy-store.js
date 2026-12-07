@@ -1,4 +1,4 @@
-// 今のコードが読み書きする symbols / words / tags を、v5_ の表から組み立てて見せる口。
+// 今のコードが読み書きする symbols / words / tags を、合意した ER の表から組み立てて見せる口。
 // Firestore のうち、使っている操作 (doc / getAll / where / transaction) だけを持つ。
 // 書き込みは transaction の終わりにまとめて表の行にする (記号と語は組で見ないと区分が決まらないため)
 import {
@@ -209,7 +209,7 @@ const virtualQuery = (name, filter) => ({
 })
 
 /**
- * @param db  Admin SDK の Firestore (v5_ の表がある)
+ * @param db  Admin SDK の Firestore (合意した ER の表がある)
  * @param now 書き込み時刻を返す関数
  */
 export function legacyStore(db, { now = () => new Date().toISOString() } = {}) {
