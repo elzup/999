@@ -41,7 +41,7 @@ type Props = {
 
 const GROUP_LABEL: Record<string, string> = { up: 'up', down: 'down' }
 
-function MapTileView({
+export function MapTileView({
   tile,
   selected,
   onSelect,

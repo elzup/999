@@ -8,7 +8,9 @@ import Screen, { DockBar, DockRow } from './Screen'
 import { getLastD3Answers } from './D3CheckTest'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
-import { classifyXY, type GroupKey } from '../lib/yearMap'
+import { classifyXY, tileFromNum, type GroupKey } from '../lib/yearMap'
+import { useRepSlots } from '../lib/useRepSlots'
+import { MapTileView } from './MapView'
 
 type Props = {
   numbers: NumberEntry[]
@@ -57,10 +59,54 @@ function markCls(d: number, z: number): string {
   return d === z ? ' mark-eq' : ''
 }
 
+const IMAGES_KEY = 'd3Tab.images'
+
+/**
+ * 画像のマス。絵は年マップと同じ 0XY の代表①。
+ * 代表①は 000〜099 の番号を読むので、画像を出すときだけ (この部品が出たときだけ) 読む
+ */
+function ImageTiles({
+  numbers,
+  selected,
+  onSelect,
+  render,
+}: {
+  numbers: NumberEntry[]
+  selected: string | null
+  onSelect: (xyz: string) => void
+  render: (renderOne: (xyz: string) => h.JSX.Element) => h.JSX.Element
+}) {
+  const { slots, status } = useRepSlots(0, numbers)
+  const byNum = useMemo(
+    () => new Map(numbers.map((entry) => [entry.num, entry])),
+    [numbers]
+  )
+  return render((xyz) => {
+    const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots)
+    return (
+      <div key={xyz} class="d3-img-cell">
+        <MapTileView
+          tile={tile}
+          selected={selected === xyz}
+          onSelect={() => onSelect(xyz)}
+          rep={status[tile.num]}
+        />
+      </div>
+    )
+  })
+}
+
 function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
   const [revealed, setRevealed] = useState<RevealState>({})
   const { selected, select: setSelected } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
+  const [showImages, setShowImages] = useState(
+    () => localStorage.getItem(IMAGES_KEY) === '1'
+  )
+  const changeShowImages = (on: boolean) => {
+    setShowImages(on)
+    localStorage.setItem(IMAGES_KEY, on ? '1' : '0')
+  }
   // 記録はテストタブで付ける。ここでは前回・最高を見出しに出すだけ
   const [records] = useState(loadD3Records)
   const [lastAnswers] = useState(getLastD3Answers)
@@ -187,62 +233,75 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
       </DetailSheet>
     ) : null
 
+  // 数字のセルと画像のマスで同じ並びを使う
+  const views = (renderOne: (xyz: string) => h.JSX.Element) =>
+    viewMode === 'seq' ? (
+      <div class="d3-grid grid-up" style={{ '--cols': 10, '--gap': '3px' }}>
+        {D3_LIST.map((xyz) => renderOne(xyz))}
+      </div>
+    ) : (
+      <div class="stack-up" style={{ '--stack-gap': '8px' }}>
+        {Z_GROUPS.map(([group, items]) => {
+          const pairs: string[][] = []
+          for (let i = 0; i < items.length; i += 2) {
+            pairs.push(items.slice(i, i + 2))
+          }
+          const edge = EDGE[group]
+          return (
+            <section
+              key={group}
+              class="d3-z-section stack-up"
+              style={{
+                '--c': edge?.color ?? DIGIT_COLORS[Number(group)],
+                '--stack-gap': '6px',
+              }}
+            >
+              <div class="d3-z-label">
+                <span style={{ color: 'var(--c)' }}>{group}</span>
+                <span style={{ color: 'var(--text2)', marginLeft: '4px' }}>
+                  {edge?.rule ?? Z_KANA[group]}
+                </span>
+                <span
+                  style={{
+                    color: 'var(--text2)',
+                    marginLeft: '4px',
+                    fontSize: '11px',
+                  }}
+                >
+                  ({items.length})
+                </span>
+              </div>
+              <div class="d3-pairs">
+                {pairs.map((pair, pi) => (
+                  <div key={pi} class="d3-pair">
+                    {renderOne(pair[0])}
+                    {pair[1] ? (
+                      <>
+                        <div class="d3-pair-sep" />
+                        {renderOne(pair[1])}
+                      </>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+    )
+
   // グリッドは下端 (親指側) から、凡例はその上
   const main = (
     <div class="stack-up" style={{ '--stack-gap': '6px' }}>
-      {viewMode === 'seq' ? (
-        <div class="d3-grid grid-up" style={{ '--cols': 10, '--gap': '3px' }}>
-          {D3_LIST.map((xyz) => renderCell(xyz))}
-        </div>
+      {showImages ? (
+        <ImageTiles
+          numbers={numbers}
+          selected={selected}
+          onSelect={setSelected}
+          render={views}
+        />
       ) : (
-        <div class="stack-up" style={{ '--stack-gap': '8px' }}>
-          {Z_GROUPS.map(([group, items]) => {
-            const pairs: string[][] = []
-            for (let i = 0; i < items.length; i += 2) {
-              pairs.push(items.slice(i, i + 2))
-            }
-            const edge = EDGE[group]
-            return (
-              <section
-                key={group}
-                class="d3-z-section stack-up"
-                style={{
-                  '--c': edge?.color ?? DIGIT_COLORS[Number(group)],
-                  '--stack-gap': '6px',
-                }}
-              >
-                <div class="d3-z-label">
-                  <span style={{ color: 'var(--c)' }}>{group}</span>
-                  <span style={{ color: 'var(--text2)', marginLeft: '4px' }}>
-                    {edge?.rule ?? Z_KANA[group]}
-                  </span>
-                  <span
-                    style={{
-                      color: 'var(--text2)',
-                      marginLeft: '4px',
-                      fontSize: '11px',
-                    }}
-                  >
-                    ({items.length})
-                  </span>
-                </div>
-                <div class="d3-pairs">
-                  {pairs.map((pair, pi) => (
-                    <div key={pi} class="d3-pair">
-                      {renderCell(pair[0])}
-                      {pair[1] ? (
-                        <>
-                          <div class="d3-pair-sep" />
-                          {renderCell(pair[1])}
-                        </>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )
-          })}
-        </div>
+        views(renderCell)
       )}
       <div class="d3-mark-legend">
         <span>
@@ -267,6 +326,12 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
           onClick={() => setViewMode('seq')}
         >
           数字順
+        </button>
+        <button
+          class={'d2-mode-btn' + (showImages ? ' active' : '')}
+          onClick={() => changeShowImages(!showImages)}
+        >
+          画像
         </button>
         <button class="d2-mode-btn" onClick={revealAll}>
           全表示

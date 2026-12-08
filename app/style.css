@@ -1433,6 +1433,18 @@ body {
   min-width: 38px;
   min-height: 30px;
 }
+/* 画像のマス (年マップの .ymap-tile を入れる)。ペアの中では数字のセルと同じ幅、数字順の表では列の幅の正方形 */
+.d3-img-cell {
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.d3-grid .d3-img-cell {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
 /* D3 digit-match marks (X/Y と Z の一致) */
 .d3-digit {
   display: inline-block;
