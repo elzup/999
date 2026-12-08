@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useCallback, useState } from 'preact/hooks'
-import { codeLapItems, codeLapOrder } from '../lib/codeLap'
+import { lapOrder, type CodeItem } from '../lib/codeLap'
 import { useQuizRecords } from '../lib/useQuizRecords'
 import type { QuizSummary } from './ChoiceQuiz'
 import ChoiceListQuiz, { singlePart, type ListQuestion } from './ChoiceListQuiz'
@@ -8,24 +8,29 @@ import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import type { TestFeatureAction } from './TestFeatureList'
 
-const TITLE = '年コード・月コード 1周'
 const CODE_CHOICES = ['0', '1', '2', '3', '4', '5', '6']
-const TOTAL = codeLapItems().length
 
 type QuizRun = { questions: ListQuestion[]; id: number }
 
+type LapConfig = {
+  id: string
+  title: string
+  recordsKey: string
+  items: CodeItem[]
+}
+
 /**
- * 年コード 100 個と月コード 12 個を 1 回ずつ、ランダムな順で 0〜6 から選ぶ。
+ * 1 つの表 (世紀コード・月コードなど) を 1 回ずつ、ランダムな順で 0〜6 から選ぶ。
  * テスト一覧に並べる 1 行 (feature) と、回答画面・記録・結果の重ね描き (overlay) を返す
  */
-export function useCodeLapTest(): {
+export function useCodeLapTest({ id, title, recordsKey, items }: LapConfig): {
   feature: TestFeatureAction
   overlay: h.JSX.Element
 } {
   const [run, setRun] = useState<QuizRun | null>(null)
   const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [showRecords, setShowRecords] = useState(false)
-  const rec = useQuizRecords('codeLap999')
+  const rec = useQuizRecords(recordsKey)
 
   const onComplete = useCallback(
     (s: QuizSummary) => {
@@ -36,14 +41,14 @@ export function useCodeLapTest(): {
   )
 
   const feature: TestFeatureAction = {
-    id: 'code-lap',
-    title: `${TITLE} (${TOTAL}問)`,
+    id,
+    title: `${title} (${items.length}問)`,
     inputMethod: 'choice',
     onStart: () => {
       setSummary(null)
       setRun((prev) => ({
         id: (prev?.id ?? 0) + 1,
-        questions: codeLapOrder().map((item) =>
+        questions: lapOrder(items).map((item) =>
           singlePart({
             prompt: item.prompt,
             answer: item.answer,
@@ -60,7 +65,7 @@ export function useCodeLapTest(): {
     <>
       {run && summary ? (
         <ReviewPanel
-          title={TITLE}
+          title={title}
           score={summary.score}
           total={summary.total}
           time={summary.time}
@@ -74,7 +79,7 @@ export function useCodeLapTest(): {
       ) : run ? (
         <ChoiceListQuiz
           key={run.id}
-          title={TITLE}
+          title={title}
           questions={run.questions}
           screenClass="is-weekday"
           onQuit={() => setRun(null)}
@@ -83,7 +88,7 @@ export function useCodeLapTest(): {
       ) : null}
       {showRecords ? (
         <RecordPanel
-          title={TITLE}
+          title={title}
           records={rec.records}
           onDelete={rec.deleteRecord}
           onClear={rec.clearRecords}

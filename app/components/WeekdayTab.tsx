@@ -8,6 +8,7 @@ import { useSlideTest } from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
 import { useCodeLapTest } from './CodeLapTest'
+import { centuryLapItems, monthLapItems } from '../lib/codeLap'
 import { useWeekdayQuizTest } from './WeekdayQuizTest'
 import SubTabGroup from './SubTabGroup'
 import Screen, { DockRow } from './Screen'
@@ -23,6 +24,20 @@ type Props = {
 // D3_LIST は定数なので、デッキは 1 度作れば足りる
 const YEAR_CODE_DECK = yearCodeDeck()
 
+// 曜日計算の表ごとの 1 周テスト。表は混ぜない
+const CENTURY_LAP = {
+  id: 'century-lap',
+  title: '上2桁 1周',
+  recordsKey: 'centuryLap999',
+  items: centuryLapItems(),
+}
+const MONTH_LAP = {
+  id: 'month-lap',
+  title: '月コード 1周',
+  recordsKey: 'monthLap999',
+  items: monthLapItems(),
+}
+
 // 曜日グループのテストはすべてここに並べる (年コード・曜日計算のタブには置かない)
 const ENDLESS_KEY = 'weekdayTest.endless'
 
@@ -36,7 +51,8 @@ function WeekdayTestTab() {
     localStorage.setItem(ENDLESS_KEY, on ? '1' : '0')
   }
   const d3 = useD3CheckTest()
-  const codeLap = useCodeLapTest()
+  const centuryLap = useCodeLapTest(CENTURY_LAP)
+  const monthLap = useCodeLapTest(MONTH_LAP)
   const weekday = useWeekdayQuizTest('whole', endless)
   const weekdayParts = useWeekdayQuizTest('parts', endless)
   const slide = useSlideTest({ deck: YEAR_CODE_DECK })
@@ -60,14 +76,16 @@ function WeekdayTestTab() {
           <TestFeatureList
             features={[
               d3.feature,
-              codeLap.feature,
+              centuryLap.feature,
+              monthLap.feature,
               weekday.feature,
               weekdayParts.feature,
               slide.feature,
             ]}
           />
           {d3.overlay}
-          {codeLap.overlay}
+          {centuryLap.overlay}
+          {monthLap.overlay}
           {weekday.overlay}
           {weekdayParts.overlay}
           {slide.overlay}
