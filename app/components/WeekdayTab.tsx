@@ -7,6 +7,7 @@ import YearMapTab from './YearMapTab'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
+import { useCodeLapTest } from './CodeLapTest'
 import { useWeekdayQuizTest } from './WeekdayQuizTest'
 import SubTabGroup from './SubTabGroup'
 import Screen, { DockRow } from './Screen'
@@ -35,6 +36,7 @@ function WeekdayTestTab() {
     localStorage.setItem(ENDLESS_KEY, on ? '1' : '0')
   }
   const d3 = useD3CheckTest()
+  const codeLap = useCodeLapTest()
   const weekday = useWeekdayQuizTest('whole', endless)
   const weekdayParts = useWeekdayQuizTest('parts', endless)
   const slide = useSlideTest({ deck: YEAR_CODE_DECK })
@@ -58,12 +60,14 @@ function WeekdayTestTab() {
           <TestFeatureList
             features={[
               d3.feature,
+              codeLap.feature,
               weekday.feature,
               weekdayParts.feature,
               slide.feature,
             ]}
           />
           {d3.overlay}
+          {codeLap.overlay}
           {weekday.overlay}
           {weekdayParts.overlay}
           {slide.overlay}
