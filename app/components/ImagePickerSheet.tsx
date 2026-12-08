@@ -318,16 +318,18 @@ export default function ImagePickerSheet({
       setIsQueued(false)
       // 前の候補を読んでいる途中なら止めて、押した検索に替える
       stopRef.current?.abort()
-      // 語から作った検索ワードのままなら «自動» として送る (Function がタグの最新の正式名で作り直す)
+      // 見えている検索ワードをそのまま送る。«自動» で送ると Function が自分の写しの語から作り直し、
+      // 画面の語と写しの語が食い違うと別の語で探して、入力欄もその語に書き換わる
+      // (079 の 凪#シノネク を «凪 アキバ冥途戦争» で探した)。空のときだけ Function に作らせる
       const typed = query.trim()
-      const sent = typed && typed !== autoQuery ? typed : undefined
+      const sent = typed || undefined
       // 確定を外している間も «検索中» にして «中断» を効かせる (中断の相手を先に作っておく)
       const stop = new AbortController()
       stopRef.current = stop
       setIsStopped(false)
       setSearching({
         query: sent ?? query,
-        isAuto: !sent,
+        isAuto: !sent || sent === autoQuery,
         startedAt: Date.now(),
       })
       try {
