@@ -8,6 +8,7 @@ import Screen, { DockBar, DockRow } from './Screen'
 import { getLastD3Answers } from './D3CheckTest'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
+import { classifyXY, type GroupKey } from '../lib/yearMap'
 
 type Props = {
   numbers: NumberEntry[]
@@ -18,17 +19,23 @@ type Props = {
 type RevealState = Record<string, boolean>
 type ViewMode = 'seq' | 'group'
 
-// Group entries by last digit (Z), ordered 0-6
-const Z_GROUPS: [string, string[]][] = (() => {
-  const map: Record<string, string[]> = {}
+// 末尾グループ。X=Z の up と Y=Z の down を先に抜き、残りを Z (0-6) で分ける (年マップと同じ分け方)。
+// 桁を見れば答えの出る up / down がペアに混ざると、覚える組が崩れるため。
+// stack-up で下から積むので、down を最下段・up を最上段にすると年マップの上下と揃う
+const GROUP_ORDER = ['down', '0', '1', '2', '3', '4', '5', '6', 'up']
+const Z_GROUPS: [GroupKey, string[]][] = (() => {
+  const map: Record<GroupKey, string[]> = {}
   for (const xyz of D3_LIST) {
-    const z = xyz[2]
-    ;(map[z] ??= []).push(xyz)
+    const group = classifyXY(xyz.slice(0, 2))
+    ;(map[group] ??= []).push(xyz)
   }
-  return ['0', '1', '2', '3', '4', '5', '6']
-    .filter((z) => map[z])
-    .map((z) => [z, map[z]])
+  return GROUP_ORDER.filter((group) => map[group]).map((group) => [
+    group,
+    map[group],
+  ])
 })()
+
+const EDGE_RULE: Record<string, string> = { up: 'X=Z', down: 'Y=Z' }
 
 // core kana for digits 0-6
 const Z_KANA: Record<string, string> = {
@@ -185,17 +192,26 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
         </div>
       ) : (
         <div class="stack-up" style={{ '--stack-gap': '12px' }}>
-          {Z_GROUPS.map(([z, items]) => {
+          {Z_GROUPS.map(([group, items]) => {
             const pairs: string[][] = []
             for (let i = 0; i < items.length; i += 2) {
               pairs.push(items.slice(i, i + 2))
             }
+            const edgeRule = EDGE_RULE[group]
             return (
-              <section key={z} class="d3-z-section stack-up">
+              <section key={group} class="d3-z-section stack-up">
                 <div class="d3-z-label">
-                  <span style={{ color: DIGIT_COLORS[Number(z)] }}>{z}</span>
+                  <span
+                    style={{
+                      color: edgeRule
+                        ? 'var(--text)'
+                        : DIGIT_COLORS[Number(group)],
+                    }}
+                  >
+                    {group}
+                  </span>
                   <span style={{ color: 'var(--text2)', marginLeft: '4px' }}>
-                    {Z_KANA[z]}
+                    {edgeRule ?? Z_KANA[group]}
                   </span>
                   <span
                     style={{
