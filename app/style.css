@@ -1399,15 +1399,21 @@ body {
 .d3-suffix.hidden {
   color: var(--border);
 }
+/* 組ごとに Z の色 (--c) の箱で囲む。見出しを箱の中に入れ、上下どちらの組の見出しかを取り違えないようにする */
 .d3-z-section {
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
+  background: color-mix(in srgb, var(--c) 7%, var(--bg));
+  border-radius: 10px;
+  padding: 6px 8px;
 }
 .d3-z-label {
-  font-size: 14px;
+  align-self: flex-start;
+  font-size: 12px;
   font-weight: bold;
   font-family: var(--font-mono);
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 22%, var(--bg));
 }
 .d3-pairs {
   display: flex;
@@ -6452,13 +6458,6 @@ button.is-failed {
   gap: 10px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-}
-
-/* 見出しは stack-up で中身の下 (親指側) に来るので、区切り線も下ではなく上に引く */
-.d3-z-section > .d3-z-label {
-  border-bottom: none;
-  border-top: 1px solid var(--border);
-  margin-bottom: 0;
 }
 
 /* 幅が揃わないチップ / ペアの折り返しも先頭行を下端にする */

@@ -35,7 +35,11 @@ const Z_GROUPS: [GroupKey, string[]][] = (() => {
   ])
 })()
 
-const EDGE_RULE: Record<string, string> = { up: 'X=Z', down: 'Y=Z' }
+// up / down の箱の色は年マップの帯と同じ
+const EDGE: Record<string, { rule: string; color: string }> = {
+  up: { rule: 'X=Z', color: '#e5e7eb' },
+  down: { rule: 'Y=Z', color: '#6b7280' },
+}
 
 // core kana for digits 0-6
 const Z_KANA: Record<string, string> = {
@@ -191,27 +195,26 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
           {D3_LIST.map((xyz) => renderCell(xyz))}
         </div>
       ) : (
-        <div class="stack-up" style={{ '--stack-gap': '12px' }}>
+        <div class="stack-up" style={{ '--stack-gap': '8px' }}>
           {Z_GROUPS.map(([group, items]) => {
             const pairs: string[][] = []
             for (let i = 0; i < items.length; i += 2) {
               pairs.push(items.slice(i, i + 2))
             }
-            const edgeRule = EDGE_RULE[group]
+            const edge = EDGE[group]
             return (
-              <section key={group} class="d3-z-section stack-up">
+              <section
+                key={group}
+                class="d3-z-section stack-up"
+                style={{
+                  '--c': edge?.color ?? DIGIT_COLORS[Number(group)],
+                  '--stack-gap': '6px',
+                }}
+              >
                 <div class="d3-z-label">
-                  <span
-                    style={{
-                      color: edgeRule
-                        ? 'var(--text)'
-                        : DIGIT_COLORS[Number(group)],
-                    }}
-                  >
-                    {group}
-                  </span>
+                  <span style={{ color: 'var(--c)' }}>{group}</span>
                   <span style={{ color: 'var(--text2)', marginLeft: '4px' }}>
-                    {edgeRule ?? Z_KANA[group]}
+                    {edge?.rule ?? Z_KANA[group]}
                   </span>
                   <span
                     style={{
