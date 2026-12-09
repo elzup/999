@@ -13,14 +13,32 @@ describe('年頭・月コードの 1 周テスト', () => {
     })
   })
 
-  it('月コードは 12 か月を 1 回ずつ持ち、年頭とは混ざらない', () => {
+  it('月コードは年足を添えて出し、1・2 月だけ 2 問 (4 で割り切れる年足は閏年補正 -1)', () => {
     const items = monthLapItems()
-    expect(items).toHaveLength(12)
-    expect(items).toContainEqual({
-      prompt: '4月',
-      answer: String(MONTH_CODES[4]),
-    })
+    expect(items).toHaveLength(14)
     expect(items.some((item) => item.prompt.startsWith('年頭'))).toBe(false)
+    const parse = (prompt: string) => {
+      const m = prompt.match(/^年足 (\d{2})・(\d+)月$/)
+      expect(m).not.toBeNull()
+      return { foot: Number(m![1]), month: Number(m![2]) }
+    }
+    for (const item of items) {
+      const { foot, month } = parse(item.prompt)
+      expect(foot).toBeGreaterThan(0)
+      const leap = foot % 4 === 0 && month <= 2
+      expect(item.answer).toBe(
+        String((MONTH_CODES[month] + (leap ? 6 : 0)) % 7)
+      )
+    }
+    for (const month of [1, 2]) {
+      const feet = items
+        .map((item) => parse(item.prompt))
+        .filter((p) => p.month === month)
+        .map((p) => p.foot % 4 === 0)
+      expect(feet.sort()).toEqual([false, true])
+    }
+    const others = items.filter((item) => parse(item.prompt).month > 2)
+    expect(others).toHaveLength(10)
   })
 
   it('並べ替えても同じ問題のまま', () => {

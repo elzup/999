@@ -16,11 +16,32 @@ export function centuryLapItems(): CodeItem[] {
   }))
 }
 
-export function monthLapItems(): CodeItem[] {
-  return Object.entries(MONTH_CODES).map(([month, code]) => ({
-    prompt: `${month}月`,
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const pick = <T>(list: T[], rng: () => number) =>
+  list[Math.floor(rng() * list.length)]
+// 年足 00 は年頭しだいで閏年かが変わる (1900 は平年、2000 は閏年) ので出さない。
+// 01〜99 なら «4 で割り切れる» と «閏年» が一致する
+const FEET = Array.from({ length: 99 }, (_, i) => i + 1)
+const LEAP_FEET = FEET.filter((n) => n % 4 === 0)
+const PLAIN_FEET = FEET.filter((n) => n % 4 !== 0)
+
+/**
+ * 月コードの 1 周。実際の暗算と同じく年足を添えて出す。
+ * 1・2 月は閏年補正 (-1) があるので 2 問ずつ: 年足が 4 で割り切れる問と、割り切れない問
+ */
+export function monthLapItems(rng: () => number = Math.random): CodeItem[] {
+  const item = (month: number, foot: number, code: number) => ({
+    prompt: `年足 ${pad2(foot)}・${month}月`,
     answer: String(code),
-  }))
+  })
+  return Object.entries(MONTH_CODES).flatMap(([key, code]) => {
+    const month = Number(key)
+    if (month > 2) return [item(month, pick(FEET, rng), code)]
+    return [
+      item(month, pick(PLAIN_FEET, rng), code),
+      item(month, pick(LEAP_FEET, rng), (code + 6) % 7),
+    ]
+  })
 }
 
 export function lapOrder(
