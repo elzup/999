@@ -13,17 +13,23 @@ describe('年頭・月コードの 1 周テスト', () => {
     })
   })
 
-  it('月コードは偶数の年足を添えて出し、1・2 月だけ 2 問 (4 で割り切れる年足は閏年補正 -1)', () => {
+  it('月コードは 4 桁の年 (年足は偶数) を添えて出し、1・2 月だけ 2 問 (4 で割り切れる年足は閏年補正 -1)', () => {
     const items = monthLapItems()
     expect(items).toHaveLength(14)
     expect(items.some((item) => item.prompt.startsWith('年頭'))).toBe(false)
     const parse = (prompt: string) => {
-      const m = prompt.match(/^年足 (\d{2})・(\d+)月$/)
+      const m = prompt.match(/^(\d{2})(\d{2})年 (\d+)月$/)
       expect(m).not.toBeNull()
-      return { foot: Number(m![1]), month: Number(m![2]) }
+      return {
+        head: Number(m![1]),
+        foot: Number(m![2]),
+        month: Number(m![3]),
+      }
     }
     for (const item of items) {
-      const { foot, month } = parse(item.prompt)
+      const { head, foot, month } = parse(item.prompt)
+      expect(head).toBeGreaterThanOrEqual(15)
+      expect(head).toBeLessThanOrEqual(24)
       expect(foot).toBeGreaterThan(0)
       expect(foot % 2).toBe(0)
       const leap = foot % 4 === 0 && month <= 2
