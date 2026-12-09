@@ -86,6 +86,32 @@ export function classifyXY(xy: string): GroupKey {
   return z
 }
 
+// 末尾の一覧の並び。X=Z の up と Y=Z の down を先に抜き、残りを Z (0-6) で分ける。
+// 桁を見れば答えの出る up / down がペアに混ざると、覚える組が崩れるため。
+// stack-up で下から積むので、down を最下段・up を最上段にすると年マップの上下と揃う
+export const EDGE_GROUP_ORDER: GroupKey[] = [
+  'down',
+  '0',
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  'up',
+]
+
+/** items を classify の組に分け、EDGE_GROUP_ORDER の順で返す (中身のない組は省く) */
+export function groupByEdge(
+  items: readonly string[],
+  classify: (item: string) => GroupKey
+): [GroupKey, string[]][] {
+  return EDGE_GROUP_ORDER.map((group): [GroupKey, string[]] => [
+    group,
+    items.filter((item) => classify(item) === group),
+  ]).filter(([, members]) => members.length > 0)
+}
+
 /** グループごとの member (2桁数字) を昇順で返す */
 export function membersByGroup(): Map<GroupKey, string[]> {
   const map = new Map<GroupKey, string[]>()

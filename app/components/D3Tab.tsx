@@ -1,17 +1,17 @@
 import { h } from 'preact'
 import { useState, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { DIGIT_COLORS, D3_LIST } from '../data/constants'
+import { D3_LIST } from '../data/constants'
 import { loadD3Records } from '../data/storage'
 import NumDetailPanel from './NumDetailPanel'
 import Screen, { DockBar, DockRow } from './Screen'
 import { getLastD3Answers } from './D3CheckTest'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
-import { classifyXY, tileFromNum, type GroupKey } from '../lib/yearMap'
+import { classifyXY, groupByEdge, tileFromNum } from '../lib/yearMap'
 import { useRepSlots } from '../lib/useRepSlots'
 import { MapTileView } from './MapView'
-import CodeGroups, { Z_KANA, type CodeGroup } from './CodeGroups'
+import CodeGroups, { toCodeGroups } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
 
 type Props = {
@@ -31,34 +31,9 @@ const SHOW_OPTIONS: SegOption<'digit' | 'image'>[] = [
   { id: 'image', label: '画像' },
 ]
 
-// 末尾グループ。X=Z の up と Y=Z の down を先に抜き、残りを Z (0-6) で分ける (年マップと同じ分け方)。
-// 桁を見れば答えの出る up / down がペアに混ざると、覚える組が崩れるため。
-// stack-up で下から積むので、down を最下段・up を最上段にすると年マップの上下と揃う
-const GROUP_ORDER = ['down', '0', '1', '2', '3', '4', '5', '6', 'up']
-const Z_GROUPS: [GroupKey, string[]][] = (() => {
-  const map: Record<GroupKey, string[]> = {}
-  for (const xyz of D3_LIST) {
-    const group = classifyXY(xyz.slice(0, 2))
-    ;(map[group] ??= []).push(xyz)
-  }
-  return GROUP_ORDER.filter((group) => map[group]).map((group) => [
-    group,
-    map[group],
-  ])
-})()
-
-// up / down の箱の色は年マップの帯と同じ
-const EDGE: Record<string, { rule: string; color: string }> = {
-  up: { rule: 'X=Z', color: '#e5e7eb' },
-  down: { rule: 'Y=Z', color: '#6b7280' },
-}
-
-const CODE_GROUPS: CodeGroup[] = Z_GROUPS.map(([group, items]) => ({
-  key: group,
-  items,
-  color: EDGE[group]?.color ?? DIGIT_COLORS[Number(group)],
-  note: EDGE[group]?.rule ?? Z_KANA[group],
-}))
+// 末尾グループ (年マップと同じ分け方)
+const Z_GROUPS = groupByEdge(D3_LIST, (xyz) => classifyXY(xyz.slice(0, 2)))
+const CODE_GROUPS = toCodeGroups(Z_GROUPS)
 
 // 桁 d が末尾コード z と一致するときのマーク
 function markCls(d: number, z: number): string {

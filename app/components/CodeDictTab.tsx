@@ -1,26 +1,33 @@
 import { h } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { DIGIT_COLORS } from '../data/constants'
 import NumDetailPanel from './NumDetailPanel'
 import Screen, { DockBar, DockRow } from './Screen'
 import DetailSheet from './DetailSheet'
 import { MapTileView } from './MapView'
-import CodeGroups, { Z_KANA, type CodeGroup } from './CodeGroups'
+import CodeGroups, { type CodeGroup } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
 import { navAround, useSelection } from '../lib/useSelection'
 import { tileFromNum } from '../lib/yearMap'
-import { useAllRepSlots } from '../lib/useRepSlots'
-import {
-  THOUSAND_CODES,
-  YEAR_MAX,
-  YEAR_MIN,
-  YYY_GROUPS,
-  YYY_LIST,
-  yyyCode,
-} from '../lib/yyyCode'
+import { useHundredsRepSlots } from '../lib/useRepSlots'
+
+/** 3 桁の番号 → コード 0〜6 の辞書 (下3桁・400 マップ)。絵は 999 の同じ番号の代表① */
+export type CodeDict = {
+  title: string
+  sub: string
+  /** 数字順の並び */
+  list: string[]
+  /** 末尾の並び (下から積む) */
+  groups: CodeGroup[]
+  codeOf: Record<string, string>
+  /** 絵を読む百の位。描くたびに作り直さない定数にする */
+  hundreds: readonly number[]
+  /** 数字 / 画像 の切り替えを覚えておく localStorage の鍵 */
+  imagesKey: string
+}
 
 type Props = {
+  dict: CodeDict
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
@@ -37,91 +44,78 @@ const SHOW_OPTIONS: SegOption<'digit' | 'image'>[] = [
   { id: 'image', label: '画像' },
 ]
 
-const CODE_GROUPS: CodeGroup[] = YYY_GROUPS.map(([code, items]) => ({
-  key: code,
-  items,
-  color: DIGIT_COLORS[Number(code)],
-  note: Z_KANA[code],
-}))
-const GROUP_ORDER = YYY_GROUPS.flatMap(([, items]) => items)
-const CODE_OF: Record<string, string> = Object.fromEntries(
-  YYY_LIST.map((yyy) => [yyy, String(yyyCode(Number(yyy)))])
-)
-const THOUSAND_NOTE = Object.entries(THOUSAND_CODES)
-  .map(([thousand, code]) => `${thousand}→${code}`)
-  .join(' ・ ')
-
-const IMAGES_KEY = 'yyyTab.images'
-
-/** 画像のマス。絵は 999 の番号 YYY の代表①。出したときだけ 000〜999 を読む */
+/** 画像のマス。出したときだけ dict の百の位を読む */
 function ImageTiles({
+  hundreds,
   numbers,
   selected,
   onSelect,
   render,
 }: {
+  hundreds: readonly number[]
   numbers: NumberEntry[]
   selected: string | null
-  onSelect: (yyy: string) => void
-  render: (renderOne: (yyy: string) => h.JSX.Element) => h.JSX.Element
+  onSelect: (num: string) => void
+  render: (renderOne: (num: string) => h.JSX.Element) => h.JSX.Element
 }) {
-  const { slots, status } = useAllRepSlots(numbers)
+  const { slots, status } = useHundredsRepSlots(hundreds, numbers)
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
   )
-  return render((yyy) => {
+  return render((num) => {
     // tileFromNum は 0XY 用で下2桁をラベルにするので、3 桁に替える
-    const tile = { ...tileFromNum(yyy, byNum, slots), xy: yyy }
+    const tile = { ...tileFromNum(num, byNum, slots), xy: num }
     return (
-      <div key={yyy} class="d3-img-cell">
+      <div key={num} class="d3-img-cell">
         <MapTileView
           tile={tile}
-          selected={selected === yyy}
-          onSelect={() => onSelect(yyy)}
-          rep={status[yyy]}
+          selected={selected === num}
+          onSelect={() => onSelect(num)}
+          rep={status[num]}
         />
       </div>
     )
   })
 }
 
-/** .YYY 辞書: 年の下3桁 YYY → コード 0〜6。年のコードは千の位のコードと足す */
-function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
+function CodeDictTab({ dict, numbers, bookmarks, onToggleBm }: Props) {
   const { selected, select: setSelected, toggle } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
   const [showImages, setShowImages] = useState(
-    () => localStorage.getItem(IMAGES_KEY) === '1'
+    () => localStorage.getItem(dict.imagesKey) === '1'
   )
   const changeShowImages = (on: boolean) => {
     setShowImages(on)
-    localStorage.setItem(IMAGES_KEY, on ? '1' : '0')
+    localStorage.setItem(dict.imagesKey, on ? '1' : '0')
   }
 
   const numMap = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
   )
+  const groupOrder = useMemo(
+    () => dict.groups.flatMap(({ items }) => items),
+    [dict]
+  )
 
   // 前へ / 次へ は今の並び (数字順 / 末尾) で送る
   const nav = useMemo(() => {
     if (selected === null) return undefined
-    const order = viewMode === 'seq' ? YYY_LIST : GROUP_ORDER
-    return navAround(order, selected, setSelected, (yyy) => yyy)
-  }, [selected, viewMode, setSelected])
+    const order = viewMode === 'seq' ? dict.list : groupOrder
+    return navAround(order, selected, setSelected, (num) => num)
+  }, [selected, viewMode, setSelected, dict, groupOrder])
 
-  const renderCell = (yyy: string) => {
-    return (
-      <div
-        key={yyy}
-        class={'d3-cell' + (selected === yyy ? ' selected' : '')}
-        onClick={() => toggle(yyy)}
-      >
-        <span class="d3-prefix">{yyy}</span>
-        <span class="d3-suffix">{CODE_OF[yyy]}</span>
-      </div>
-    )
-  }
+  const renderCell = (num: string) => (
+    <div
+      key={num}
+      class={'d3-cell' + (selected === num ? ' selected' : '')}
+      onClick={() => toggle(num)}
+    >
+      <span class="d3-prefix">{num}</span>
+      <span class="d3-suffix">{dict.codeOf[num]}</span>
+    </div>
+  )
 
   const selectedEntry = selected === null ? null : numMap.get(selected)
   const panel =
@@ -129,7 +123,7 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
       <DetailSheet
         head={{
           id: selected,
-          sub: <span class="d3-head-z">→ {CODE_OF[selected]}</span>,
+          sub: <span class="d3-head-z">→ {dict.codeOf[selected]}</span>,
         }}
         nav={nav}
         onClose={() => setSelected(null)}
@@ -143,17 +137,18 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
     ) : null
 
   // 数字のセルと画像のマスで同じ並びを使う
-  const views = (renderOne: (yyy: string) => h.JSX.Element) =>
+  const views = (renderOne: (num: string) => h.JSX.Element) =>
     viewMode === 'seq' ? (
       <div class="d3-grid grid-up" style={{ '--cols': 10, '--gap': '3px' }}>
-        {YYY_LIST.map((yyy) => renderOne(yyy))}
+        {dict.list.map((num) => renderOne(num))}
       </div>
     ) : (
-      <CodeGroups groups={CODE_GROUPS} renderOne={renderOne} />
+      <CodeGroups groups={dict.groups} renderOne={renderOne} />
     )
 
   const main = showImages ? (
     <ImageTiles
+      hundreds={dict.hundreds}
       numbers={numbers}
       selected={selected}
       onSelect={setSelected}
@@ -165,14 +160,7 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
 
   const dock = (
     <>
-      <DockBar
-        title="下3桁"
-        sub={
-          <>
-            千の位 {THOUSAND_NOTE} ({YEAR_MIN}〜{YEAR_MAX}年)
-          </>
-        }
-      />
+      <DockBar title={dict.title} sub={dict.sub} />
       <DockRow>
         <Segmented
           ariaLabel="並び"
@@ -193,4 +181,4 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
   return <Screen main={main} panel={panel} dock={dock} />
 }
 
-export default YyyTab
+export default CodeDictTab
