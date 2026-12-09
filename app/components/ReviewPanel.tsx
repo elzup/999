@@ -49,17 +49,19 @@ type Props = {
    */
   inOrder?: boolean
   /**
-   * 結果をマップでも見せる (年コード)。渡すと «一覧 / マップ» の切替を出す。
+   * 一覧のほかの見せ方 (年コードのマップ・グループ)。渡すと «一覧 / …» の切替を出す。
    * open はタイルを押したときに詳細を開く (一覧の行を押したときと同じ)
    */
-  renderMap?: (open: (num: string) => void) => ComponentChildren
+  views?: ReviewView[]
 }
 
-type View = 'list' | 'map'
-const VIEW_OPTIONS: { id: View; label: string }[] = [
-  { id: 'list', label: '一覧' },
-  { id: 'map', label: 'マップ' },
-]
+export type ReviewView = {
+  id: string
+  label: string
+  render: (open: (num: string) => void) => ComponentChildren
+}
+
+const LIST_VIEW = 'list'
 
 const numOf = (item: ReviewItem) => item.num ?? numOfBmKey(item.bmKey)
 
@@ -73,12 +75,12 @@ function ReviewPanel({
   bookmarks,
   onToggleBm,
   inOrder,
-  renderMap,
+  views,
 }: Props) {
   const ctx = useNumberContext()
   const [onlyMarked, setOnlyMarked] = useState(false)
-  const [view, setView] = useState<View>('list')
-  const isMap = Boolean(renderMap) && view === 'map'
+  const [view, setView] = useState(LIST_VIEW)
+  const other = views?.find((v) => v.id === view)
 
   const markedCount = items.filter((i) => i.marked).length
   const shown = onlyMarked ? items.filter((i) => i.marked) : items
@@ -186,12 +188,12 @@ function ReviewPanel({
       }}
     >
       <div class="review-panel">
-        {isMap && renderMap ? (
-          <div class="review-map">{renderMap(setDetailNum)}</div>
+        {other ? (
+          <div class="review-map">{other.render(setDetailNum)}</div>
         ) : null}
         <div
           class={'review-list' + (inOrder ? ' is-ordered' : '')}
-          hidden={isMap}
+          hidden={Boolean(other)}
         >
           {inOrder ? (
             shown.map((item) => orderedRow(item, items.indexOf(item)))
@@ -247,11 +249,11 @@ function ReviewPanel({
               ⚑ 印のみ {markedCount}
             </button>
           ) : null}
-          {renderMap ? (
+          {views?.length ? (
             <span class="review-view-switch">
               <Segmented
                 ariaLabel="結果の見せ方"
-                options={VIEW_OPTIONS}
+                options={[{ id: LIST_VIEW, label: '一覧' }, ...views]}
                 value={view}
                 onChange={setView}
               />

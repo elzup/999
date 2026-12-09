@@ -7,6 +7,7 @@ import { vibrate } from '../lib/haptics'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import RecordPanel from './RecordPanel'
 import { YearResultMap } from './YearMapTab'
+import { YearResultGroups } from './D3Tab'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
 import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
@@ -346,13 +347,30 @@ export function useD3CheckTest(): {
           time={review.time}
           items={review.items}
           onClose={() => setReview(null)}
-          renderMap={(open) => (
-            <YearResultMap
-              numbers={numbers}
-              wrong={review.wrong}
-              onOpen={open}
-            />
-          )}
+          views={[
+            {
+              id: 'map',
+              label: 'マップ',
+              render: (open) => (
+                <YearResultMap
+                  numbers={numbers}
+                  wrong={review.wrong}
+                  onOpen={open}
+                />
+              ),
+            },
+            {
+              id: 'group',
+              label: 'グループ',
+              render: (open) => (
+                <YearResultGroups
+                  numbers={numbers}
+                  wrong={review.wrong}
+                  onOpen={open}
+                />
+              ),
+            },
+          ]}
         />
       ) : null}
     </>
