@@ -161,9 +161,9 @@ export function calculateWeekday(input: string): WeekdayResult | null {
       },
       {
         name: 'year',
-        label: '年下2桁',
+        label: '年足',
         value: y,
-        explain: `${year} の下2桁 → ${y}`,
+        explain: `${year} の年足 → ${y}`,
       },
       {
         name: 'yearDiv4',
@@ -243,7 +243,7 @@ export function createWeekdayQuiz(
 }
 
 /**
- * 暗算で足す 4 つのコード (上2桁→世紀 / 下2桁→年 / 月 / 日)。
+ * 暗算で足す 4 つのコード (年頭→世紀 / 年足→年 / 月 / 日)。
  * 月は閏年の 1・2 月の −1 を入れて 0〜6 に戻し、日は 7 で割った余り。
  * 4 つを足して 7 で割った余りが曜日 (日曜 = 0)
  */

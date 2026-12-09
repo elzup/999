@@ -10,7 +10,7 @@ import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
 import Screen, { DockBar, QuitButton } from './Screen'
 
-/** 1 問の中の 1 つの答え (曜日の分解なら «上2桁» «月» など) */
+/** 1 問の中の 1 つの答え (曜日の分解なら «年頭» «月» など) */
 export type ListPart = {
   /** 選択肢の列の見出し (1 つだけの問題では出さない) */
   label: string
@@ -143,7 +143,7 @@ function ChoiceListQuiz({
       parts:
         questions[i].parts.length > 1
           ? questions[i].parts.map((p, pi) => ({
-              // 見出しの 1 行目 (上2桁\n18 → 上2桁)
+              // 見出しの 1 行目 (年頭\n18 → 年頭)
               label: p.label.split('\n')[0],
               answer: p.answer,
               picked: a.picked[pi] ?? null,

@@ -28,15 +28,15 @@ const YEAR_CODE_DECK = yearCodeDeck()
 // 曜日計算の表ごとの 1 周テスト。表は混ぜない
 const CENTURY_LAP = {
   id: 'century-lap',
-  title: '上2桁 1周',
+  title: '年頭 1周',
   recordsKey: 'centuryLap999',
-  items: centuryLapItems(),
+  items: centuryLapItems,
 }
 const MONTH_LAP = {
   id: 'month-lap',
   title: '月コード 1周',
   recordsKey: 'monthLap999',
-  items: monthLapItems(),
+  items: () => monthLapItems(),
 }
 
 // 曜日グループのテストはすべてここに並べる (年コード・曜日計算のタブには置かない)

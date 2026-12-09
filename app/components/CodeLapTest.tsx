@@ -16,7 +16,8 @@ type LapConfig = {
   id: string
   title: string
   recordsKey: string
-  items: CodeItem[]
+  /** 1 周ぶんの問題。始めるたびに作り直す (年足など毎回変わる問題のため) */
+  items: () => CodeItem[]
 }
 
 /**
@@ -42,13 +43,13 @@ export function useCodeLapTest({ id, title, recordsKey, items }: LapConfig): {
 
   const feature: TestFeatureAction = {
     id,
-    title: `${title} (${items.length}問)`,
+    title: `${title} (${items().length}問)`,
     inputMethod: 'choice',
     onStart: () => {
       setSummary(null)
       setRun((prev) => ({
         id: (prev?.id ?? 0) + 1,
-        questions: lapOrder(items).map((item) =>
+        questions: lapOrder(items()).map((item) =>
           singlePart({
             prompt: item.prompt,
             answer: item.answer,
