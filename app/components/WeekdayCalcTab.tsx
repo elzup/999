@@ -23,7 +23,7 @@ const MONTH_CODE_LIST = Object.entries(MONTH_CODES).map(([m, code]) => ({
   code,
 }))
 
-// 暗算で見るのは «入力 → コード» の組だけ: 上2桁→世紀、下2桁→年、月→月、日、
+// 暗算で見るのは «入力 → コード» の組だけ: 年頭→世紀、年足→年、月→月、日、
 // 合計→答え。floor(y/4) などの中間値は出さず、横 1 列に大きく並べる
 /** テストの解説で重ねる、自分の選んだ値。null / undefined はスキップ (選ばなかった) */
 export type WeekdayPicks = Partial<
@@ -56,13 +56,13 @@ function WeekdayPairs({
   const pairs = [
     {
       key: 'century' as const,
-      label: '上2桁',
+      label: '年頭',
       input: String(Math.floor(result.year / 100)),
       code: century,
     },
     {
       key: 'year' as const,
-      label: '下2桁',
+      label: '年足',
       input: String(result.year % 100).padStart(2, '0'),
       code: yearCode,
     },
@@ -162,7 +162,7 @@ const MONTH_ROWS = MONTH_CODE_LIST.map((c) => ({
   key: String(c.month),
   code: c.code,
 }))
-// 世紀は上 2 桁 (15〜25) で引く
+// 世紀は年頭 (年の上 2 桁、15〜25) で引く
 const CENTURY_ROWS = Object.entries(CENTURY_CODES).map(([base, code]) => ({
   key: String(Number(base) / 100),
   code,
@@ -185,7 +185,7 @@ export function WeekdayExplanation({
       <WeekdayPairs result={result} picks={picks} />
       <CodeTable label="月" rows={MONTH_ROWS} on={String(result.month)} />
       <CodeTable
-        label="世紀"
+        label="年頭"
         rows={CENTURY_ROWS}
         on={String(Math.floor(result.year / 100))}
       />

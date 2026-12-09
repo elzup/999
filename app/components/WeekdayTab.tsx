@@ -28,7 +28,7 @@ const YEAR_CODE_DECK = yearCodeDeck()
 // 曜日計算の表ごとの 1 周テスト。表は混ぜない
 const CENTURY_LAP = {
   id: 'century-lap',
-  title: '上2桁 1周',
+  title: '年頭 1周',
   recordsKey: 'centuryLap999',
   items: centuryLapItems(),
 }

@@ -8,11 +8,11 @@ import { CENTURY_CODES } from './weekday'
 export const YEAR_MIN = 1500
 export const YEAR_MAX = 2500
 
-// 2 を 6 (上2桁 20 の世紀コード) にすると、YYY 000〜099 のコードが今の年コード (下2桁 XY → Z) と
+// 2 を 6 (年頭 20 の世紀コード) にすると、YYY 000〜099 のコードが今の年コード (年足 XY → Z) と
 // 同じになり、0XY の絵が 2 つの辞書で別のコードを指さない。1 は 2000 台との差 (+4) から決まる
 export const THOUSAND_CODES: Record<number, number> = { 1: 2, 2: 6 }
 
-/** 年のコード (上2桁の世紀コード + 下2桁の年コード)。曜日 = (これ + 月コード + 日) mod 7 */
+/** 年のコード (年頭の世紀コード + 年足の年コード)。曜日 = (これ + 月コード + 日) mod 7 */
 export function yearAnchor(year: number): number {
   const century = CENTURY_CODES[Math.floor(year / 100) * 100]
   const xy = String(year % 100).padStart(2, '0')

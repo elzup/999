@@ -22,7 +22,7 @@ describe('.YYY 辞書 (千の位 + 下3桁)', () => {
     }
   })
 
-  it('YYY 000〜099 のコードは今の年コード (下2桁 XY → Z) と同じ', () => {
+  it('YYY 000〜099 のコードは今の年コード (年足 XY → Z) と同じ', () => {
     for (let yyy = 0; yyy < 100; yyy++) {
       const xy = String(yyy).padStart(2, '0')
       expect(String(yyyCode(yyy))).toBe(XY_TO_Z[xy])

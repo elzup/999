@@ -16,7 +16,7 @@ import { WeekdayExplanation } from './WeekdayCalcTab'
 
 /**
  * whole: 日付 → 曜日 を 1 つ選ぶ
- * parts: 日付を 上2桁 / 下2桁 / 月 / 日 に分けたコード (0〜6) を列ごとに選び (任意)、
+ * parts: 日付を 年頭 / 年足 / 月 / 日 に分けたコード (0〜6) を列ごとに選び (任意)、
  *        最後に曜日を答える。列の判定は 正解 / スキップ (選ばなかった) / 不正解 で、
  *        スキップは正解と同じ扱い (間違いにしない)
  */
@@ -61,8 +61,8 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
   return {
     prompt: q.date,
     parts: [
-      part(`上2桁\n${Math.floor(r.year / 100)}`, codes.century),
-      part(`下2桁\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
+      part(`年頭\n${Math.floor(r.year / 100)}`, codes.century),
+      part(`年足\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
       part(`月\n${r.month}`, codes.month),
       part(`日\n${r.day}`, codes.day),
       {
@@ -168,7 +168,7 @@ export function useWeekdayQuizTest(
             const source = sourceOf.get(question)
             if (!source) return null
             // 解説の各コードに、自分の選んだ値の正誤を重ねる
-            // (whole は曜日 1 つ、parts は 上2桁 / 下2桁 / 月 / 日 / 曜日)
+            // (whole は曜日 1 つ、parts は 年頭 / 年足 / 月 / 日 / 曜日)
             const picks = picked
               ? mode === 'whole'
                 ? { weekday: picked[0] }
