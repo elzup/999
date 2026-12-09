@@ -21,7 +21,8 @@ const pick = <T>(list: T[], rng: () => number) =>
   list[Math.floor(rng() * list.length)]
 // 年足 00 は年頭しだいで閏年かが変わる (1900 は平年、2000 は閏年) ので出さない。
 // 01〜99 なら «4 で割り切れる» と «閏年» が一致する
-const FEET = Array.from({ length: 99 }, (_, i) => i + 1)
+// 奇数なら 4 で割り切れないとすぐ分かるので、偶数 (02〜98) だけにして見分けを難しくする
+const FEET = Array.from({ length: 49 }, (_, i) => (i + 1) * 2)
 const LEAP_FEET = FEET.filter((n) => n % 4 === 0)
 const PLAIN_FEET = FEET.filter((n) => n % 4 !== 0)
 

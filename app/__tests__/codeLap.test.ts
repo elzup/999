@@ -13,7 +13,7 @@ describe('年頭・月コードの 1 周テスト', () => {
     })
   })
 
-  it('月コードは年足を添えて出し、1・2 月だけ 2 問 (4 で割り切れる年足は閏年補正 -1)', () => {
+  it('月コードは偶数の年足を添えて出し、1・2 月だけ 2 問 (4 で割り切れる年足は閏年補正 -1)', () => {
     const items = monthLapItems()
     expect(items).toHaveLength(14)
     expect(items.some((item) => item.prompt.startsWith('年頭'))).toBe(false)
@@ -25,6 +25,7 @@ describe('年頭・月コードの 1 周テスト', () => {
     for (const item of items) {
       const { foot, month } = parse(item.prompt)
       expect(foot).toBeGreaterThan(0)
+      expect(foot % 2).toBe(0)
       const leap = foot % 4 === 0 && month <= 2
       expect(item.answer).toBe(
         String((MONTH_CODES[month] + (leap ? 6 : 0)) % 7)
