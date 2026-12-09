@@ -2,6 +2,7 @@ import { h } from 'preact'
 import { useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import D3Tab from './D3Tab'
+import YyyTab from './YyyTab'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
 import { useSlideTest } from './SlideLauncher'
@@ -105,6 +106,17 @@ function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
           label: '年コード',
           render: () => (
             <D3Tab
+              numbers={numbers}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
+        {
+          id: 'yyy',
+          label: '下3桁',
+          render: () => (
+            <YyyTab
               numbers={numbers}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}

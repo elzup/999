@@ -11,6 +11,7 @@ import DetailSheet from './DetailSheet'
 import { classifyXY, tileFromNum, type GroupKey } from '../lib/yearMap'
 import { useRepSlots } from '../lib/useRepSlots'
 import { MapTileView } from './MapView'
+import CodeGroups, { Z_KANA, type CodeGroup } from './CodeGroups'
 
 type Props = {
   numbers: NumberEntry[]
@@ -43,16 +44,12 @@ const EDGE: Record<string, { rule: string; color: string }> = {
   down: { rule: 'Y=Z', color: '#6b7280' },
 }
 
-// core kana for digits 0-6
-const Z_KANA: Record<string, string> = {
-  '0': 'ん',
-  '1': 'い',
-  '2': 'に',
-  '3': 'さ',
-  '4': 'し',
-  '5': 'こ',
-  '6': 'ろ',
-}
+const CODE_GROUPS: CodeGroup[] = Z_GROUPS.map(([group, items]) => ({
+  key: group,
+  items,
+  color: EDGE[group]?.color ?? DIGIT_COLORS[Number(group)],
+  note: EDGE[group]?.rule ?? Z_KANA[group],
+}))
 
 // 桁 d が末尾コード z と一致するときのマーク
 function markCls(d: number, z: number): string {
@@ -240,54 +237,7 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
         {D3_LIST.map((xyz) => renderOne(xyz))}
       </div>
     ) : (
-      <div class="stack-up" style={{ '--stack-gap': '8px' }}>
-        {Z_GROUPS.map(([group, items]) => {
-          const pairs: string[][] = []
-          for (let i = 0; i < items.length; i += 2) {
-            pairs.push(items.slice(i, i + 2))
-          }
-          const edge = EDGE[group]
-          return (
-            <section
-              key={group}
-              class="d3-z-section stack-up"
-              style={{
-                '--c': edge?.color ?? DIGIT_COLORS[Number(group)],
-                '--stack-gap': '6px',
-              }}
-            >
-              <div class="d3-z-label">
-                <span style={{ color: 'var(--c)' }}>{group}</span>
-                <span style={{ color: 'var(--text2)', marginLeft: '4px' }}>
-                  {edge?.rule ?? Z_KANA[group]}
-                </span>
-                <span
-                  style={{
-                    color: 'var(--text2)',
-                    marginLeft: '4px',
-                    fontSize: '11px',
-                  }}
-                >
-                  ({items.length})
-                </span>
-              </div>
-              <div class="d3-pairs">
-                {pairs.map((pair, pi) => (
-                  <div key={pi} class="d3-pair">
-                    {renderOne(pair[0])}
-                    {pair[1] ? (
-                      <>
-                        <div class="d3-pair-sep" />
-                        {renderOne(pair[1])}
-                      </>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )
-        })}
-      </div>
+      <CodeGroups groups={CODE_GROUPS} renderOne={renderOne} />
     )
 
   // グリッドは下端 (親指側) から、凡例はその上

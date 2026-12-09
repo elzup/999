@@ -69,20 +69,44 @@ export function useRepSlots(hundred: number, numbers: NumberEntry[]) {
   const state = useHundredLoad(hundred)
   const nums = useMemo(() => numsOfHundred(hundred), [hundred])
   const docs = useNumberDocs(nums)
+  return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
+}
 
-  return useMemo(() => {
-    const byNum = new Map(numbers.map((n) => [n.num, n]))
-    const slots: Record<string, Slot> = {}
-    const status: Record<string, RepStatus> = {}
-    for (const doc of docs) {
-      status[doc.num] = repStatus(doc)
-      const first = livePicks(doc)[0]
-      const entry = byNum.get(doc.num)
-      const slot = first && entry ? slotOfPick(entry, first) : null
-      if (slot) slots[doc.num] = slot
+const ALL_HUNDREDS = Array.from({ length: 10 }, (_, i) => i)
+const ALL_NUMS = ALL_HUNDREDS.flatMap(numsOfHundred)
+
+/** 000〜999 の代表① (下3桁の一覧のように全部を 1 画面に並べるとき)。百の位 10 個ぶんを読む */
+export function useAllRepSlots(numbers: NumberEntry[]) {
+  const [state, setState] = useState<RepSlotsState>('loading')
+  useEffect(() => {
+    let alive = true
+    Promise.all(ALL_HUNDREDS.map(loadHundred))
+      .then(() => alive && setState('ready'))
+      .catch(() => alive && setState('error'))
+    return () => {
+      alive = false
     }
-    return { slots, status, state }
-  }, [docs, numbers, state])
+  }, [])
+  const docs = useNumberDocs(ALL_NUMS)
+  return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
+}
+
+function repSlotsOf(
+  docs: ReturnType<typeof useNumberDocs>,
+  numbers: NumberEntry[],
+  state: RepSlotsState
+) {
+  const byNum = new Map(numbers.map((n) => [n.num, n]))
+  const slots: Record<string, Slot> = {}
+  const status: Record<string, RepStatus> = {}
+  for (const doc of docs) {
+    status[doc.num] = repStatus(doc)
+    const first = livePicks(doc)[0]
+    const entry = byNum.get(doc.num)
+    const slot = first && entry ? slotOfPick(entry, first) : null
+    if (slot) slots[doc.num] = slot
+  }
+  return { slots, status, state }
 }
 
 export type RepInfo = {
