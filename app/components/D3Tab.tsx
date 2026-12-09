@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useState, useCallback, useMemo } from 'preact/hooks'
+import { useState, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import { DIGIT_COLORS, D3_LIST } from '../data/constants'
 import { loadD3Records } from '../data/storage'
@@ -12,6 +12,7 @@ import { classifyXY, tileFromNum, type GroupKey } from '../lib/yearMap'
 import { useRepSlots } from '../lib/useRepSlots'
 import { MapTileView } from './MapView'
 import CodeGroups, { Z_KANA, type CodeGroup } from './CodeGroups'
+import { Segmented, type SegOption } from './Segmented'
 
 type Props = {
   numbers: NumberEntry[]
@@ -19,8 +20,16 @@ type Props = {
   onToggleBm: (key: string) => void
 }
 
-type RevealState = Record<string, boolean>
 type ViewMode = 'seq' | 'group'
+
+const VIEW_OPTIONS: SegOption<ViewMode>[] = [
+  { id: 'group', label: '末尾' },
+  { id: 'seq', label: '数字順' },
+]
+const SHOW_OPTIONS: SegOption<'digit' | 'image'>[] = [
+  { id: 'digit', label: '数字' },
+  { id: 'image', label: '画像' },
+]
 
 // 末尾グループ。X=Z の up と Y=Z の down を先に抜き、残りを Z (0-6) で分ける (年マップと同じ分け方)。
 // 桁を見れば答えの出る up / down がペアに混ざると、覚える組が崩れるため。
@@ -94,8 +103,7 @@ function ImageTiles({
 }
 
 function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
-  const [revealed, setRevealed] = useState<RevealState>({})
-  const { selected, select: setSelected } = useSelection<string>()
+  const { selected, select: setSelected, toggle } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
   const [showImages, setShowImages] = useState(
     () => localStorage.getItem(IMAGES_KEY) === '1'
@@ -116,25 +124,7 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
     return m
   }, [numbers])
 
-  const toggleReveal = useCallback((xyz: string) => {
-    setRevealed((prev) => ({ ...prev, [xyz]: !prev[xyz] }))
-    setSelected(xyz)
-  }, [])
-
-  const revealAll = useCallback(() => {
-    const next: RevealState = {}
-    for (const xyz of D3_LIST) {
-      next[xyz] = true
-    }
-    setRevealed(next)
-  }, [])
-
-  const hideAll = useCallback(() => {
-    setRevealed({})
-    setSelected(null)
-  }, [])
-
-  // 前へ / 次へ は今の並び (順番 / 末尾グループ) で送る
+  // 前へ / 次へ は今の並び (数字順 / 末尾) で送る
   const nav = useMemo(() => {
     if (selected === null) return undefined
     const order =
@@ -160,7 +150,6 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
   const renderCell = (xyz: string) => {
     const xy = xyz.slice(0, 2)
     const z = xyz[2]
-    const isRevealed = !!revealed[xyz]
     const isSelected = selected === xyz
     const lastAns = lastAnswers.get(xy)
     const zn = Number(z)
@@ -172,18 +161,15 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
         class={
           'd3-cell' +
           (isSelected ? ' selected' : '') +
-          (isRevealed ? ' revealed' : '') +
           (lastAns ? (lastAns.correct ? ' last-correct' : ' last-wrong') : '')
         }
-        onClick={() => toggleReveal(xyz)}
+        onClick={() => toggle(xyz)}
       >
         <span class="d3-prefix">
           <span class={'d3-digit' + xCls}>{xyz[0]}</span>
           <span class={'d3-digit' + yCls}>{xyz[1]}</span>
         </span>
-        <span class={'d3-suffix' + (isRevealed ? '' : ' hidden')}>
-          {isRevealed ? z : '?'}
-        </span>
+        <span class="d3-suffix">{z}</span>
       </div>
     )
   }
@@ -265,30 +251,18 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
     <>
       <DockBar title="年コード" sub={<>2桁→1桁 (100問){recordSummary}</>} />
       <DockRow>
-        <button
-          class={'d2-mode-btn' + (viewMode === 'group' ? ' active' : '')}
-          onClick={() => setViewMode('group')}
-        >
-          末尾グループ
-        </button>
-        <button
-          class={'d2-mode-btn' + (viewMode === 'seq' ? ' active' : '')}
-          onClick={() => setViewMode('seq')}
-        >
-          数字順
-        </button>
-        <button
-          class={'d2-mode-btn' + (showImages ? ' active' : '')}
-          onClick={() => changeShowImages(!showImages)}
-        >
-          画像
-        </button>
-        <button class="d2-mode-btn" onClick={revealAll}>
-          全表示
-        </button>
-        <button class="d2-mode-btn" onClick={hideAll}>
-          全隠す
-        </button>
+        <Segmented
+          ariaLabel="並び"
+          options={VIEW_OPTIONS}
+          value={viewMode}
+          onChange={setViewMode}
+        />
+        <Segmented
+          ariaLabel="表示"
+          options={SHOW_OPTIONS}
+          value={showImages ? 'image' : 'digit'}
+          onChange={(id) => changeShowImages(id === 'image')}
+        />
       </DockRow>
     </>
   )

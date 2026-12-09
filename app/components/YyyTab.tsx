@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useCallback, useMemo, useState } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import { DIGIT_COLORS } from '../data/constants'
 import NumDetailPanel from './NumDetailPanel'
@@ -7,6 +7,7 @@ import Screen, { DockBar, DockRow } from './Screen'
 import DetailSheet from './DetailSheet'
 import { MapTileView } from './MapView'
 import CodeGroups, { Z_KANA, type CodeGroup } from './CodeGroups'
+import { Segmented, type SegOption } from './Segmented'
 import { navAround, useSelection } from '../lib/useSelection'
 import { tileFromNum } from '../lib/yearMap'
 import { useAllRepSlots } from '../lib/useRepSlots'
@@ -26,6 +27,15 @@ type Props = {
 }
 
 type ViewMode = 'seq' | 'group'
+
+const VIEW_OPTIONS: SegOption<ViewMode>[] = [
+  { id: 'group', label: '末尾' },
+  { id: 'seq', label: '数字順' },
+]
+const SHOW_OPTIONS: SegOption<'digit' | 'image'>[] = [
+  { id: 'digit', label: '数字' },
+  { id: 'image', label: '画像' },
+]
 
 const CODE_GROUPS: CodeGroup[] = YYY_GROUPS.map(([code, items]) => ({
   key: code,
@@ -78,8 +88,7 @@ function ImageTiles({
 
 /** .YYY 辞書: 年の下3桁 YYY → コード 0〜6。年のコードは千の位のコードと足す */
 function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
-  const { selected, select: setSelected } = useSelection<string>()
+  const { selected, select: setSelected, toggle } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
   const [showImages, setShowImages] = useState(
     () => localStorage.getItem(IMAGES_KEY) === '1'
@@ -94,21 +103,7 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
     [numbers]
   )
 
-  const toggleReveal = useCallback((yyy: string) => {
-    setRevealed((prev) => ({ ...prev, [yyy]: !prev[yyy] }))
-    setSelected(yyy)
-  }, [])
-
-  const revealAll = useCallback(() => {
-    setRevealed(Object.fromEntries(YYY_LIST.map((yyy) => [yyy, true])))
-  }, [])
-
-  const hideAll = useCallback(() => {
-    setRevealed({})
-    setSelected(null)
-  }, [])
-
-  // 前へ / 次へ は今の並び (数字順 / 末尾グループ) で送る
+  // 前へ / 次へ は今の並び (数字順 / 末尾) で送る
   const nav = useMemo(() => {
     if (selected === null) return undefined
     const order = viewMode === 'seq' ? YYY_LIST : GROUP_ORDER
@@ -116,21 +111,14 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
   }, [selected, viewMode, setSelected])
 
   const renderCell = (yyy: string) => {
-    const isRevealed = !!revealed[yyy]
     return (
       <div
         key={yyy}
-        class={
-          'd3-cell' +
-          (selected === yyy ? ' selected' : '') +
-          (isRevealed ? ' revealed' : '')
-        }
-        onClick={() => toggleReveal(yyy)}
+        class={'d3-cell' + (selected === yyy ? ' selected' : '')}
+        onClick={() => toggle(yyy)}
       >
         <span class="d3-prefix">{yyy}</span>
-        <span class={'d3-suffix' + (isRevealed ? '' : ' hidden')}>
-          {isRevealed ? CODE_OF[yyy] : '?'}
-        </span>
+        <span class="d3-suffix">{CODE_OF[yyy]}</span>
       </div>
     )
   }
@@ -186,30 +174,18 @@ function YyyTab({ numbers, bookmarks, onToggleBm }: Props) {
         }
       />
       <DockRow>
-        <button
-          class={'d2-mode-btn' + (viewMode === 'group' ? ' active' : '')}
-          onClick={() => setViewMode('group')}
-        >
-          末尾グループ
-        </button>
-        <button
-          class={'d2-mode-btn' + (viewMode === 'seq' ? ' active' : '')}
-          onClick={() => setViewMode('seq')}
-        >
-          数字順
-        </button>
-        <button
-          class={'d2-mode-btn' + (showImages ? ' active' : '')}
-          onClick={() => changeShowImages(!showImages)}
-        >
-          画像
-        </button>
-        <button class="d2-mode-btn" onClick={revealAll}>
-          全表示
-        </button>
-        <button class="d2-mode-btn" onClick={hideAll}>
-          全隠す
-        </button>
+        <Segmented
+          ariaLabel="並び"
+          options={VIEW_OPTIONS}
+          value={viewMode}
+          onChange={setViewMode}
+        />
+        <Segmented
+          ariaLabel="表示"
+          options={SHOW_OPTIONS}
+          value={showImages ? 'image' : 'digit'}
+          onChange={(id) => changeShowImages(id === 'image')}
+        />
       </DockRow>
     </>
   )

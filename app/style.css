@@ -1396,9 +1396,6 @@ body {
   font-size: 12px;
   color: var(--accent);
 }
-.d3-suffix.hidden {
-  color: var(--border);
-}
 /* 組ごとに Z の色 (--c) の箱で囲む。見出しを箱の中に入れ、上下どちらの組の見出しかを取り違えないようにする */
 .d3-z-section {
   border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
@@ -6770,6 +6767,9 @@ button.is-failed {
 }
 .seg-row > .seg {
   flex: 1 1 auto;
+}
+.dock-row > .seg {
+  flex: 1 1 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .seg-opt {
