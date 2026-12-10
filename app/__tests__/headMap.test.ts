@@ -35,7 +35,7 @@ describe('400 マップ (頭 1〜4 + 年足)', () => {
     }
   })
 
-  it('末尾の組は 100〜499 を 1 回ずつ持ち、up は X=Z・down は Y=Z', () => {
+  it('末尾の組は 100〜499 を 1 回ずつ持ち、up は 頭=Z・mid は X=Z・down は Y=Z (先に当たった組)', () => {
     const groups = groupByEdge(HEAD_LIST, classifyHead)
     const all = groups.flatMap(([, items]) => items)
     expect(all).toHaveLength(400)
@@ -43,10 +43,26 @@ describe('400 マップ (頭 1〜4 + 年足)', () => {
     for (const [group, items] of groups) {
       for (const hxy of items) {
         const code = headCode(hxy)
-        if (group === 'up') expect(hxy[1]).toBe(code)
-        else if (group === 'down') expect(hxy[2]).toBe(code)
-        else expect(group).toBe(code)
+        if (group === 'up') expect(hxy[0]).toBe(code)
+        else if (group === 'mid') {
+          expect(hxy[0]).not.toBe(code)
+          expect(hxy[1]).toBe(code)
+        } else if (group === 'down') {
+          expect(hxy[0]).not.toBe(code)
+          expect(hxy[1]).not.toBe(code)
+          expect(hxy[2]).toBe(code)
+        } else expect(group).toBe(code)
       }
     }
+  })
+
+  it('組の大きさ: up 57・mid 36・down 32 (頭は 1〜4 なので up はコード 1〜4 からだけ抜ける)', () => {
+    const size = Object.fromEntries(
+      groupByEdge(HEAD_LIST, classifyHead).map(([g, items]) => [
+        g,
+        items.length,
+      ])
+    )
+    expect(size).toMatchObject({ up: 57, mid: 36, down: 32, '0': 46, '5': 48 })
   })
 })

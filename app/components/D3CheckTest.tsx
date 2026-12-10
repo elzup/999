@@ -6,6 +6,8 @@ import { loadD3Records, saveD3Records } from '../data/storage'
 import { vibrate } from '../lib/haptics'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import RecordPanel from './RecordPanel'
+import { YearResultMap } from './YearMapTab'
+import { YearResultGroups } from './D3Tab'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
 import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
@@ -249,6 +251,8 @@ export function useD3CheckTest(): {
   const [showRecords, setShowRecords] = useState(false)
   const [review, setReview] = useState<{
     items: ReviewItem[]
+    /** 間違えた番号 (0XY)。結果のマップで覆わずに見せる */
+    wrong: Set<string>
     score: number
     total: number
     time: number
@@ -302,6 +306,9 @@ export function useD3CheckTest(): {
       })
       setReview({
         items: applyMarks(items, marks),
+        wrong: new Set(
+          answers.filter((a) => !a.correct).map((a) => '0' + a.xy)
+        ),
         score,
         total: answers.length,
         time,
@@ -340,6 +347,30 @@ export function useD3CheckTest(): {
           time={review.time}
           items={review.items}
           onClose={() => setReview(null)}
+          views={[
+            {
+              id: 'map',
+              label: 'マップ',
+              render: (open) => (
+                <YearResultMap
+                  numbers={numbers}
+                  wrong={review.wrong}
+                  onOpen={open}
+                />
+              ),
+            },
+            {
+              id: 'group',
+              label: 'グループ',
+              render: (open) => (
+                <YearResultGroups
+                  numbers={numbers}
+                  wrong={review.wrong}
+                  onOpen={open}
+                />
+              ),
+            },
+          ]}
         />
       ) : null}
     </>

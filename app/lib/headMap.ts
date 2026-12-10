@@ -29,10 +29,14 @@ export const HEAD_LIST: string[] = HEADS.flatMap((head) =>
   Array.from({ length: 100 }, (_, n) => `${head}${String(n).padStart(2, '0')}`)
 )
 
-/** 末尾の組。年コードと同じく、年足の X が Z と同じなら up、Y が同じなら down、それ以外は Z */
+/**
+ * 末尾の組。頭 (百の位) が Z と同じなら up、年足の X が同じなら mid、Y が同じなら down、それ以外は Z。
+ * 2 つ以上が Z と同じときは up → mid → down の順で先に当たった組 (mid・down は年コードの up・down と同じ見方)
+ */
 export function classifyHead(hxy: string): GroupKey {
   const code = headCode(hxy)
-  if (hxy[1] === code) return 'up'
+  if (hxy[0] === code) return 'up'
+  if (hxy[1] === code) return 'mid'
   if (hxy[2] === code) return 'down'
   return code
 }

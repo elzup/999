@@ -77,6 +77,44 @@ function ImageTiles({
   })
 }
 
+/**
+ * 年コードテストの結果を末尾グループで見せる (年コード一覧の «末尾» と同じ並び・画像のマス)。
+ * 間違えた番号 (0XY) 以外は透過の黒で覆い、タイルを押すと結果の一覧と同じ詳細を開く
+ */
+export function YearResultGroups({
+  numbers,
+  wrong,
+  onOpen,
+}: {
+  numbers: NumberEntry[]
+  wrong: ReadonlySet<string>
+  onOpen: (num: string) => void
+}) {
+  const { slots } = useRepSlots(0, numbers)
+  const byNum = useMemo(
+    () => new Map(numbers.map((entry) => [entry.num, entry])),
+    [numbers]
+  )
+  return (
+    <CodeGroups
+      groups={CODE_GROUPS}
+      renderOne={(xyz) => {
+        const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots)
+        return (
+          <div key={xyz} class="d3-img-cell">
+            <MapTileView
+              tile={tile}
+              selected={false}
+              onSelect={() => onOpen(tile.num)}
+              dimmed={!wrong.has(tile.num)}
+            />
+          </div>
+        )
+      }}
+    />
+  )
+}
+
 function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
   const { selected, select: setSelected, toggle } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')

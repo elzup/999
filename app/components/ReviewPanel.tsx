@@ -1,9 +1,11 @@
 import { h } from 'preact'
+import type { ComponentChildren } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import { numOfBmKey, useNumberContext } from '../lib/numberContext'
 import { useSelection } from '../lib/useSelection'
+import { Segmented } from './Segmented'
 
 export type ReviewItem = {
   label: string
@@ -46,7 +48,20 @@ type Props = {
    * 出題順に 1 列で並べる (Q1, Q2, …)。渡さなければ 間違えた問題 → 正解 に分ける
    */
   inOrder?: boolean
+  /**
+   * 一覧のほかの見せ方 (年コードのマップ・グループ)。渡すと «一覧 / …» の切替を出す。
+   * open はタイルを押したときに詳細を開く (一覧の行を押したときと同じ)
+   */
+  views?: ReviewView[]
 }
+
+export type ReviewView = {
+  id: string
+  label: string
+  render: (open: (num: string) => void) => ComponentChildren
+}
+
+const LIST_VIEW = 'list'
 
 const numOf = (item: ReviewItem) => item.num ?? numOfBmKey(item.bmKey)
 
@@ -60,9 +75,12 @@ function ReviewPanel({
   bookmarks,
   onToggleBm,
   inOrder,
+  views,
 }: Props) {
   const ctx = useNumberContext()
   const [onlyMarked, setOnlyMarked] = useState(false)
+  const [view, setView] = useState(LIST_VIEW)
+  const other = views?.find((v) => v.id === view)
 
   const markedCount = items.filter((i) => i.marked).length
   const shown = onlyMarked ? items.filter((i) => i.marked) : items
@@ -170,7 +188,13 @@ function ReviewPanel({
       }}
     >
       <div class="review-panel">
-        <div class={'review-list' + (inOrder ? ' is-ordered' : '')}>
+        {other ? (
+          <div class="review-map">{other.render(setDetailNum)}</div>
+        ) : null}
+        <div
+          class={'review-list' + (inOrder ? ' is-ordered' : '')}
+          hidden={Boolean(other)}
+        >
           {inOrder ? (
             shown.map((item) => orderedRow(item, items.indexOf(item)))
           ) : (
@@ -224,6 +248,16 @@ function ReviewPanel({
             >
               ⚑ 印のみ {markedCount}
             </button>
+          ) : null}
+          {views?.length ? (
+            <span class="review-view-switch">
+              <Segmented
+                ariaLabel="結果の見せ方"
+                options={[{ id: LIST_VIEW, label: '一覧' }, ...views]}
+                value={view}
+                onChange={setView}
+              />
+            </span>
           ) : null}
         </div>
         {/* 閉じるはシートの最下段 (親指側) */}

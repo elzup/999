@@ -88,7 +88,8 @@ export function classifyXY(xy: string): GroupKey {
 
 // 末尾の一覧の並び。X=Z の up と Y=Z の down を先に抜き、残りを Z (0-6) で分ける。
 // 桁を見れば答えの出る up / down がペアに混ざると、覚える組が崩れるため。
-// stack-up で下から積むので、down を最下段・up を最上段にすると年マップの上下と揃う
+// stack-up で下から積むので、down を最下段・up を最上段にすると年マップの上下と揃う。
+// mid は 400 だけの組 (年足の X=Z。頭=Z の up の下に置く)
 export const EDGE_GROUP_ORDER: GroupKey[] = [
   'down',
   '0',
@@ -98,6 +99,7 @@ export const EDGE_GROUP_ORDER: GroupKey[] = [
   '4',
   '5',
   '6',
+  'mid',
   'up',
 ]
 

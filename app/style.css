@@ -2049,6 +2049,15 @@ body {
   overflow-y: auto;
   padding: 8px 16px;
 }
+/* 結果をマップで見る (年コード)。マップは縦横比を保って幅いっぱい */
+.review-map {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.review-view-switch {
+  margin-left: auto;
+}
 .review-section-label {
   font-size: 11px;
   color: var(--text2);
@@ -4102,6 +4111,14 @@ body {
 .ymap-tile.sel {
   outline: 2px solid var(--accent, #4ade80);
   outline-offset: -1px;
+}
+/* テスト結果のマップで、間違えていないタイルを透過の黒で覆う */
+.ymap-tile.is-dimmed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  pointer-events: none;
 }
 .ymap-tile-img {
   width: 100%;

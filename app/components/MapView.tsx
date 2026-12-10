@@ -46,16 +46,21 @@ export function MapTileView({
   selected,
   onSelect,
   rep,
+  dimmed,
 }: {
   tile: MapTile
   selected: boolean
   onSelect: () => void
   /** 代表の確定状態。確定していないタイルだけ右上に印を付ける */
   rep?: RepStatus
+  /** 透過の黒で覆う (テスト結果のマップで、間違えていないタイル) */
+  dimmed?: boolean
 }) {
   return (
     <button
-      class={'ymap-tile' + (selected ? ' sel' : '')}
+      class={
+        'ymap-tile' + (selected ? ' sel' : '') + (dimmed ? ' is-dimmed' : '')
+      }
       title={`${tile.xy} → ${tile.num}${tile.word ? ' ' + tile.word : ''}${
         rep && rep !== 'confirmed' ? ' (' + REP_STATUS_LABEL[rep] + ')' : ''
       }`}
@@ -79,6 +84,106 @@ export function MapTileView({
   )
 }
 
+/**
+ * 2 次元のマップの本体 (タイル・帯・ラベル)。下から上へは並べ替えない (位置そのものが意味を持つ)。
+ * 年マップの画面とテスト結果のマップで使う
+ */
+export function MapGrid({
+  cells,
+  bounds,
+  selected,
+  onSelect,
+  repStatusOf,
+  dim,
+}: {
+  cells: RenderedCell[]
+  bounds: MapBounds
+  selected: string | null
+  onSelect: (num: string) => void
+  repStatusOf?: Record<string, RepStatus>
+  /** true のタイルを透過の黒で覆う */
+  dim?: (num: string) => boolean
+}) {
+  const units = useMemo(() => buildUnits(cells), [cells])
+  return (
+    <div
+      class="ymap-grid"
+      style={{
+        gridTemplateColumns: `repeat(${bounds.cols}, 1fr)`,
+        gridTemplateRows: `repeat(${bounds.rows}, 1fr)`,
+        aspectRatio: `${bounds.cols} / ${bounds.rows}`,
+      }}
+    >
+      {units.map((unit: MapUnit) => (
+        <div
+          key={unit.key}
+          class={'ymap-unit' + (unit.tile ? '' : ' empty')}
+          style={{
+            gridColumn: `${unit.gx - bounds.minX + 1} / span 1`,
+            gridRow: `${unit.gy - bounds.minY + 1} / span 1`,
+            '--ymap-c': unit.color,
+            borderTopWidth: unit.borders.top ? '2.5px' : '0',
+            borderRightWidth: unit.borders.right ? '2.5px' : '0',
+            borderBottomWidth: unit.borders.bottom ? '2.5px' : '0',
+            borderLeftWidth: unit.borders.left ? '2.5px' : '0',
+          }}
+        >
+          {unit.tile ? (
+            <MapTileView
+              tile={unit.tile}
+              selected={selected === unit.tile.num}
+              onSelect={() => unit.tile && onSelect(unit.tile.num)}
+              rep={repStatusOf?.[unit.tile.num]}
+              dimmed={dim?.(unit.tile.num)}
+            />
+          ) : null}
+        </div>
+      ))}
+      {/* 帯 (up / down): 矩形いっぱいに member を等幅で 1 列に並べ、外周だけ枠を描く */}
+      {cells
+        .filter((cell) => cell.strip)
+        .map((cell) => (
+          <div
+            key={`strip-${cell.label}`}
+            class="ymap-strip"
+            style={{
+              gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
+              gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
+              gridTemplateColumns: `repeat(${Math.max(cell.tiles.length, 1)}, minmax(0, 1fr))`,
+              '--ymap-c': cell.color,
+            }}
+          >
+            {cell.tiles.map((tile) => (
+              <div key={tile.num} class="ymap-strip-slot">
+                <MapTileView
+                  tile={tile}
+                  selected={selected === tile.num}
+                  onSelect={() => onSelect(tile.num)}
+                  rep={repStatusOf?.[tile.num]}
+                  dimmed={dim?.(tile.num)}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+      {cells.map((cell, i) => (
+        <div
+          key={`label-${i}`}
+          class="ymap-cell-label-wrap"
+          style={{
+            gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
+            gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
+          }}
+        >
+          <span class="ymap-cell-label">
+            {GROUP_LABEL[cell.group] ?? cell.group}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function MapView({
   numbers,
   bookmarks,
@@ -94,8 +199,6 @@ function MapView({
     state: repState,
   } = useRepSlots(hundred, numbers)
   const { cells, bounds } = useMemo(() => build(repSlots), [build, repSlots])
-
-  const units = useMemo(() => buildUnits(cells), [cells])
 
   // 前へ / 次へ は番号順 (マップ上の位置はばらばらなので、番号で隣へ送る)
   const order = useMemo(
@@ -160,81 +263,14 @@ function MapView({
     </>
   )
 
-  // 2 次元のマップなので下から上へは並べ替えない (位置そのものが意味を持つ)
   const main = (
-    <div
-      class="ymap-grid"
-      style={{
-        gridTemplateColumns: `repeat(${bounds.cols}, 1fr)`,
-        gridTemplateRows: `repeat(${bounds.rows}, 1fr)`,
-        aspectRatio: `${bounds.cols} / ${bounds.rows}`,
-      }}
-    >
-      {units.map((unit: MapUnit) => (
-        <div
-          key={unit.key}
-          class={'ymap-unit' + (unit.tile ? '' : ' empty')}
-          style={{
-            gridColumn: `${unit.gx - bounds.minX + 1} / span 1`,
-            gridRow: `${unit.gy - bounds.minY + 1} / span 1`,
-            '--ymap-c': unit.color,
-            borderTopWidth: unit.borders.top ? '2.5px' : '0',
-            borderRightWidth: unit.borders.right ? '2.5px' : '0',
-            borderBottomWidth: unit.borders.bottom ? '2.5px' : '0',
-            borderLeftWidth: unit.borders.left ? '2.5px' : '0',
-          }}
-        >
-          {unit.tile ? (
-            <MapTileView
-              tile={unit.tile}
-              selected={sel === unit.tile.num}
-              onSelect={() => unit.tile && toggle(unit.tile.num)}
-              rep={repStatusOf[unit.tile.num]}
-            />
-          ) : null}
-        </div>
-      ))}
-      {/* 帯 (up / down): 矩形いっぱいに member を等幅で 1 列に並べ、外周だけ枠を描く */}
-      {cells
-        .filter((cell) => cell.strip)
-        .map((cell) => (
-          <div
-            key={`strip-${cell.label}`}
-            class="ymap-strip"
-            style={{
-              gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
-              gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
-              gridTemplateColumns: `repeat(${Math.max(cell.tiles.length, 1)}, minmax(0, 1fr))`,
-              '--ymap-c': cell.color,
-            }}
-          >
-            {cell.tiles.map((tile) => (
-              <div key={tile.num} class="ymap-strip-slot">
-                <MapTileView
-                  tile={tile}
-                  selected={sel === tile.num}
-                  onSelect={() => toggle(tile.num)}
-                  rep={repStatusOf[tile.num]}
-                />
-              </div>
-            ))}
-          </div>
-        ))}
-      {cells.map((cell, i) => (
-        <div
-          key={`label-${i}`}
-          class="ymap-cell-label-wrap"
-          style={{
-            gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
-            gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
-          }}
-        >
-          <span class="ymap-cell-label">
-            {GROUP_LABEL[cell.group] ?? cell.group}
-          </span>
-        </div>
-      ))}
-    </div>
+    <MapGrid
+      cells={cells}
+      bounds={bounds}
+      selected={sel}
+      onSelect={toggle}
+      repStatusOf={repStatusOf}
+    />
   )
 
   return <Screen main={main} panel={panel} dock={dock} />
