@@ -1,5 +1,5 @@
 import type { CodeDict } from './CodeDictTab'
-import { toCodeGroups } from './CodeGroups'
+import { HEAD_EDGE, toCodeGroups } from './CodeGroups'
 import { groupByEdge } from '../lib/yearMap'
 import {
   THOUSAND_CODES,
@@ -33,7 +33,7 @@ export const HEAD_DICT: CodeDict = {
   title: '400',
   sub: '頭 = 年頭 ÷ 4 の余り (0→4) ・ 19→3 20→4',
   list: HEAD_LIST,
-  groups: toCodeGroups(groupByEdge(HEAD_LIST, classifyHead)),
+  groups: toCodeGroups(groupByEdge(HEAD_LIST, classifyHead), HEAD_EDGE),
   codeOf: Object.fromEntries(HEAD_LIST.map((hxy) => [hxy, headCode(hxy)])),
   hundreds: HEADS,
   imagesKey: 'headTab.images',

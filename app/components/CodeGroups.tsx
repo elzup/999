@@ -21,19 +21,34 @@ export type CodeGroup = {
   note: string
 }
 
+type Edges = Record<string, { rule: string; color: string }>
+
 // up / down の箱の色は年マップの帯と同じ
-const EDGE: Record<string, { rule: string; color: string }> = {
+const EDGE: Edges = {
   up: { rule: 'X=Z', color: '#e5e7eb' },
   down: { rule: 'Y=Z', color: '#6b7280' },
 }
 
-/** [組, 中身] の並びに箱の色と見出しの一言を付ける。up / down 以外の組はコード 0〜6 */
-export function toCodeGroups(groups: [string, string[]][]): CodeGroup[] {
+/**
+ * 400 の組。頭 (百の位) が Z と同じ up を足し、年コードの up (X=Z) は mid と呼ぶ。
+ * mid・down の色は年コードの up・down と同じ (同じ見方なので)
+ */
+export const HEAD_EDGE: Edges = {
+  up: { rule: '頭=Z', color: '#f0abfc' },
+  mid: EDGE.up,
+  down: EDGE.down,
+}
+
+/** [組, 中身] の並びに箱の色と見出しの一言を付ける。edges に無い組はコード 0〜6 */
+export function toCodeGroups(
+  groups: [string, string[]][],
+  edges: Edges = EDGE
+): CodeGroup[] {
   return groups.map(([key, items]) => ({
     key,
     items,
-    color: EDGE[key]?.color ?? DIGIT_COLORS[Number(key)],
-    note: EDGE[key]?.rule ?? Z_KANA[key],
+    color: edges[key]?.color ?? DIGIT_COLORS[Number(key)],
+    note: edges[key]?.rule ?? Z_KANA[key],
   }))
 }
 
