@@ -72,22 +72,26 @@ export function useRepSlots(hundred: number, numbers: NumberEntry[]) {
   return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
 }
 
-const ALL_HUNDREDS = Array.from({ length: 10 }, (_, i) => i)
-const ALL_NUMS = ALL_HUNDREDS.flatMap(numsOfHundred)
-
-/** 000〜999 の代表① (下3桁の一覧のように全部を 1 画面に並べるとき)。百の位 10 個ぶんを読む */
-export function useAllRepSlots(numbers: NumberEntry[]) {
+/**
+ * いくつかの百の位の代表① (下3桁・400 マップのように何百にもまたがる一覧を 1 画面に並べるとき)。
+ * hundreds は描くたびに作り直さない定数を渡す (変わると読み直す)
+ */
+export function useHundredsRepSlots(
+  hundreds: readonly number[],
+  numbers: NumberEntry[]
+) {
   const [state, setState] = useState<RepSlotsState>('loading')
   useEffect(() => {
     let alive = true
-    Promise.all(ALL_HUNDREDS.map(loadHundred))
+    Promise.all(hundreds.map(loadHundred))
       .then(() => alive && setState('ready'))
       .catch(() => alive && setState('error'))
     return () => {
       alive = false
     }
-  }, [])
-  const docs = useNumberDocs(ALL_NUMS)
+  }, [hundreds])
+  const nums = useMemo(() => hundreds.flatMap(numsOfHundred), [hundreds])
+  const docs = useNumberDocs(nums)
   return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
 }
 

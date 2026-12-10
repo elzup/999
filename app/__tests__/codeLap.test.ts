@@ -3,9 +3,10 @@ import { centuryLapItems, lapOrder, monthLapItems } from '../lib/codeLap'
 import { CENTURY_CODES, MONTH_CODES } from '../lib/weekday'
 
 describe('年頭・月コードの 1 周テスト', () => {
-  it('年頭は世紀コードの表の 11 個を 1 回ずつ持つ', () => {
+  it('年頭は 15〜24 の 10 個を 1 回ずつ持ち、2500 年だけの 25 は出さない', () => {
     const items = centuryLapItems()
-    expect(items).toHaveLength(Object.keys(CENTURY_CODES).length)
+    expect(items).toHaveLength(10)
+    expect(items.some((item) => item.prompt === '年頭 25')).toBe(false)
     expect(new Set(items.map((item) => item.prompt)).size).toBe(items.length)
     expect(items).toContainEqual({
       prompt: '年頭 19',

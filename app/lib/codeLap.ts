@@ -9,11 +9,16 @@ export type CodeItem = {
   answer: string
 }
 
+// 年頭 25 は範囲の端の 2500 年 1 年だけで、曜日の問題にはほぼ出ない (1 問 1/1001) ので 1 周に入れない
+const LAST_CENTURY_BASE = 2500
+
 export function centuryLapItems(): CodeItem[] {
-  return Object.entries(CENTURY_CODES).map(([base, code]) => ({
-    prompt: `年頭 ${Number(base) / 100}`,
-    answer: String(code),
-  }))
+  return Object.entries(CENTURY_CODES)
+    .filter(([base]) => Number(base) !== LAST_CENTURY_BASE)
+    .map(([base, code]) => ({
+      prompt: `年頭 ${Number(base) / 100}`,
+      answer: String(code),
+    }))
 }
 
 const pick = <T>(list: T[], rng: () => number) =>

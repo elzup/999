@@ -2,7 +2,8 @@ import { h } from 'preact'
 import { useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import D3Tab from './D3Tab'
-import YyyTab from './YyyTab'
+import CodeDictTab from './CodeDictTab'
+import { HEAD_DICT, YYY_DICT } from './codeDicts'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
 import { useSlideTest } from './SlideLauncher'
@@ -112,11 +113,27 @@ function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
             />
           ),
         },
+        // 400 と 下3桁 は同じ部品なので、key で切り替えのたびに作り直す (選択や並びを持ち越さない)
+        {
+          id: 'head',
+          label: '400',
+          render: () => (
+            <CodeDictTab
+              key="head"
+              dict={HEAD_DICT}
+              numbers={numbers}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
         {
           id: 'yyy',
           label: '下3桁',
           render: () => (
-            <YyyTab
+            <CodeDictTab
+              key="yyy"
+              dict={YYY_DICT}
               numbers={numbers}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}
