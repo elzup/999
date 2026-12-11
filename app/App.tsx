@@ -403,6 +403,7 @@ export function App() {
               {tab === 'weekday' && (
                 <WeekdayTab
                   numbers={data.numbers}
+                  dates={data.dates}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                 />

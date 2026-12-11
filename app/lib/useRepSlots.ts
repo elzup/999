@@ -72,6 +72,29 @@ export function useRepSlots(hundred: number, numbers: NumberEntry[]) {
   return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
 }
 
+/**
+ * いくつかの百の位の代表① (MYマップのように何百にもまたがる一覧を 1 画面に並べるとき)。
+ * hundreds は描くたびに作り直さない定数を渡す (変わると読み直す)
+ */
+export function useHundredsRepSlots(
+  hundreds: readonly number[],
+  numbers: NumberEntry[]
+) {
+  const [state, setState] = useState<RepSlotsState>('loading')
+  useEffect(() => {
+    let alive = true
+    Promise.all(hundreds.map(loadHundred))
+      .then(() => alive && setState('ready'))
+      .catch(() => alive && setState('error'))
+    return () => {
+      alive = false
+    }
+  }, [hundreds])
+  const nums = useMemo(() => hundreds.flatMap(numsOfHundred), [hundreds])
+  const docs = useNumberDocs(nums)
+  return useMemo(() => repSlotsOf(docs, numbers, state), [docs, numbers, state])
+}
+
 function repSlotsOf(
   docs: ReturnType<typeof useNumberDocs>,
   numbers: NumberEntry[],

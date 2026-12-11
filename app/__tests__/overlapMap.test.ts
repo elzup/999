@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
+import { buildMyCodes } from '../lib/myCode'
 import {
   GRID_CELLS,
   buildCardMarks,
   buildCells,
   buildHexMarks,
-  buildMmyy,
   buildOverlapData,
   describeCell,
 } from '../lib/overlapMap'
@@ -138,8 +138,8 @@ describe('markBoxOf (HEX・カードの箱)', () => {
   })
 })
 
-describe('buildMmyy (曜日の MYコード = 月 + 年頭)', () => {
-  const mmyy = buildMmyy()
+describe('buildMyCodes (曜日の MYコード = 月 + 年頭)', () => {
+  const mmyy = buildMyCodes()
   it('12 か月 × 年頭 15〜24 の 120 マス。10 月も 10xx (D-0293)', () => {
     expect(mmyy.size).toBe(120)
     expect(mmyy.get(1015)).toMatchObject({ month: 10, head: 15 })

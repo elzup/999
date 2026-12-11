@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest'
+import type { NumberEntry } from '../data/schema'
+import { buildMyTiles } from '../lib/myMap'
+
+const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
+  num,
+  w1: '',
+  w1k: '',
+  w2: '',
+  w2k: '',
+  hito: '',
+  mono: '',
+  gainen: '',
+  catScore: null,
+  w1Score: null,
+  w2Score: null,
+  ...over,
+})
+
+describe('buildMyTiles (曜日 › MYマップ)', () => {
+  const numbers = [
+    entry('319', { wh1: 'さいく', wh1Img: 'p319' }),
+    entry('116', {
+      wh1: 'いいろ',
+      wh1Img: 'h116',
+      wm1: 'いろ',
+      wm1Img: 'm116',
+    }),
+  ]
+  const dates = [entry('1115', { wh1: 'いいいこ', wh1Img: 'd1115' })]
+
+  it('月 1〜12 × 年頭 15〜24 の 120 枚を、月の順・年頭の順で並べる', () => {
+    const tiles = buildMyTiles(numbers, dates)
+    expect(tiles).toHaveLength(120)
+    expect(tiles[0]).toMatchObject({ num: '115', month: 1, head: 15 })
+    expect(tiles[119]).toMatchObject({ num: '1224', month: 12, head: 24 })
+  })
+
+  it('1〜9 月は番号の辞書、10〜12 月は日付の辞書の絵を使う', () => {
+    const byNum = new Map(
+      buildMyTiles(numbers, dates).map((tile) => [tile.num, tile])
+    )
+    expect(byNum.get('319')).toMatchObject({ code: 3, img: 'p319' })
+    expect(byNum.get('1115')).toMatchObject({ img: 'd1115' })
+    expect(byNum.get('1015')).toMatchObject({ entry: null, slot: null })
+  })
+
+  it('代表① (overrides) があればその絵を出す', () => {
+    const tiles = buildMyTiles(numbers, dates, { '116': 'wm1' })
+    expect(tiles.find((tile) => tile.num === '116')?.img).toBe('m116')
+  })
+})

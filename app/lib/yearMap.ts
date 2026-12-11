@@ -303,6 +303,12 @@ export function assignToLayout(
   return cells
 }
 
+/** コード 0〜6 (と up / down) → 年マップの色。MYマップも同じ色で囲む */
+export const YEAR_CODE_COLORS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    YEAR_MAP_LAYOUT.map((cell) => [parseLabel(cell.label).group, cell.color])
+  )
+
 /** 年コード 2次元マップ (000-099, 末尾グループ + up/down) を組む */
 export function buildYearMap(
   numbers: NumberEntry[],

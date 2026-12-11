@@ -4,6 +4,7 @@ import type { NumberEntry } from '../data/schema'
 import D3Tab from './D3Tab'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
+import MyMapTab from './MyMapTab'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
@@ -17,6 +18,8 @@ import { yearCodeDeck } from './slideDecks'
 
 type Props = {
   numbers: NumberEntry[]
+  /** 10〜12 月の日付の辞書 (MYマップの 1015〜1224 の絵) */
+  dates: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
 }
@@ -95,7 +98,7 @@ function WeekdayTestTab() {
   )
 }
 
-function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
+function WeekdayTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   return (
     <SubTabGroup
       storageKey="subtab.weekday"
@@ -117,6 +120,18 @@ function WeekdayTab({ numbers, bookmarks, onToggleBm }: Props) {
           render: () => (
             <YearMapTab
               numbers={numbers}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
+        {
+          id: 'mymap',
+          label: 'MYマップ',
+          render: () => (
+            <MyMapTab
+              numbers={numbers}
+              dates={dates}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}
             />
