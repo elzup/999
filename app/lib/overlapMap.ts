@@ -2,8 +2,8 @@
 //
 // 所属は合意した ER の定義 (src/db/model.js の CATEGORIES = peg_categories) から取る。
 // 10 月の日付は 001〜031、10 時台は 000〜059、1001〜1031 は保管 (D-0218 / D-0219) も定義どおりに出る。
-// HEX・カードは peg の space が別なので peg は共有しない。読みを 999 の読み規則 (src/encoder.js) で
-// 番号にして、格子に乗るものだけを打つ。UI 案の選択は D-0282 / D-0283
+// HEX・カードは peg の space が別なので peg は共有しない。HEX はキーの 10 進展開 (FF のデータの exp 列)、
+// カードは読みを 999 の読み規則 (src/encoder.js) で番号にして、格子に乗るものだけを打つ。D-0282 / D-0283 / D-0284
 import { CATEGORIES, allPegs } from '../../src/db/model.js'
 import { encode } from '../../src/encoder.js'
 
@@ -74,7 +74,7 @@ function digitsOf(kana: string): string | null {
   try {
     return encode(kana).digits
   } catch {
-    // 999 の読み規則で読めないかな (英字の字名の組み合わせの一部) は «格子に乗らない» として扱う
+    // 999 の読み規則で読めないかなは «格子に乗らない» として扱う
     return null
   }
 }
@@ -90,30 +90,22 @@ function markOf(label: string, kana: string, isSub = false): ReadingMark {
   }
 }
 
-// HEX の字名読み (F-1、.claude/skills/tier-score/hex-rules.ts の主の先頭)。0 は ま、ほかの数字は 999 の 1 桁の主
 export const HEX_CHARS = [...'0123456789ABCDEF']
-const HEX_NAME: Record<string, string> = {
-  A: 'あ',
-  B: 'び',
-  C: 'ち',
-  D: 'で',
-  E: 'え',
-  F: 'ふ',
-}
-const DIGIT_KANA = ['ま', 'い', 'に', 'さ', 'し', 'こ', 'ろ', 'な', 'は', 'き']
 
-/** 00〜FF の 256 キー。数字だけのキー (83) は番号と同じ読みなのでそのまま 0XY に乗る */
+/**
+ * HEX のキーの番号 = 各桁を 10 進にしてつなげたもの。FF のデータ (scripts/gen-ff-json.mjs → private/ff.json) の
+ * exp 列と同じ: B3 = 11|3 = 113、0A = 0|10 = 010、AB = 10|11 = 1011、数字だけのキーはそのまま (83)
+ */
+export function hexExpOf(key: string): string {
+  return [...key].map((ch) => String(Number.parseInt(ch, 16))).join('')
+}
+
+/** 00〜FF の 256 キー。2 桁の exp (数字だけのキー) は 999 と同じく先頭の 0 を省いた 0XY に乗る */
 export function buildHexMarks(): ReadingMark[] {
   return HEX_CHARS.flatMap((a) =>
     HEX_CHARS.map((b) => {
-      const key = a + b
-      if (/^\d\d$/.test(key)) {
-        return { label: key, kana: '', digits: key, n: gridNumberOf(key) }
-      }
-      const kana = [...key]
-        .map((ch) => HEX_NAME[ch] ?? DIGIT_KANA[Number(ch)])
-        .join('')
-      return markOf(key, kana)
+      const digits = hexExpOf(a + b)
+      return { label: a + b, kana: '', digits, n: gridNumberOf(digits) }
     })
   )
 }

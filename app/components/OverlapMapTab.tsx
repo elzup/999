@@ -28,7 +28,7 @@ import {
 
 // 設定 › 重なり。番号 000〜1299 の格子に 番号・日付・時刻・保管 の範囲と、HEX・カードの読みが当たる番号を重ねる。
 // UI は artifact «重なり図をアプリに入れる案» で選んだもの: 置き場所 A-3、並べ方 B-6・B-8・B-9 の切り替え、
-// 線と塗り C-1 (細線 + 薄塗り)、HEX は字名読み + 16×16 の枠と連動 (D-3・D-4)、カードは主 + 副 (E-2)。D-0282 / D-0283
+// 線と塗り C-1 (細線 + 薄塗り)、HEX はキーの 10 進展開 (B3 = 113、D-0284) + 16×16 の枠と連動 (D-4)、カードは主 + 副 (E-2)。D-0282 / D-0283
 
 const LAYOUT_KEY = 'overlap.layout'
 
@@ -64,7 +64,7 @@ function Legend() {
       })}
       <span>
         <i class="overlap-dot" />
-        HEX (字名読み)
+        HEX (10 進)
       </span>
       <span>
         <i class="overlap-dot is-card" />
@@ -254,7 +254,7 @@ function HexPanel({ marks, selection, onPick }: HexPanelProps) {
       .filter(Boolean)
       .join(' ')
   return (
-    <div class="overlap-hex" role="group" aria-label="HEX の枠 (字名読み)">
+    <div class="overlap-hex" role="group" aria-label="HEX の枠 (10 進)">
       <span />
       {HEX_CHARS.map((c) => (
         <span key={`top-${c}`} class="overlap-hex-head">

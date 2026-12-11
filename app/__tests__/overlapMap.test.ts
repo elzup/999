@@ -44,11 +44,15 @@ describe('buildCells (カテゴリの所属は ER の定義から)', () => {
 })
 
 describe('読み → 番号', () => {
-  it('HEX は字名読み。数字だけのキーはそのまま 0XY', () => {
+  it('HEX はキーの 10 進展開 (FF のデータの exp)。数字だけのキーは 0XY', () => {
     const hex = new Map(buildHexMarks().map((m) => [m.label, m]))
     expect(hex.size).toBe(256)
     expect(hex.get('83')?.n).toBe(83)
-    expect(hex.get('A3')).toMatchObject({ kana: 'あさ', n: 83 })
+    expect(hex.get('B3')).toMatchObject({ digits: '113', n: 113 })
+    expect(hex.get('0A')).toMatchObject({ digits: '010', n: 10 })
+    expect(hex.get('AB')?.n).toBe(1011)
+    expect(hex.get('FF')).toMatchObject({ digits: '1515', n: null })
+    expect([...hex.values()].filter((m) => m.n !== null)).toHaveLength(238)
   })
 
   it('カードは 1 拍目がランク、2 拍目がスート (8♠ はす = 833)', () => {
