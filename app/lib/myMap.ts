@@ -2,6 +2,12 @@ import type { NumberEntry } from '../data/schema'
 import { candidateAt, resolveSlot, type Slot } from './choice'
 import { buildMyCodes, type MyCode } from './myCode'
 
+/** 1〜9 月の番号 (115〜924) の代表①を読む百の位。10〜12 月は日付の辞書の絵を使う */
+export const MY_HUNDREDS: readonly number[] = Array.from(
+  { length: 9 },
+  (_, i) => i + 1
+)
+
 export type MyTile = MyCode & {
   /** MMYy の番号。1〜9 月は 999 の番号 (319)、10〜12 月は日付の 4 桁 (1115) */
   num: string

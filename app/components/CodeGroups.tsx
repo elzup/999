@@ -29,18 +29,31 @@ const EDGE: Edges = {
   down: { rule: 'Y=Z', color: '#6b7280' },
 }
 
-/** [組, 中身] の並びに箱の色と見出しの一言を付ける。up / down 以外の組はコード 0〜6 */
-export function toCodeGroups(groups: [string, string[]][]): CodeGroup[] {
+/**
+ * MYコードの組 (D-0299)。月が Z と同じ up を足し、年頭の十の位 X・一の位 Y が Z と同じものを mid・down と呼ぶ。
+ * mid・down の色は年コードの up・down と同じ (同じ見方なので)
+ */
+export const MY_EDGE: Edges = {
+  up: { rule: '月=Z', color: '#f0abfc' },
+  mid: EDGE.up,
+  down: EDGE.down,
+}
+
+/** [組, 中身] の並びに箱の色と見出しの一言を付ける。edges に無い組はコード 0〜6 */
+export function toCodeGroups(
+  groups: [string, string[]][],
+  edges: Edges = EDGE
+): CodeGroup[] {
   return groups.map(([key, items]) => ({
     key,
     items,
-    color: EDGE[key]?.color ?? DIGIT_COLORS[Number(key)],
-    note: EDGE[key]?.rule ?? Z_KANA[key],
+    color: edges[key]?.color ?? DIGIT_COLORS[Number(key)],
+    note: edges[key]?.rule ?? Z_KANA[key],
   }))
 }
 
 /**
- * コードごとの組を箱で囲み、中を 2 個ずつのペアで並べる (年コードの «末尾グループ»)。
+ * コードごとの組を箱で囲み、中を 2 個ずつのペアで並べる (年コード・MYコードの «末尾グループ»)。
  * stack-up で下から積むので、groups の先頭が最下段になる
  */
 function CodeGroups({

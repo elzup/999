@@ -5,6 +5,7 @@ import D3Tab from './D3Tab'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
 import MyMapTab from './MyMapTab'
+import MyCodeTab from './MyCodeTab'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
@@ -120,6 +121,18 @@ function WeekdayTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
           render: () => (
             <YearMapTab
               numbers={numbers}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
+        {
+          id: 'mycode',
+          label: 'MYコード',
+          render: () => (
+            <MyCodeTab
+              numbers={numbers}
+              dates={dates}
               bookmarks={bookmarks}
               onToggleBm={onToggleBm}
             />

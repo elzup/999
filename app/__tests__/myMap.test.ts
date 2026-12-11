@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
 import { buildMyTiles } from '../lib/myMap'
+import { MY_LIST, classifyMy } from '../lib/myCode'
 
 const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
   num,
@@ -48,5 +49,18 @@ describe('buildMyTiles (曜日 › MYマップ)', () => {
   it('代表① (overrides) があればその絵を出す', () => {
     const tiles = buildMyTiles(numbers, dates, { '116': 'wm1' })
     expect(tiles.find((tile) => tile.num === '116')?.img).toBe('m116')
+  })
+})
+
+describe('classifyMy (MYコードの末尾の組、D-0299)', () => {
+  it('月 = Z は up、年頭の十の位 = Z は mid、一の位 = Z は down', () => {
+    expect(classifyMy('319')).toBe('up')
+    expect(classifyMy('515')).toBe('mid')
+    expect(classifyMy('116')).toBe('down')
+    expect(classifyMy('120')).toBe('6')
+  })
+  it('120 個をどれか 1 つの組に分ける', () => {
+    expect(MY_LIST).toHaveLength(120)
+    expect(MY_LIST.every((num) => classifyMy(num) !== '')).toBe(true)
   })
 })

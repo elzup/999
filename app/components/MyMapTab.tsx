@@ -2,7 +2,7 @@ import { h, Fragment } from 'preact'
 import { useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import { MY_HEADS, MY_MONTHS, myNumberOf } from '../lib/myCode'
-import { buildMyTiles, type MyTile } from '../lib/myMap'
+import { MY_HUNDREDS, buildMyTiles, type MyTile } from '../lib/myMap'
 import { YEAR_CODE_COLORS } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useSelection } from '../lib/useSelection'
@@ -13,9 +13,6 @@ import Screen, { DockRow } from './Screen'
 
 // 曜日 › MYマップ (D-0295)。月 1〜12 × 年頭 15〜24 の 120 枚を、年マップと同じく MYコードの色で囲んで並べる。
 // 行は月、列は年頭なので、日付の月と年の上 2 桁からそのまま引ける
-
-/** 1〜9 月の番号 (115〜924) の代表①を読む百の位。10〜12 月は日付の辞書の絵を使う */
-const MY_HUNDREDS = Array.from({ length: 9 }, (_, i) => i + 1)
 
 type Props = {
   numbers: NumberEntry[]

@@ -1355,8 +1355,11 @@ body {
   min-height: 0;
   overflow: hidden;
 }
+/* 収まるうちは等分。見出しが長くて等分に入らないタブだけ文字の幅まで広げ、2 行に折らない */
 .sub-tab-btn {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: max-content;
+  white-space: nowrap;
   padding: 11px 4px;
   border: none;
   background: none;
