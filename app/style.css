@@ -1460,6 +1460,37 @@ body {
   height: auto;
   aspect-ratio: 1;
 }
+/* MYコードのうるう年に −1 するマス (1・2 月) の «閏» (L-2、D-0301)。画像のマスは右上が代表の印・右下が番号なので左上に置く */
+.my-leap-badge,
+.d3-cell.is-leap::before,
+.d3-img-cell.is-leap::before {
+  font-size: 8px;
+  line-height: 1;
+  font-weight: bold;
+  padding: 1px 2px;
+  color: var(--bg);
+  background: #38bdf8;
+  border-radius: 0 0 4px 0;
+}
+.my-leap-badge {
+  display: inline-block;
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+.d3-cell.is-leap,
+.d3-img-cell.is-leap {
+  position: relative;
+  overflow: hidden;
+}
+.d3-cell.is-leap::before,
+.d3-img-cell.is-leap::before {
+  content: '閏';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
 /* D3 digit-match marks (X/Y と Z の一致) */
 .d3-digit {
   display: inline-block;

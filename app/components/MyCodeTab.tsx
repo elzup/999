@@ -1,7 +1,7 @@
 import { h } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { MY_LIST, classifyMy, myCodeOf } from '../lib/myCode'
+import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
 import { MY_HUNDREDS, buildMyTiles } from '../lib/myMap'
 import { groupByEdge } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
@@ -43,6 +43,12 @@ const IMAGES_KEY = 'myCodeTab.images'
 
 const markCls = (isEq: boolean) => (isEq ? ' mark-eq' : '')
 
+/** うるう年に −1 するマス (1・2 月) に左上の «閏» を付ける (L-2、D-0301) */
+const leapCls = (num: string) => {
+  const my = myCodeOf(num)
+  return my && isLeapAffected(my) ? ' is-leap' : ''
+}
+
 /** 画像のマス。1〜9 月は番号の代表①を読むので、画像を出すときだけ (この部品が出たときだけ) 読む */
 function ImageTiles({
   numbers,
@@ -68,7 +74,7 @@ function ImageTiles({
   return render((num) => {
     const tile = tiles.get(num)
     return (
-      <div key={num} class="d3-img-cell">
+      <div key={num} class={'d3-img-cell' + leapCls(num)}>
         <MapTileView
           tile={{
             xy: num,
@@ -119,7 +125,7 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
     return (
       <div
         key={num}
-        class={'d3-cell' + (selected === num ? ' selected' : '')}
+        class={'d3-cell' + leapCls(num) + (selected === num ? ' selected' : '')}
         onClick={() => toggle(num)}
       >
         <span class="d3-prefix">
@@ -186,6 +192,9 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
       <div class="d3-mark-legend">
         <span>
           <span class="d3-digit mark-eq">桁</span>=コード
+        </span>
+        <span>
+          <span class="my-leap-badge">閏</span> = うるう年は −1
         </span>
       </div>
     </div>

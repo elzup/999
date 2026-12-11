@@ -37,6 +37,12 @@ export function buildMyCodes(): Map<number, MyCode> {
   )
 }
 
+/**
+ * うるう年に −1 するマスか。2/29 は 3 月より前に入るので、うるう年の 1・2 月だけ曜日が 1 つ前にずれる
+ * (月コードは平年の値で持っている)
+ */
+export const isLeapAffected = (my: MyCode) => my.month <= 2
+
 const MY_BY_NUM = new Map(
   [...buildMyCodes()].map(([n, my]): [string, MyCode] => [String(n), my])
 )

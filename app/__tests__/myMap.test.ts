@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
 import { buildMyTiles } from '../lib/myMap'
-import { MY_LIST, classifyMy } from '../lib/myCode'
+import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
 
 const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
   num,
@@ -63,5 +63,17 @@ describe('classifyMy (MYコードの末尾の組、D-0300)', () => {
   it('120 個をどれか 1 つの組に分ける', () => {
     expect(MY_LIST).toHaveLength(120)
     expect(MY_LIST.every((num) => classifyMy(num) !== '')).toBe(true)
+  })
+})
+
+describe('isLeapAffected (うるう年に −1 するマス、D-0301)', () => {
+  it('1・2 月の 20 個だけ', () => {
+    const leap = MY_LIST.filter((num) => {
+      const my = myCodeOf(num)
+      return my !== undefined && isLeapAffected(my)
+    })
+    expect(leap).toHaveLength(20)
+    expect(leap[0]).toBe('115')
+    expect(leap.at(-1)).toBe('224')
   })
 })
