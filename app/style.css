@@ -41,6 +41,7 @@
   --ov-archive: #9ca3af;
   --ov-hex: #c084fc;
   --ov-card: #f472b6;
+  --ov-week: #22d3ee;
   --ov-cell: #1f222c;
   --img-bg: #eceff1; /* 透過画像をダークテーマ上でも見やすくする白グレー地 */
   --bar-h: 56px;
@@ -1368,6 +1369,16 @@ body {
 .sub-tab-btn.active {
   color: var(--accent);
   border-top-color: var(--accent);
+}
+/* サブタブの見出しの前の小さなアイコン (設定 › タブ・一般 の目印) */
+.sub-tab-icon {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.sub-tab-icon svg {
+  width: 13px;
+  height: 13px;
 }
 /* D3 (3桁テスト) */
 .d3-grid {

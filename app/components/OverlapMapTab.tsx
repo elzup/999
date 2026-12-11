@@ -8,6 +8,7 @@ import {
   HEX_CHARS,
   buildOverlapData,
   describeCell,
+  membersOf,
   padNumber,
   type OverlapData,
   type ReadingMark,
@@ -17,7 +18,6 @@ import {
   LAYOUT_OPTIONS,
   axisLabels,
   edgePath,
-  fillPath,
   geometryOf,
   markPaths,
   squaresPath,
@@ -31,6 +31,7 @@ import {
 // UI は artifact «重なり図をアプリに入れる案» で選んだもの: 置き場所 A-3、並べ方 B-6・B-8・B-9 の切り替え、
 // 線と塗り C-1 (細線 + 薄塗り)、HEX はキーの 10 進展開 (B3 = 113、D-0284) + 16×16 の枠と連動 (D-4)、カードは主 + 副 (E-2)。D-0282 / D-0283
 // HEX・カードは点でなくマスを箱で塗る (D-0285)。«100 列» は黄金比の縦長マスで横スクロール (D-0286)
+// 曜日の Y2MM (月 + 年頭 = MMYy) も範囲として重ねる (D-0287)。DB のカテゴリではなく曜日の定義 (lib/weekday) から作る
 
 const LAYOUT_KEY = 'overlap.layout'
 
@@ -46,14 +47,39 @@ const styleOf = (code: string) =>
 
 const EDGE_COLOR = { date: 'var(--ov-date)', time: 'var(--ov-time)' }
 
+type Layer = {
+  code: string
+  label: string
+  color: string
+  dash?: string
+  members: number[]
+}
+
+/** 枠と薄塗りで描く範囲。DB のカテゴリ (数字の space) の後に曜日の Y2MM */
+function layersOf(data: OverlapData): Layer[] {
+  return [
+    ...GRID_CATEGORIES.map(({ code, label }) => ({
+      code,
+      label,
+      ...styleOf(code),
+      members: membersOf(data.cells, code),
+    })),
+    {
+      code: 'mmyy',
+      label: 'Y2MM (月 + 年頭)',
+      color: 'var(--ov-week)',
+      members: [...data.mmyy.keys()],
+    },
+  ]
+}
+
 type Selection = { n: number | null; hexKey: string | null }
 const NO_SELECTION: Selection = { n: null, hexKey: null }
 
-function Legend() {
+function Legend({ layers }: { layers: readonly Layer[] }) {
   return (
     <div class="overlap-legend">
-      {GRID_CATEGORIES.map(({ code, label }) => {
-        const { color, dash } = styleOf(code)
+      {layers.map(({ code, label, color, dash }) => {
         return (
           <span key={code}>
             <i
@@ -112,6 +138,7 @@ function AxisText({ label }: { label: AxisLabel }) {
 type GridProps = {
   geo: Geometry
   data: OverlapData
+  layerDefs: readonly Layer[]
   selected: number | null
   hover: number | null
   onHover: (n: number | null) => void
@@ -121,6 +148,7 @@ type GridProps = {
 function OverlapGrid({
   geo,
   data,
+  layerDefs,
   selected,
   hover,
   onHover,
@@ -129,13 +157,12 @@ function OverlapGrid({
   const { cw, ch, margin, isScrollX } = geo.layout
   const layers = useMemo(
     () =>
-      GRID_CATEGORIES.map(({ code }) => ({
-        code,
-        ...styleOf(code),
-        fill: fillPath(geo, data.cells, code),
-        edge: edgePath(geo, data.cells, code),
+      layerDefs.map((layer) => ({
+        ...layer,
+        fill: squaresPath(geo, layer.members),
+        edge: edgePath(geo, layer.members),
       })),
-    [geo, data]
+    [geo, layerDefs]
   )
   const background = useMemo(() => squaresPath(geo), [geo])
   const labels = useMemo(() => axisLabels(geo), [geo])
@@ -323,6 +350,7 @@ function Info({
 
 function OverlapMapTab() {
   const data = useMemo(() => buildOverlapData(), [])
+  const layers = useMemo(() => layersOf(data), [data])
   const [layoutId, setLayoutId] = useState<LayoutId>(() =>
     loadSubTab(
       LAYOUT_KEY,
@@ -349,10 +377,11 @@ function OverlapMapTab() {
         selection={selection}
         onPick={(mark) => setSelection({ n: mark.n, hexKey: mark.label })}
       />
-      <Legend />
+      <Legend layers={layers} />
       <OverlapGrid
         geo={geo}
         data={data}
+        layerDefs={layers}
         selected={selection.n}
         hover={hover}
         onHover={setHover}

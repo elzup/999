@@ -6,6 +6,7 @@
 // カードは読みを 999 の読み規則 (src/encoder.js) で番号にして、格子に乗るものだけを打つ。D-0282 / D-0283 / D-0284
 import { CATEGORIES, allPegs } from '../../src/db/model.js'
 import { encode } from '../../src/encoder.js'
+import { CENTURY_CODES, MONTH_CODES } from './weekday'
 
 export const GRID_ROWS = 13
 export const GRID_CELLS = GRID_ROWS * 100
@@ -38,6 +39,10 @@ function labelCell(n: number, categories: readonly string[]): OverlapCell {
       : {}),
   }
 }
+
+/** カテゴリに入る番号 */
+export const membersOf = (cells: readonly OverlapCell[], code: string) =>
+  cells.filter((cell) => cell.categories.includes(code)).map((cell) => cell.n)
 
 export function buildCells(): OverlapCell[] {
   const byNumber = new Map(
@@ -168,8 +173,42 @@ export function groupByNumber(
   }, new Map<number, ReadingMark[]>())
 }
 
+// ---- 曜日の Y2MM: 月 × 年頭 の表 (D-0287) ----
+
+/** 年頭 15〜24。2500 年は出さない前提で、年頭の 10 通りに固定する (曜日の 1 周テストと同じ、e85299c) */
+export const MMYY_HEADS = Array.from({ length: 10 }, (_, i) => 15 + i)
+
+export type MmyyEntry = {
+  month: number
+  head: number
+  /** 年頭のコード + 月コード (mod 7)。これに年足のコードと日を足すと曜日 */
+  code: number
+}
+
+/**
+ * Y2MM の番号は MMYy = 月 (ゼロ埋めなし) + 年頭。日付キーと同じ形なので «M 月 15〜24 日» のマスに乗る。
+ * 10 月は日付と同じく 0xx (015〜024、D-0218)
+ */
+export function buildMmyy(): Map<number, MmyyEntry> {
+  return new Map(
+    Object.keys(MONTH_CODES)
+      .map(Number)
+      .flatMap((month) =>
+        MMYY_HEADS.map((head): [number, MmyyEntry] => [
+          (month === 10 ? 0 : month) * 100 + head,
+          {
+            month,
+            head,
+            code: (CENTURY_CODES[head * 100] + MONTH_CODES[month]) % 7,
+          },
+        ])
+      )
+  )
+}
+
 export type OverlapData = {
   cells: OverlapCell[]
+  mmyy: Map<number, MmyyEntry>
   hex: ReadingMark[]
   hexAt: Map<number, ReadingMark[]>
   cardAt: Map<number, ReadingMark[]>
@@ -179,6 +218,7 @@ export function buildOverlapData(): OverlapData {
   const hex = buildHexMarks()
   return {
     cells: buildCells(),
+    mmyy: buildMmyy(),
     hex,
     hexAt: groupByNumber(hex),
     cardAt: groupByNumber(buildCardMarks()),
@@ -199,8 +239,10 @@ export function describeCell(data: OverlapData, n: number): string[] {
   })
   const hex = data.hexAt.get(n) ?? []
   const cards = data.cardAt.get(n) ?? []
+  const week = data.mmyy.get(n)
   return [
     ...(belongs.length > 0 ? belongs : ['どのカテゴリにも入らない']),
+    ...(week ? [`Y2MM ${week.month}月 × ${week.head} = ${week.code}`] : []),
     ...(hex.length > 0 ? [`HEX ${hex.map(markText).join('・')}`] : []),
     ...(cards.length > 0 ? [`カード ${cards.map(markText).join('・')}`] : []),
   ]

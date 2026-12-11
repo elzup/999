@@ -11,6 +11,7 @@ import SubTabGroup from './SubTabGroup'
 import BuildStamp from './BuildStamp'
 import OverlapMapTab from './OverlapMapTab'
 import Screen from './Screen'
+import { IconGear, IconTabs } from './Icons'
 import { SHEET_EDIT_URL } from '../data/constants'
 import type { TabId } from '../data/constants'
 
@@ -22,7 +23,7 @@ type Props = {
   onSelectTab: (id: TabId) => void
 }
 
-type SubTab = 'rules' | 'recall' | 'stats' | 'tabs' | 'general' | 'overlap'
+type SubTab = 'tabs' | 'rules' | 'recall' | 'stats' | 'overlap' | 'general'
 
 const SUB_KEY = 'subtab.misc'
 
@@ -84,6 +85,12 @@ function MiscTab({
       defaultId="tabs"
       tabs={[
         {
+          id: 'tabs',
+          label: 'タブ',
+          icon: <IconTabs />,
+          render: () => <Screen main={tabSettings} />,
+        },
+        {
           id: 'rules',
           label: 'ルール',
           render: () => (rules ? <RulesPanel rules={rules} /> : <NoRules />),
@@ -101,19 +108,15 @@ function MiscTab({
           render: () => <iframe class="stats-frame" src="./stats.html" />,
         },
         {
-          id: 'tabs',
-          label: 'タブ',
-          render: () => <Screen main={tabSettings} />,
+          id: 'overlap',
+          label: 'タイル',
+          render: () => <OverlapMapTab />,
         },
         {
           id: 'general',
           label: '一般',
+          icon: <IconGear />,
           render: () => <Screen main={general} />,
-        },
-        {
-          id: 'overlap',
-          label: '重なり',
-          render: () => <OverlapMapTab />,
         },
       ]}
     />

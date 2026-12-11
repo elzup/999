@@ -4,6 +4,7 @@ import {
   buildCardMarks,
   buildCells,
   buildHexMarks,
+  buildMmyy,
   buildOverlapData,
   describeCell,
 } from '../lib/overlapMap'
@@ -134,5 +135,19 @@ describe('markBoxOf (HEX・カードの箱)', () => {
       width: LAYOUTS.tiles.cw / 2,
       height: LAYOUTS.tiles.ch,
     })
+  })
+})
+
+describe('buildMmyy (曜日の Y2MM = 月 + 年頭)', () => {
+  const mmyy = buildMmyy()
+  it('12 か月 × 年頭 15〜24 の 120 マス。10 月は 0xx', () => {
+    expect(mmyy.size).toBe(120)
+    expect(mmyy.get(15)).toMatchObject({ month: 10, head: 15 })
+    expect(mmyy.has(1015)).toBe(false)
+  })
+  it('コード = 年頭のコード + 月コード (mod 7)', () => {
+    expect(mmyy.get(319)?.code).toBe(3)
+    expect(mmyy.get(116)?.code).toBe(6)
+    expect(mmyy.get(1224)?.code).toBe(4)
   })
 })

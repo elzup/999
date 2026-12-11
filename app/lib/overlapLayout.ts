@@ -1,6 +1,6 @@
 // 重なり図の並べ方 (D-0283: B-6・B-8・B-9 を切り替える) と、SVG に描く座標・パス・目盛り。
 // 単位は SVG の viewBox の 1。«100 列» は実寸で描いて横スクロール、ほかは画面の幅いっぱいに伸び縮みする
-import { GRID_CELLS, type OverlapCell } from './overlapMap'
+import { GRID_CELLS } from './overlapMap'
 
 export type LayoutId = 'wide' | 'fold' | 'tiles'
 
@@ -133,9 +133,6 @@ export function geometryOf(layout: GridLayout): Geometry {
 
 // ---- パス ----
 
-const inCategory = (cells: readonly OverlapCell[], code: string) =>
-  cells.filter((cell) => cell.categories.includes(code)).map((cell) => cell.n)
-
 /** 番号のマスを塗る四角の集まり。省略時は全部のマス (地) */
 export function squaresPath(
   geo: Geometry,
@@ -150,20 +147,10 @@ export function squaresPath(
     .join('')
 }
 
-export const fillPath = (
-  geo: Geometry,
-  cells: readonly OverlapCell[],
-  code: string
-) => squaresPath(geo, inCategory(cells, code))
-
-/** カテゴリの外周だけを結ぶ線。隣 (並べ方の上での上下左右) が同じカテゴリでない辺を引く */
-export function edgePath(
-  geo: Geometry,
-  cells: readonly OverlapCell[],
-  code: string
-): string {
+/** 範囲の外周だけを結ぶ線。隣 (並べ方の上での上下左右) が同じ範囲でない辺を引く */
+export function edgePath(geo: Geometry, numbers: readonly number[]): string {
   const { layout } = geo
-  const members = new Set(inCategory(cells, code))
+  const members = new Set(numbers)
   const occupied = new Set([...members].map((n) => spotKey(...layout.pos(n))))
   const isOutside = (col: number, row: number) =>
     !occupied.has(spotKey(col, row))

@@ -226,3 +226,25 @@ export function IconImage() {
     </svg>
   )
 }
+
+/** 設定 › タブ (並んだタブの枠) */
+export function IconTabs() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M9 5v5" />
+      <path d="M15 5v5" />
+    </svg>
+  )
+}
+
+/** 設定 › 一般 (歯車) */
+export function IconGear() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </svg>
+  )
+}

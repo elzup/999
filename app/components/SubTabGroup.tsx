@@ -6,6 +6,8 @@ import { loadSubTab, saveSubTab } from '../data/storage'
 export type SubTabDef<Id extends string> = {
   id: Id
   label: string
+  /** 見出しの前に出す小さなアイコン (設定 › タブ・一般 など、場所の目印にしたいものだけ) */
+  icon?: ComponentChildren
   render: () => ComponentChildren
 }
 
@@ -53,6 +55,11 @@ function SubTabGroup<Id extends string>({
             class={'sub-tab-btn' + (tab.id === active.id ? ' active' : '')}
             onClick={() => handleSub(tab.id)}
           >
+            {tab.icon ? (
+              <span class="sub-tab-icon" aria-hidden="true">
+                {tab.icon}
+              </span>
+            ) : null}
             {tab.label}
           </button>
         ))}
