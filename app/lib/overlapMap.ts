@@ -173,7 +173,7 @@ export function groupByNumber(
   }, new Map<number, ReadingMark[]>())
 }
 
-// ---- 曜日の Y2MM: 月 × 年頭 の表 (D-0287) ----
+// ---- 曜日の MYコード: 月 × 年頭 の表 (D-0287 / D-0293) ----
 
 /** 年頭 15〜24。2500 年は出さない前提で、年頭の 10 通りに固定する (曜日の 1 周テストと同じ、e85299c) */
 export const MMYY_HEADS = Array.from({ length: 10 }, (_, i) => 15 + i)
@@ -186,8 +186,8 @@ export type MmyyEntry = {
 }
 
 /**
- * Y2MM の番号は MMYy = 月 (ゼロ埋めなし) + 年頭。日付キーと同じ形なので «M 月 15〜24 日» のマスに乗る。
- * 10 月は日付と同じく 0xx (015〜024、D-0218)
+ * MYコードの番号は MMYy = 月 (ゼロ埋めなし) + 年頭 (319 = 3 月 × 19)。
+ * 10 月も 1015〜1024 のまま (日付の peg のように 0xx へは移さない、D-0293)
  */
 export function buildMmyy(): Map<number, MmyyEntry> {
   return new Map(
@@ -195,7 +195,7 @@ export function buildMmyy(): Map<number, MmyyEntry> {
       .map(Number)
       .flatMap((month) =>
         MMYY_HEADS.map((head): [number, MmyyEntry] => [
-          (month === 10 ? 0 : month) * 100 + head,
+          month * 100 + head,
           {
             month,
             head,
@@ -242,7 +242,7 @@ export function describeCell(data: OverlapData, n: number): string[] {
   const week = data.mmyy.get(n)
   return [
     ...(belongs.length > 0 ? belongs : ['どのカテゴリにも入らない']),
-    ...(week ? [`Y2MM ${week.month}月 × ${week.head} = ${week.code}`] : []),
+    ...(week ? [`MYコード ${week.month}月 × ${week.head} = ${week.code}`] : []),
     ...(hex.length > 0 ? [`HEX ${hex.map(markText).join('・')}`] : []),
     ...(cards.length > 0 ? [`カード ${cards.map(markText).join('・')}`] : []),
   ]

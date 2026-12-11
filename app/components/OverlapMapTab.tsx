@@ -32,7 +32,8 @@ import { usePinchZoom } from '../lib/usePinchZoom'
 // UI は artifact «重なり図をアプリに入れる案» で選んだもの: 並べ方 B-6・B-8・B-9 の切り替え、線と塗り C-1 (細線 + 薄塗り)、
 // HEX はキーの 10 進展開 (B3 = 113、D-0284) + 16×16 の枠と連動 (D-4)、カードは主 + 副 (E-2)。D-0282 / D-0283
 // - HEX・カードは点でなくマスを箱で塗る (D-0285)。«100 列» は縦長のマスで横スクロール (D-0286)
-// - 曜日の Y2MM (月 + 年頭 = MMYy) も範囲として重ねる (D-0287)。DB のカテゴリではなく曜日の定義 (lib/weekday) から作る
+// - 曜日の MYコード (月 + 年頭 = MMYy、10 月も 10xx) も範囲として重ねる (D-0287 / D-0293)。
+//   DB のカテゴリではなく曜日の定義 (lib/weekday) から作る
 // - HEX の枠は «HEX 枠» を押したときだけ出す。マスの境目に線 (D-0289)
 // - kind の出し入れは dock の色チップ (K-3、D-0290)。図はピンチで拡大縮小 (D-0291)
 
@@ -54,7 +55,7 @@ const EDGE_COLOR = { date: 'var(--ov-date)', time: 'var(--ov-time)' }
 type Kind = { code: string; label: string; color: string; dash?: string }
 type Layer = Kind & { members: number[] }
 
-/** 枠と薄塗りで描く範囲。DB のカテゴリ (数字の space) の後に曜日の Y2MM */
+/** 枠と薄塗りで描く範囲。DB のカテゴリ (数字の space) の後に曜日の MYコード */
 function layersOf(data: OverlapData): Layer[] {
   return [
     ...GRID_CATEGORIES.map(({ code, label }) => ({
@@ -65,7 +66,7 @@ function layersOf(data: OverlapData): Layer[] {
     })),
     {
       code: 'mmyy',
-      label: 'Y2MM',
+      label: 'MYコード',
       color: 'var(--ov-week)',
       members: [...data.mmyy.keys()],
     },

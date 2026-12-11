@@ -138,12 +138,12 @@ describe('markBoxOf (HEX・カードの箱)', () => {
   })
 })
 
-describe('buildMmyy (曜日の Y2MM = 月 + 年頭)', () => {
+describe('buildMmyy (曜日の MYコード = 月 + 年頭)', () => {
   const mmyy = buildMmyy()
-  it('12 か月 × 年頭 15〜24 の 120 マス。10 月は 0xx', () => {
+  it('12 か月 × 年頭 15〜24 の 120 マス。10 月も 10xx (D-0293)', () => {
     expect(mmyy.size).toBe(120)
-    expect(mmyy.get(15)).toMatchObject({ month: 10, head: 15 })
-    expect(mmyy.has(1015)).toBe(false)
+    expect(mmyy.get(1015)).toMatchObject({ month: 10, head: 15 })
+    expect(mmyy.has(15)).toBe(false)
   })
   it('コード = 年頭のコード + 月コード (mod 7)', () => {
     expect(mmyy.get(319)?.code).toBe(3)
