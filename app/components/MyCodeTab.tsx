@@ -14,7 +14,7 @@ import CodeGroups, { MY_EDGE, toCodeGroups } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
 
 // 曜日 › MYコード (D-0298)。年コードタブと同じ形で、月 × 年頭 15〜24 の 120 個を
-// 末尾の組 (up 月=Z / mid X=Z / down Y=Z / コード 0〜6、D-0299) か数字順で並べる
+// 末尾の組 (番号を XYZ と見て up X=コード / down Z=コード / コード 0〜6、D-0300) か数字順で並べる
 
 type Props = {
   numbers: NumberEntry[]
@@ -110,11 +110,11 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
     return navAround(order, selected, setSelected)
   }, [selected, viewMode, setSelected])
 
-  // 桁が Z と同じところに印 (月 / 年頭の十の位 / 一の位)
+  // 組の決め手の桁 (X = 月 / Z = 一の位) がコードと同じなら印。真ん中の桁は組にしないので印も付けない
   const renderCell = (num: string) => {
     const my = myCodeOf(num)
     if (!my) return <div key={num} />
-    const z = String(my.code)
+    const code = String(my.code)
     const [x, y] = String(my.head)
     return (
       <div
@@ -126,8 +126,8 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
           <span class={'d3-digit' + markCls(my.month === my.code)}>
             {my.month}
           </span>
-          <span class={'d3-digit' + markCls(x === z)}>{x}</span>
-          <span class={'d3-digit' + markCls(y === z)}>{y}</span>
+          <span class="d3-digit">{x}</span>
+          <span class={'d3-digit' + markCls(y === code)}>{y}</span>
         </span>
       </div>
     )
@@ -185,7 +185,7 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
       )}
       <div class="d3-mark-legend">
         <span>
-          <span class="d3-digit mark-eq">桁</span>=Z
+          <span class="d3-digit mark-eq">桁</span>=コード
         </span>
       </div>
     </div>

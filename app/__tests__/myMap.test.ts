@@ -52,11 +52,12 @@ describe('buildMyTiles (曜日 › MYマップ)', () => {
   })
 })
 
-describe('classifyMy (MYコードの末尾の組、D-0299)', () => {
-  it('月 = Z は up、年頭の十の位 = Z は mid、一の位 = Z は down', () => {
+describe('classifyMy (MYコードの末尾の組、D-0300)', () => {
+  it('X (月) がコードと同じなら up、Z (一の位) がコードと同じなら down、真ん中の桁は見ない', () => {
     expect(classifyMy('319')).toBe('up')
-    expect(classifyMy('515')).toBe('mid')
     expect(classifyMy('116')).toBe('down')
+    expect(classifyMy('621')).toBe('down')
+    expect(classifyMy('515')).toBe('1')
     expect(classifyMy('120')).toBe('6')
   })
   it('120 個をどれか 1 つの組に分ける', () => {

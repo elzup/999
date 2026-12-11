@@ -29,14 +29,10 @@ const EDGE: Edges = {
   down: { rule: 'Y=Z', color: '#6b7280' },
 }
 
-/**
- * MYコードの組 (D-0299)。月が Z と同じ up を足し、年頭の十の位 X・一の位 Y が Z と同じものを mid・down と呼ぶ。
- * mid・down の色は年コードの up・down と同じ (同じ見方なので)
- */
+/** MYコードの組 (D-0300)。番号を XYZ と見て、X (月) がコードと同じ up、Z (一の位) がコードと同じ down */
 export const MY_EDGE: Edges = {
-  up: { rule: '月=Z', color: '#f0abfc' },
-  mid: EDGE.up,
-  down: EDGE.down,
+  up: { rule: 'X=コード', color: '#f0abfc' },
+  down: { rule: 'Z=コード', color: EDGE.down.color },
 }
 
 /** [組, 中身] の並びに箱の色と見出しの一言を付ける。edges に無い組はコード 0〜6 */
