@@ -10,6 +10,8 @@ import {
 } from '../lib/yearMap'
 import type { Slot } from '../lib/choice'
 import { useRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
+import type { ImageStoreState } from '../lib/imageStore'
 import { REP_STATUS_LABEL, type RepStatus } from '../lib/numberDetail'
 import NumDetailPanel from './NumDetailPanel'
 import Screen, { DockRow } from './Screen'
@@ -30,7 +32,10 @@ type Props = {
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
   /** 代表① (num → スロット) を受けて cells/bounds を組み立てる (代表が読めたら再構築) */
-  build: (repSlots: Record<string, Slot>) => BuildResult
+  build: (
+    repSlots: Record<string, Slot>,
+    images: ImageStoreState
+  ) => BuildResult
   /** 代表①を読む百の位 (年マップは 0) */
   hundred: number
   hint?: string
@@ -198,7 +203,12 @@ function MapView({
     status: repStatusOf,
     state: repState,
   } = useRepSlots(hundred, numbers)
-  const { cells, bounds } = useMemo(() => build(repSlots), [build, repSlots])
+  // 選び直した絵 (ストア) が入ったら組み直す
+  const images = useImageOverrides()
+  const { cells, bounds } = useMemo(
+    () => build(repSlots, images),
+    [build, repSlots, images]
+  )
 
   // 前へ / 次へ は番号順 (マップ上の位置はばらばらなので、番号で隣へ送る)
   const order = useMemo(

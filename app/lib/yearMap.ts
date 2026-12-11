@@ -1,6 +1,8 @@
 import type { NumberEntry } from '../data/schema'
 import { XY_TO_Z } from '../data/constants'
-import { resolveSlot, candidateAt, type Slot } from './choice'
+import { resolveSlot, candidateAt, type Candidate, type Slot } from './choice'
+import { imageSlotOf } from './imagePicker'
+import { imageStore, slotImageOf, type ImageStoreState } from './imageStore'
 
 /** グループ番号(0-6) または up / down */
 export type GroupKey = string
@@ -173,13 +175,29 @@ function cellOrder(a: RenderedCell, b: RenderedCell): number {
 }
 
 /**
+ * マスの絵。配信データ (デプロイ時点の data.json) の絵ではなく、詳細カードと同じくストアの画像
+ * (この端末で選んだ画像 → 画像の正本 imageSlots → 配信データの順) で引く。
+ * 配信データだけを見ていたころは、選び直した絵が次のデプロイまで地図に出ず、黒いマスのままだった
+ */
+export function tileImageOf(
+  num: string,
+  cand: Candidate | null,
+  images: ImageStoreState = imageStore.getState()
+): string | undefined {
+  if (!cand) return undefined
+  const slot = imageSlotOf(cand.slot, cand.variant)
+  return slotImageOf(images, num, slot, cand.word, cand.img)?.url
+}
+
+/**
  * 3桁番号からタイルを作る。xy は表示用の下2桁、num は採用候補の解決に使う。
- * 年マップ・数字マップ共通。
+ * 年マップ・数字マップ共通。images は画面が購読しているストアの画像 (useImageOverrides)
  */
 export function tileFromNum(
   num: string,
   byNum: Map<string, NumberEntry>,
-  overrides: Record<string, Slot>
+  overrides: Record<string, Slot>,
+  images?: ImageStoreState
 ): MapTile {
   const xy = num.slice(1)
   const z = XY_TO_Z[xy] ?? ''
@@ -187,7 +205,14 @@ export function tileFromNum(
   if (!entry) return { xy, z, num, slot: null }
   const slot = resolveSlot(entry, overrides)
   const cand = candidateAt(entry, slot)
-  return { xy, z, num, slot, img: cand?.img, word: cand?.word }
+  return {
+    xy,
+    z,
+    num,
+    slot,
+    img: tileImageOf(num, cand, images),
+    word: cand?.word,
+  }
 }
 
 /**
@@ -313,11 +338,14 @@ export const YEAR_CODE_COLORS: Readonly<Record<string, string>> =
 export function buildYearMap(
   numbers: NumberEntry[],
   overrides: Record<string, Slot> = {},
-  layout: LayoutCell[] = YEAR_MAP_LAYOUT
+  layout: LayoutCell[] = YEAR_MAP_LAYOUT,
+  images?: ImageStoreState
 ): RenderedCell[] {
   const byNum = new Map(numbers.map((n) => [n.num, n]))
   const members = membersByGroup()
   return assignToLayout(layout, (g) =>
-    (members.get(g) ?? []).map((xy) => tileFromNum('0' + xy, byNum, overrides))
+    (members.get(g) ?? []).map((xy) =>
+      tileFromNum('0' + xy, byNum, overrides, images)
+    )
   )
 }

@@ -7,6 +7,7 @@ import {
   type LayoutCell,
   type RenderedCell,
 } from './yearMap'
+import type { ImageStoreState } from './imageStore'
 import type { Slot } from './choice'
 
 /** X00 系マップ: 各百の位を 10 枚のマップで扱う (0..9)。 */
@@ -93,13 +94,14 @@ export function getNumMapBounds(hundred: number) {
 export function buildNumMap(
   numbers: NumberEntry[],
   hundred: number,
-  overrides: Record<string, Slot> = {}
+  overrides: Record<string, Slot> = {},
+  images?: ImageStoreState
 ): RenderedCell[] | null {
   if (hundred === YEAR_MAP_HUNDRED) return buildYearMap(numbers, overrides)
   const layout = HUNDRED_LAYOUTS[hundred]
   if (!layout) return null
   const byNum = new Map(numbers.map((n) => [n.num, n]))
   return assignToLayout(layout, (base) =>
-    tensMembers(base).map((num) => tileFromNum(num, byNum, overrides))
+    tensMembers(base).map((num) => tileFromNum(num, byNum, overrides, images))
   )
 }

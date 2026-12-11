@@ -5,6 +5,7 @@ import { MY_HEADS, MY_MONTHS, myNumberOf } from '../lib/myCode'
 import { MY_HUNDREDS, buildMyTiles, type MyTile } from '../lib/myMap'
 import { YEAR_CODE_COLORS } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
 import { MapTileView } from './MapView'
 import NumDetailPanel from './NumDetailPanel'
@@ -23,9 +24,10 @@ type Props = {
 
 function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   const { slots, status, state } = useHundredsRepSlots(MY_HUNDREDS, numbers)
+  const images = useImageOverrides()
   const tiles = useMemo(
-    () => buildMyTiles(numbers, dates, slots),
-    [numbers, dates, slots]
+    () => buildMyTiles(numbers, dates, slots, images),
+    [numbers, dates, slots, images]
   )
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),

@@ -10,6 +10,7 @@ import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 import { classifyXY, groupByEdge, tileFromNum } from '../lib/yearMap'
 import { useRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
 import { MapTileView } from './MapView'
 import CodeGroups, { toCodeGroups } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
@@ -58,12 +59,13 @@ function ImageTiles({
   render: (renderOne: (xyz: string) => h.JSX.Element) => h.JSX.Element
 }) {
   const { slots, status } = useRepSlots(0, numbers)
+  const images = useImageOverrides()
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
   )
   return render((xyz) => {
-    const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots)
+    const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots, images)
     return (
       <div key={xyz} class="d3-img-cell">
         <MapTileView
@@ -91,6 +93,7 @@ export function YearResultGroups({
   onOpen: (num: string) => void
 }) {
   const { slots } = useRepSlots(0, numbers)
+  const images = useImageOverrides()
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
@@ -99,7 +102,7 @@ export function YearResultGroups({
     <CodeGroups
       groups={CODE_GROUPS}
       renderOne={(xyz) => {
-        const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots)
+        const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots, images)
         return (
           <div key={xyz} class="d3-img-cell">
             <MapTileView

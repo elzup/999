@@ -5,6 +5,8 @@ import { buildYearMap, getMapBounds } from '../lib/yearMap'
 import type { Slot } from '../lib/choice'
 import MapView, { MapGrid } from './MapView'
 import { useRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
+import type { ImageStoreState } from '../lib/imageStore'
 
 type Props = {
   numbers: NumberEntry[]
@@ -14,8 +16,8 @@ type Props = {
 
 function YearMapTab({ numbers, bookmarks, onToggleBm }: Props) {
   const build = useCallback(
-    (repSlots: Record<string, Slot>) => ({
-      cells: buildYearMap(numbers, repSlots),
+    (repSlots: Record<string, Slot>, images: ImageStoreState) => ({
+      cells: buildYearMap(numbers, repSlots, undefined, images),
       bounds: getMapBounds(),
     }),
     [numbers]
@@ -50,9 +52,10 @@ export function YearResultMap({
   onOpen: (num: string) => void
 }) {
   const { slots: repSlots } = useRepSlots(0, numbers)
+  const images = useImageOverrides()
   const cells = useMemo(
-    () => buildYearMap(numbers, repSlots),
-    [numbers, repSlots]
+    () => buildYearMap(numbers, repSlots, undefined, images),
+    [numbers, repSlots, images]
   )
   return (
     <MapGrid

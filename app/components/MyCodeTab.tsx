@@ -5,6 +5,7 @@ import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
 import { MY_HUNDREDS, buildMyTiles } from '../lib/myMap'
 import { groupByEdge } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
 import { navAround, useSelection } from '../lib/useSelection'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
@@ -64,12 +65,16 @@ function ImageTiles({
   render: (renderOne: (num: string) => h.JSX.Element) => h.JSX.Element
 }) {
   const { slots, status } = useHundredsRepSlots(MY_HUNDREDS, numbers)
+  const images = useImageOverrides()
   const tiles = useMemo(
     () =>
       new Map(
-        buildMyTiles(numbers, dates, slots).map((tile) => [tile.num, tile])
+        buildMyTiles(numbers, dates, slots, images).map((tile) => [
+          tile.num,
+          tile,
+        ])
       ),
-    [numbers, dates, slots]
+    [numbers, dates, slots, images]
   )
   return render((num) => {
     const tile = tiles.get(num)

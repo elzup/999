@@ -10,6 +10,7 @@ import {
   type RenderedCell,
 } from '../lib/yearMap'
 import { XY_TO_Z } from '../data/constants'
+import { createImageStore } from '../lib/imageStore'
 import type { NumberEntry } from '../data/schema'
 
 describe('classifyXY', () => {
@@ -95,6 +96,15 @@ describe('buildYearMap', () => {
     const tile = cells.flatMap((c) => c.tiles).find((t) => t.xy === '17')
     expect(tile?.num).toBe('017')
     expect(tile?.img).toBe('img017')
+  })
+
+  it('選び直した絵 (ストア) があれば配信データの絵より先に出す', () => {
+    const store = createImageStore()
+    store.getState().pick('017', 'w1', { url: 'new017', hash: 'h' }, 'ヒナ')
+    const entry = { ...num('017'), w1Img: 'img017', w1: 'ヒナ' }
+    const cells = buildYearMap([entry], {}, undefined, store.getState())
+    const tile = cells.flatMap((c) => c.tiles).find((t) => t.xy === '17')
+    expect(tile?.img).toBe('new017')
   })
 })
 
