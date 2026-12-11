@@ -1411,10 +1411,6 @@ body {
   font-size: 12px;
   color: var(--text);
 }
-.d3-suffix {
-  font-size: 12px;
-  color: var(--accent);
-}
 /* 組ごとに Z の色 (--c) の箱で囲む。見出しを箱の中に入れ、上下どちらの組の見出しかを取り違えないようにする */
 .d3-z-section {
   border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
