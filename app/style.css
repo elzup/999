@@ -8831,48 +8831,56 @@ img[data-concept] {
   font-weight: 700;
 }
 
-/* ---- 重なり図 (設定 › 重なり) ---- */
+/* ---- タイル (設定 › タイル、番号の重なり図) ---- */
 .overlap-view {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 8px 10px 10px;
 }
-.overlap-legend {
+/* kind の出し入れ (K-3、D-0290)。出しているものは kind の色で塗って ✓、消したものは点線の枠 */
+.overlap-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
-  color: var(--text2);
-}
-.overlap-legend span {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
 }
-.overlap-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  border: 1px solid var(--sw);
-  background: color-mix(in srgb, var(--sw) 20%, transparent);
+.overlap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--c) 28%, transparent);
+  border: 1px solid var(--c);
+  border-radius: 999px;
+  cursor: pointer;
 }
-.overlap-swatch.is-dashed {
+.overlap-chip[aria-pressed='false'] {
+  color: var(--text2);
+  background: none;
   border-style: dashed;
 }
-/* HEX・カードの印 (マスを箱で塗る、D-0285)。凡例の見本と図の塗りを同じ濃さにする */
-.overlap-box {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ov-hex) 60%, transparent);
+.overlap-chip-check {
+  width: 9px;
+  font-size: 10px;
 }
-.overlap-box.is-card {
-  background: color-mix(in srgb, var(--ov-card) 85%, transparent);
+.overlap-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
-.overlap-box.is-card.is-sub {
-  background: color-mix(in srgb, var(--ov-card) 40%, transparent);
+@media (hover: hover) {
+  .overlap-chip:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--c) 42%, transparent);
+  }
+  .overlap-chip[aria-pressed='false']:hover {
+    color: var(--text);
+    background: var(--surface2);
+  }
 }
+/* HEX・カードの印 (マスを箱で塗る、D-0285) */
 .overlap-mark.is-hex {
   fill: var(--ov-hex);
   fill-opacity: 0.6;
@@ -8884,12 +8892,14 @@ img[data-concept] {
 .overlap-mark.is-card.is-sub {
   fill-opacity: 0.4;
 }
-/* «100 列»: 実寸で描いて横スクロール。行の見出しの列は左端に固定する (D-0286) */
+/* 図の枠。1 本指はスクロール、ピンチは usePinchZoom が拡大縮小に使う (D-0291) */
 .overlap-scroll {
   display: flex;
-  overflow-x: auto;
+  overflow: auto;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
 }
+/* «100 列»: 実寸で描いて横スクロール。行の見出しの列は左端に固定する (D-0286) */
 .overlap-rowheads {
   position: sticky;
   left: 0;
@@ -8897,24 +8907,63 @@ img[data-concept] {
   flex: none;
   background: var(--bg);
 }
-.overlap-grid.is-scroll {
-  flex: none;
-  width: auto;
-  max-width: none;
-  margin: 0;
-}
-/* 幅いっぱいに伸ばす。広い画面で大きくなりすぎないよう上限を置く */
 .overlap-grid {
   display: block;
-  width: 100%;
-  max-width: 480px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.overlap-grid.is-scroll {
+  margin: 0;
+}
+/* 幅に合わせる並べ方。広い画面で大きくなりすぎないよう上限を置き、ピンチの倍率を掛ける */
+.overlap-grid.is-fit {
+  width: calc(min(100%, 480px) * var(--zoom, 1));
   height: auto;
   margin: 0 auto;
-  touch-action: manipulation;
-  font-variant-numeric: tabular-nums;
 }
 .overlap-cell {
   fill: var(--ov-cell);
+}
+/* マスの境目 (D-0289)。地の色で引いてタイルの隙間に見せる */
+.overlap-gridline {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+.overlap-hex-sheet {
+  padding: 8px 10px 4px;
+  border-bottom: 1px solid var(--border);
+}
+/* dock の «HEX 枠»。押している間は枠を出している */
+.overlap-hex-toggle {
+  flex: none;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.overlap-hex-toggle.is-on {
+  color: var(--bg);
+  background: var(--ov-hex);
+  border-color: var(--ov-hex);
+}
+.overlap-hex-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .overlap-hex-toggle:hover {
+    color: var(--text);
+    background: var(--border);
+  }
+  .overlap-hex-toggle.is-on:hover {
+    color: var(--bg);
+    background: color-mix(in srgb, var(--ov-hex) 80%, var(--text));
+  }
 }
 .overlap-tens {
   fill: none;

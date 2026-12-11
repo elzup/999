@@ -39,13 +39,14 @@ const TILE_ROW_SPAN = 12
 const rowOf = (n: number) => Math.floor(n / 100)
 
 export const LAYOUTS: Record<LayoutId, GridLayout> = {
-  // B-6 の 100 列。マスは黄金比の縦長 (1 : 1.618) にして、幅に収めずに横スクロールで見る (D-0286)
+  // B-6 の 100 列。マスは縦長にして幅に収めずに横スクロールで見る (D-0286)。
+  // 高さは HEX の枠を隠して空いた縦を使って 27 (D-0292)。ピンチで拡大縮小できる (D-0291)
   wide: {
     id: 'wide',
     cols: 100,
     rows: 13,
     cw: 11,
-    ch: 17.8,
+    ch: 27,
     margin: { l: 30, t: 16, r: 8, b: 16 },
     hasTens: true,
     isScrollX: true,
