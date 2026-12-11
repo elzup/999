@@ -8849,18 +8849,48 @@ img[data-concept] {
 .overlap-swatch.is-dashed {
   border-style: dashed;
 }
-.overlap-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--ov-hex);
+/* HEX・カードの印 (マスを箱で塗る、D-0285)。凡例の見本と図の塗りを同じ濃さにする */
+.overlap-box {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ov-hex) 60%, transparent);
 }
-.overlap-dot.is-card {
-  background: var(--ov-card);
+.overlap-box.is-card {
+  background: color-mix(in srgb, var(--ov-card) 85%, transparent);
 }
-.overlap-dot.is-ring {
-  background: none;
-  border: 1px solid var(--ov-card);
+.overlap-box.is-card.is-sub {
+  background: color-mix(in srgb, var(--ov-card) 40%, transparent);
+}
+.overlap-mark.is-hex {
+  fill: var(--ov-hex);
+  fill-opacity: 0.6;
+}
+.overlap-mark.is-card {
+  fill: var(--ov-card);
+  fill-opacity: 0.85;
+}
+.overlap-mark.is-card.is-sub {
+  fill-opacity: 0.4;
+}
+/* «100 列»: 実寸で描いて横スクロール。行の見出しの列は左端に固定する (D-0286) */
+.overlap-scroll {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.overlap-rowheads {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  background: var(--bg);
+}
+.overlap-grid.is-scroll {
+  flex: none;
+  width: auto;
+  max-width: none;
+  margin: 0;
 }
 /* 幅いっぱいに伸ばす。広い画面で大きくなりすぎないよう上限を置く */
 .overlap-grid {

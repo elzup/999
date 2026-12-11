@@ -16,12 +16,13 @@ import {
   LAYOUTS,
   LAYOUT_OPTIONS,
   axisLabels,
-  dotSpotsOf,
   edgePath,
   fillPath,
   geometryOf,
+  markPaths,
   squaresPath,
   tensPath,
+  type AxisLabel,
   type Geometry,
   type LayoutId,
 } from '../lib/overlapLayout'
@@ -29,6 +30,7 @@ import {
 // 設定 › 重なり。番号 000〜1299 の格子に 番号・日付・時刻・保管 の範囲と、HEX・カードの読みが当たる番号を重ねる。
 // UI は artifact «重なり図をアプリに入れる案» で選んだもの: 置き場所 A-3、並べ方 B-6・B-8・B-9 の切り替え、
 // 線と塗り C-1 (細線 + 薄塗り)、HEX はキーの 10 進展開 (B3 = 113、D-0284) + 16×16 の枠と連動 (D-4)、カードは主 + 副 (E-2)。D-0282 / D-0283
+// HEX・カードは点でなくマスを箱で塗る (D-0285)。«100 列» は黄金比の縦長マスで横スクロール (D-0286)
 
 const LAYOUT_KEY = 'overlap.layout'
 
@@ -63,61 +65,47 @@ function Legend() {
         )
       })}
       <span>
-        <i class="overlap-dot" />
+        <i class="overlap-box is-hex" />
         HEX (10 進)
       </span>
       <span>
-        <i class="overlap-dot is-card" />
+        <i class="overlap-box is-card" />
         カード
       </span>
       <span>
-        <i class="overlap-dot is-card is-ring" />
+        <i class="overlap-box is-card is-sub" />
         カード (副)
       </span>
     </div>
   )
 }
 
-/** HEX とカードの印。カードの副は、同じマスに主が無いときだけ白抜きで出す */
-function Dots({ geo, data }: { geo: Geometry; data: OverlapData }) {
-  const { cw, ch } = geo.layout
-  const spots = dotSpotsOf(geo.layout)
-  const at = (n: number, [fx, fy]: readonly [number, number]) => {
-    const [left, top] = geo.cornerOf(n)
-    return { cx: left + cw * fx, cy: top + ch * fy }
-  }
-  const hasMain = (marks: readonly ReadingMark[]) =>
-    marks.some((mark) => !mark.isSub)
+/** HEX とカードの印。マスを箱で塗り、両方あるマスは半分ずつ。カードの副は主の無いマスだけ薄く塗る */
+function Marks({ geo, data }: { geo: Geometry; data: OverlapData }) {
+  const paths = useMemo(
+    () => markPaths(geo, data.hexAt, data.cardAt),
+    [geo, data]
+  )
   return (
     <g>
-      {[...data.hexAt.keys()].map((n) => (
-        <circle
-          key={`h${n}`}
-          {...at(n, spots.hex)}
-          r={spots.radius}
-          fill="var(--ov-hex)"
-        />
-      ))}
-      {[...data.cardAt.entries()].map(([n, marks]) =>
-        hasMain(marks) ? (
-          <circle
-            key={`c${n}`}
-            {...at(n, spots.card)}
-            r={spots.radius}
-            fill="var(--ov-card)"
-          />
-        ) : (
-          <circle
-            key={`c${n}`}
-            {...at(n, spots.card)}
-            r={spots.radius * 0.9}
-            fill="none"
-            stroke="var(--ov-card)"
-            stroke-width={0.7}
-          />
-        )
-      )}
+      <path d={paths.hex} class="overlap-mark is-hex" />
+      <path d={paths.cardMain} class="overlap-mark is-card" />
+      <path d={paths.cardSub} class="overlap-mark is-card is-sub" />
     </g>
+  )
+}
+
+function AxisText({ label }: { label: AxisLabel }) {
+  return (
+    <text
+      x={label.x}
+      y={label.y}
+      text-anchor={label.anchor ?? 'start'}
+      class={'overlap-axis' + (label.edge ? ' is-edge' : '')}
+      fill={label.edge ? EDGE_COLOR[label.edge] : undefined}
+    >
+      {label.text}
+    </text>
   )
 }
 
@@ -138,7 +126,7 @@ function OverlapGrid({
   onHover,
   onPick,
 }: GridProps) {
-  const { cw, ch } = geo.layout
+  const { cw, ch, margin, isScrollX } = geo.layout
   const layers = useMemo(
     () =>
       GRID_CATEGORIES.map(({ code }) => ({
@@ -151,6 +139,8 @@ function OverlapGrid({
   )
   const background = useMemo(() => squaresPath(geo), [geo])
   const labels = useMemo(() => axisLabels(geo), [geo])
+  // 横スクロールでは行の見出しを左端の固定の列に出すので、図の中には描かない
+  const inGrid = isScrollX ? labels.filter((l) => !l.isRowHead) : labels
 
   const numberOf = (e: MouseEvent) => {
     const svg = e.currentTarget as SVGSVGElement
@@ -169,10 +159,14 @@ function OverlapGrid({
     }
   }
 
-  return (
+  const grid = (
     <svg
-      class="overlap-grid"
+      class={'overlap-grid' + (isScrollX ? ' is-scroll' : '')}
       viewBox={`0 0 ${geo.width} ${geo.height}`}
+      width={isScrollX ? geo.width : undefined}
+      height={isScrollX ? geo.height : undefined}
+      // 左の余白は固定の見出しの列の下に潜らせる
+      style={isScrollX ? { marginLeft: -margin.l } : undefined}
       role="img"
       aria-label="番号の重なり図"
       // 指ではホバーが無いので、マウスのときだけ追う (タップは onClick で選ぶ)
@@ -192,6 +186,7 @@ function OverlapGrid({
           fill-opacity={0.16}
         />
       ))}
+      <Marks geo={geo} data={data} />
       {layers.map((layer) => (
         <path
           key={`e-${layer.code}`}
@@ -203,18 +198,8 @@ function OverlapGrid({
         />
       ))}
       <path d={tensPath(geo)} class="overlap-tens" />
-      <Dots geo={geo} data={data} />
-      {labels.map((label, i) => (
-        <text
-          key={i}
-          x={label.x}
-          y={label.y}
-          text-anchor={label.anchor ?? 'start'}
-          class={'overlap-axis' + (label.edge ? ' is-edge' : '')}
-          fill={label.edge ? EDGE_COLOR[label.edge] : undefined}
-        >
-          {label.text}
-        </text>
+      {inGrid.map((label, i) => (
+        <AxisText key={i} label={label} />
       ))}
       {hover !== null ? (
         <rect {...frame(hover, 0)} class="overlap-hover" />
@@ -229,6 +214,25 @@ function OverlapGrid({
         />
       ) : null}
     </svg>
+  )
+  if (!isScrollX) return grid
+  return (
+    <div class="overlap-scroll">
+      <svg
+        class="overlap-rowheads"
+        width={margin.l}
+        height={geo.height}
+        viewBox={`0 0 ${margin.l} ${geo.height}`}
+        aria-hidden="true"
+      >
+        {labels
+          .filter((l) => l.isRowHead)
+          .map((label, i) => (
+            <AxisText key={i} label={label} />
+          ))}
+      </svg>
+      {grid}
+    </div>
   )
 }
 
@@ -323,7 +327,7 @@ function OverlapMapTab() {
     loadSubTab(
       LAYOUT_KEY,
       LAYOUT_OPTIONS.map((o) => o.id),
-      'square'
+      'wide'
     )
   )
   const geo = useMemo(() => geometryOf(LAYOUTS[layoutId]), [layoutId])

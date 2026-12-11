@@ -1,11 +1,11 @@
 // 重なり図の並べ方 (D-0283: B-6・B-8・B-9 を切り替える) と、SVG に描く座標・パス・目盛り。
-// 単位は SVG の viewBox の 1 (画面では幅いっぱいに伸び縮みする)
+// 単位は SVG の viewBox の 1。«100 列» は実寸で描いて横スクロール、ほかは画面の幅いっぱいに伸び縮みする
 import { GRID_CELLS, type OverlapCell } from './overlapMap'
 
-export type LayoutId = 'square' | 'fold' | 'tiles'
+export type LayoutId = 'wide' | 'fold' | 'tiles'
 
 export const LAYOUT_OPTIONS: ReadonlyArray<{ id: LayoutId; label: string }> = [
-  { id: 'square', label: '100 列' },
+  { id: 'wide', label: '100 列' },
   { id: 'fold', label: '縦 2 組' },
   { id: 'tiles', label: '10×10' },
 ]
@@ -20,8 +20,10 @@ export type GridLayout = {
   cw: number
   ch: number
   margin: Margin
-  /** 10 列ごとに区切り線を引く (マスが細いと 10 の位を数えられないため) */
+  /** 10 列ごとに区切り線を引く (100 列あると 10 の位を数えられないため) */
   hasTens: boolean
+  /** 縮めずに実寸で描き、横スクロールで見る。行の見出しは左端に固定する */
+  isScrollX: boolean
   /** 番号 → [列, 行] */
   pos: (n: number) => readonly [number, number]
 }
@@ -37,15 +39,16 @@ const TILE_ROW_SPAN = 12
 const rowOf = (n: number) => Math.floor(n / 100)
 
 export const LAYOUTS: Record<LayoutId, GridLayout> = {
-  // B-6: 横 100 列のまま、マスを縦長にして全体を正方形にする
-  square: {
-    id: 'square',
+  // B-6 の 100 列。マスは黄金比の縦長 (1 : 1.618) にして、幅に収めずに横スクロールで見る (D-0286)
+  wide: {
+    id: 'wide',
     cols: 100,
     rows: 13,
-    cw: 3.2,
-    ch: 25,
-    margin: { l: 28, t: 16, r: 8, b: 16 },
+    cw: 11,
+    ch: 17.8,
+    margin: { l: 30, t: 16, r: 8, b: 16 },
     hasTens: true,
+    isScrollX: true,
     pos: (n) => [n % 100, rowOf(n)],
   },
   // B-8: 下 2 桁を縦に回し、00〜49 と 50〜99 を左右に並べる
@@ -57,6 +60,7 @@ export const LAYOUTS: Record<LayoutId, GridLayout> = {
     ch: 10.5,
     margin: { l: 34, t: 16, r: 40, b: 4 },
     hasTens: false,
+    isScrollX: false,
     pos: (n) => {
       const low = n % 100
       return low < FOLD_AT
@@ -73,6 +77,7 @@ export const LAYOUTS: Record<LayoutId, GridLayout> = {
     ch: 10.5,
     margin: { l: 6, t: 4, r: 6, b: 4 },
     hasTens: false,
+    isScrollX: false,
     pos: (n) => {
       const tile = rowOf(n)
       const low = n % 100
@@ -187,20 +192,47 @@ export function tensPath(geo: Geometry): string {
   }).join('')
 }
 
-// ---- 印 (HEX・カード) の置き場 ----
+// ---- 印 (HEX・カード): マスを箱で塗る (D-0285) ----
 
-export type DotSpots = {
-  hex: readonly [number, number]
-  card: readonly [number, number]
-  radius: number
+export type Box = { x: number; y: number; width: number; height: number }
+export type BoxPart = 'whole' | 'hex' | 'card'
+
+/**
+ * 印の箱。HEX とカードが同じマスにあるときは半分ずつ塗る。
+ * 縦長のマスは上がカード・下が HEX、正方形のマスは左が HEX・右がカード (細長くならない向きに割る)
+ */
+export function markBoxOf(geo: Geometry, n: number, part: BoxPart): Box {
+  const { cw, ch } = geo.layout
+  const [x, y] = geo.cornerOf(n)
+  if (part === 'whole') return { x, y, width: cw, height: ch }
+  if (ch > cw) {
+    return part === 'card'
+      ? { x, y, width: cw, height: ch / 2 }
+      : { x, y: y + ch / 2, width: cw, height: ch / 2 }
+  }
+  return part === 'hex'
+    ? { x, y, width: cw / 2, height: ch }
+    : { x: x + cw / 2, y, width: cw / 2, height: ch }
 }
 
-/** マスの中の割合。縦長のマスでは HEX を下・カードを上に縦へ並べ、正方形では斜めに置く */
-export function dotSpotsOf(layout: GridLayout): DotSpots {
-  const isTall = layout.ch > layout.cw * 1.5
-  return isTall
-    ? { hex: [0.5, 0.74], card: [0.5, 0.26], radius: layout.cw * 0.42 }
-    : { hex: [0.32, 0.68], card: [0.68, 0.32], radius: layout.cw * 0.22 }
+const boxPath = ({ x, y, width, height }: Box) =>
+  `M${x} ${y}h${width}v${height}h${-width}z`
+
+/** HEX・カード (主)・カード (副だけのマス) の 3 つの塗り */
+export function markPaths(
+  geo: Geometry,
+  hexAt: ReadonlyMap<number, unknown>,
+  cardAt: ReadonlyMap<number, ReadonlyArray<{ isSub?: boolean }>>
+): { hex: string; cardMain: string; cardSub: string } {
+  const hex = [...hexAt.keys()]
+    .map((n) => boxPath(markBoxOf(geo, n, cardAt.has(n) ? 'hex' : 'whole')))
+    .join('')
+  const cardPath = (isMain: boolean) =>
+    [...cardAt.entries()]
+      .filter(([, marks]) => marks.some((m) => !m.isSub) === isMain)
+      .map(([n]) => boxPath(markBoxOf(geo, n, hexAt.has(n) ? 'card' : 'whole')))
+      .join('')
+  return { hex, cardMain: cardPath(true), cardSub: cardPath(false) }
 }
 
 // ---- 目盛り ----
@@ -212,13 +244,15 @@ export type AxisLabel = {
   anchor?: 'start' | 'middle' | 'end'
   /** 範囲の右端の印 (日付の 31・時刻の 59)。その範囲の色で出す */
   edge?: 'date' | 'time'
+  /** 行の見出し。横スクロールの並べ方では左端に固定する */
+  isRowHead?: boolean
 }
 
 const tens = (from: number, to: number) =>
   Array.from({ length: (to - from) / 10 }, (_, i) => from + i * 10)
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-function squareLabels({ x, y, layout }: Geometry): AxisLabel[] {
+function wideLabels({ x, y, layout }: Geometry): AxisLabel[] {
   const rows = Array.from(
     { length: 13 },
     (_, r): AxisLabel => ({
@@ -226,6 +260,7 @@ function squareLabels({ x, y, layout }: Geometry): AxisLabel[] {
       y: y(r) + layout.ch / 2 + 3,
       text: `${r}xx`,
       anchor: 'end',
+      isRowHead: true,
     })
   )
   const cols = tens(0, 100).map(
@@ -306,7 +341,7 @@ function tileLabels({ x, y, layout }: Geometry): AxisLabel[] {
 }
 
 export function axisLabels(geo: Geometry): AxisLabel[] {
-  if (geo.layout.id === 'square') return squareLabels(geo)
+  if (geo.layout.id === 'wide') return wideLabels(geo)
   if (geo.layout.id === 'fold') return foldLabels(geo)
   return tileLabels(geo)
 }

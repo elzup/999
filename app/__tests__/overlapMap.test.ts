@@ -12,6 +12,7 @@ import {
   LAYOUT_OPTIONS,
   axisLabels,
   geometryOf,
+  markBoxOf,
 } from '../lib/overlapLayout'
 
 describe('buildCells (カテゴリの所属は ER の定義から)', () => {
@@ -106,4 +107,32 @@ describe('並べ方', () => {
       }
     })
   }
+})
+
+describe('markBoxOf (HEX・カードの箱)', () => {
+  it('縦長のマスは上がカード・下が HEX、正方形のマスは左が HEX・右がカード', () => {
+    const wide = geometryOf(LAYOUTS.wide)
+    const [x, y] = wide.cornerOf(88)
+    const { cw, ch } = LAYOUTS.wide
+    expect(markBoxOf(wide, 88, 'card')).toEqual({
+      x,
+      y,
+      width: cw,
+      height: ch / 2,
+    })
+    expect(markBoxOf(wide, 88, 'hex')).toEqual({
+      x,
+      y: y + ch / 2,
+      width: cw,
+      height: ch / 2,
+    })
+    const tiles = geometryOf(LAYOUTS.tiles)
+    const [tx, ty] = tiles.cornerOf(88)
+    expect(markBoxOf(tiles, 88, 'hex')).toEqual({
+      x: tx,
+      y: ty,
+      width: LAYOUTS.tiles.cw / 2,
+      height: LAYOUTS.tiles.ch,
+    })
+  })
 })
