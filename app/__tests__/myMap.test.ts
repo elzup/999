@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
-import { buildMyTiles } from '../lib/myMap'
+import { MY_MAP_LAYOUT, buildMyMap, buildMyTiles } from '../lib/myMap'
+import { getMapBounds } from '../lib/yearMap'
 import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
 
 const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
@@ -75,5 +76,33 @@ describe('isLeapAffected (うるう年に −1 するマス、D-0301)', () => {
     expect(leap).toHaveLength(20)
     expect(leap[0]).toBe('115')
     expect(leap.at(-1)).toBe('224')
+  })
+})
+
+describe('buildMyMap (MYマップの配置 M-2)', () => {
+  const cells = buildMyMap(buildMyTiles([], []))
+
+  it('横 8 × 縦 14 に 120 枚がちょうど入り、空きマスもあふれも無い', () => {
+    const bounds = getMapBounds(MY_MAP_LAYOUT)
+    expect([bounds.cols, bounds.rows]).toEqual([8, 14])
+    expect(cells.flatMap((c) => c.tiles)).toHaveLength(120)
+    for (const cell of cells.filter((c) => !c.strip)) {
+      expect(cell.tiles).toHaveLength(cell.w * cell.h)
+    }
+  })
+
+  it('区画の番号は、その組の番号だけ', () => {
+    for (const cell of cells) {
+      const group = cell.group
+      for (const tile of cell.tiles) expect(classifyMy(tile.num)).toBe(group)
+    }
+  })
+
+  it('0 の帯は 9 枚ずつ、up は 10 枚、down は 12 枚', () => {
+    const strip = (label: string) =>
+      cells.find((c) => c.label === label)?.tiles.length
+    expect([strip('0-1'), strip('0-2'), strip('up'), strip('down')]).toEqual([
+      9, 9, 10, 12,
+    ])
   })
 })

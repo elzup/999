@@ -1,19 +1,23 @@
-import { h, Fragment } from 'preact'
+import { h } from 'preact'
 import { useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { MY_HEADS, MY_MONTHS, myNumberOf } from '../lib/myCode'
-import { MY_HUNDREDS, buildMyTiles, type MyTile } from '../lib/myMap'
-import { YEAR_CODE_COLORS } from '../lib/yearMap'
+import {
+  MY_HUNDREDS,
+  MY_MAP_LAYOUT,
+  buildMyMap,
+  buildMyTiles,
+} from '../lib/myMap'
+import { getMapBounds } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
-import { MapTileView } from './MapView'
+import { MapGrid } from './MapView'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import Screen, { DockRow } from './Screen'
 
-// 曜日 › MYマップ (D-0295)。月 1〜12 × 年頭 15〜24 の 120 枚を、年マップと同じく MYコードの色で囲んで並べる。
-// 行は月、列は年頭なので、日付の月と年の上 2 桁からそのまま引ける
+// 曜日 › MYマップ (D-0303)。MYコードの 120 枚を、年マップと同じく末尾の組 (up / down / 0〜6) の
+// 区画に並べる。配置はユーザーが決めた M-2 (横 8 × 縦 14、up・0・down は帯)
 
 type Props = {
   numbers: NumberEntry[]
@@ -22,6 +26,8 @@ type Props = {
   onToggleBm: (key: string) => void
 }
 
+const BOUNDS = getMapBounds(MY_MAP_LAYOUT)
+
 function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   const { slots, status, state } = useHundredsRepSlots(MY_HUNDREDS, numbers)
   const images = useImageOverrides()
@@ -29,54 +35,24 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
     () => buildMyTiles(numbers, dates, slots, images),
     [numbers, dates, slots, images]
   )
+  const cells = useMemo(() => buildMyMap(tiles), [tiles])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),
     [tiles]
   )
+  // 前へ / 次へ は番号の並び (月 → 年頭)。地図の上の位置は組ごとにばらばら
   const order = useMemo(() => tiles.map((tile) => tile.num), [tiles])
   const { selected, toggle, clear, nav } = useSelection(order)
   const sel = selected ? (byNum.get(selected) ?? null) : null
 
-  const tileView = (tile: MyTile) => (
-    <div
-      key={tile.num}
-      class="ymap-unit mymap-unit"
-      style={{ '--ymap-c': YEAR_CODE_COLORS[String(tile.code)] }}
-    >
-      <MapTileView
-        tile={{
-          xy: tile.num,
-          z: String(tile.code),
-          num: tile.num,
-          slot: tile.slot,
-          img: tile.img,
-          word: tile.word,
-        }}
-        selected={selected === tile.num}
-        onSelect={() => toggle(tile.num)}
-        rep={status[tile.num]}
-      />
-    </div>
-  )
-
   const main = (
-    <div class="mymap" style={{ '--cols': MY_HEADS.length }}>
-      <span />
-      {MY_HEADS.map((head) => (
-        <span key={head} class="mymap-head">
-          {head}
-        </span>
-      ))}
-      {MY_MONTHS.map((month) => (
-        <Fragment key={month}>
-          <span class="mymap-month">{month}月</span>
-          {MY_HEADS.map((head) => {
-            const tile = byNum.get(String(myNumberOf(month, head)))
-            return tile ? tileView(tile) : null
-          })}
-        </Fragment>
-      ))}
-    </div>
+    <MapGrid
+      cells={cells}
+      bounds={BOUNDS}
+      selected={selected}
+      onSelect={toggle}
+      repStatusOf={status}
+    />
   )
 
   // 見出しは «M月 × 年頭 → コード»。カードは 1〜9 月が番号、10〜12 月が日付の辞書
@@ -107,7 +83,7 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
       ? '代表を読み込み中…'
       : state === 'error'
         ? '代表を読めないので人の 1 番手で表示中'
-        : '色 = MYコード ・ 絵は代表① (10〜12 月は日付)'
+        : '区画 = MYコードの組 ・ 絵は代表① (10〜12 月は日付)'
 
   return (
     <Screen

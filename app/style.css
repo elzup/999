@@ -4104,30 +4104,7 @@ body {
   display: flex;
   align-items: stretch;
 }
-/* 曜日 › MYマップ (D-0295)。行 = 月、列 = 年頭 15〜24。各マスを MYコードの色で囲む */
-.mymap {
-  display: grid;
-  grid-template-columns: auto repeat(var(--cols), minmax(0, 1fr));
-  gap: 2px;
-  padding: 6px 6px 8px;
-  font-variant-numeric: tabular-nums;
-}
-.mymap-head,
-.mymap-month {
-  align-self: center;
-  font-size: 11px;
-  color: var(--text2);
-  text-align: center;
-  font-family: var(--font-mono);
-}
-.mymap-month {
-  padding-right: 3px;
-  text-align: right;
-}
-.ymap-unit.mymap-unit {
-  aspect-ratio: 1;
-  border-width: 2px;
-}
+/* 曜日 › MYマップ: 番号が辞書に無いマスを押したとき */
 .mymap-empty {
   padding: 10px 12px;
   font-size: 13px;
