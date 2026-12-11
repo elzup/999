@@ -178,11 +178,11 @@ function D3Tab({ numbers, bookmarks, onToggleBm }: Props) {
         }
         onClick={() => toggle(xyz)}
       >
+        {/* コード Z は出さない (組の見出しと詳細の «→ Z» で見る、D-0294) */}
         <span class="d3-prefix">
           <span class={'d3-digit' + xCls}>{xyz[0]}</span>
           <span class={'d3-digit' + yCls}>{xyz[1]}</span>
         </span>
-        <span class="d3-suffix">{z}</span>
       </div>
     )
   }
