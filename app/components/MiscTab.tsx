@@ -9,6 +9,7 @@ import SheetSyncPanel from './SheetSyncPanel'
 import TabVisibilityPanel from './TabVisibilityPanel'
 import SubTabGroup from './SubTabGroup'
 import BuildStamp from './BuildStamp'
+import OverlapMapTab from './OverlapMapTab'
 import Screen from './Screen'
 import { SHEET_EDIT_URL } from '../data/constants'
 import type { TabId } from '../data/constants'
@@ -21,7 +22,7 @@ type Props = {
   onSelectTab: (id: TabId) => void
 }
 
-type SubTab = 'rules' | 'recall' | 'stats' | 'tabs' | 'general'
+type SubTab = 'rules' | 'recall' | 'stats' | 'tabs' | 'general' | 'overlap'
 
 const SUB_KEY = 'subtab.misc'
 
@@ -108,6 +109,11 @@ function MiscTab({
           id: 'general',
           label: '一般',
           render: () => <Screen main={general} />,
+        },
+        {
+          id: 'overlap',
+          label: '重なり',
+          render: () => <OverlapMapTab />,
         },
       ]}
     />

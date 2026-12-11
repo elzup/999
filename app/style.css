@@ -34,6 +34,14 @@
   --kind-g: #c4b5fd;
   /* ラベル (-n 等) の右肩の文字・点線 */
   --label: #f0a8c8;
+  /* 重なり図 (設定 › 重なり) の範囲と印の色。元の artifact の 3 色 + 保管・HEX・カード */
+  --ov-number: #60a5fa;
+  --ov-date: #4ade80;
+  --ov-time: #f0b45a;
+  --ov-archive: #9ca3af;
+  --ov-hex: #c084fc;
+  --ov-card: #f472b6;
+  --ov-cell: #1f222c;
   --img-bg: #eceff1; /* 透過画像をダークテーマ上でも見やすくする白グレー地 */
   --bar-h: 56px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -8810,4 +8818,150 @@ img[data-concept] {
   width: 100%;
   padding: 12px 0;
   font-weight: 700;
+}
+
+/* ---- 重なり図 (設定 › 重なり) ---- */
+.overlap-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 10px 10px;
+}
+.overlap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.overlap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.overlap-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--sw);
+  background: color-mix(in srgb, var(--sw) 20%, transparent);
+}
+.overlap-swatch.is-dashed {
+  border-style: dashed;
+}
+.overlap-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ov-hex);
+}
+.overlap-dot.is-card {
+  background: var(--ov-card);
+}
+.overlap-dot.is-ring {
+  background: none;
+  border: 1px solid var(--ov-card);
+}
+/* 幅いっぱいに伸ばす。広い画面で大きくなりすぎないよう上限を置く */
+.overlap-grid {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  touch-action: manipulation;
+  font-variant-numeric: tabular-nums;
+}
+.overlap-cell {
+  fill: var(--ov-cell);
+}
+.overlap-tens {
+  fill: none;
+  stroke: var(--text2);
+  stroke-opacity: 0.35;
+  stroke-width: 0.5;
+}
+.overlap-axis {
+  font-size: 9px;
+  fill: var(--text2);
+}
+.overlap-axis.is-edge {
+  font-weight: 700;
+}
+.overlap-hover,
+.overlap-selected {
+  fill: none;
+  stroke: var(--text);
+  pointer-events: none;
+}
+.overlap-hover {
+  stroke-width: 1;
+}
+.overlap-selected {
+  stroke-width: 1.5;
+}
+.overlap-hex {
+  display: grid;
+  grid-template-columns: repeat(17, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.overlap-hex-head {
+  color: var(--text2);
+  text-align: center;
+  align-self: center;
+}
+.overlap-hex button {
+  height: 22px;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid color-mix(in srgb, var(--ov-hex) 45%, transparent);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.overlap-hex button.is-off {
+  color: var(--text2);
+  border-color: var(--border);
+  opacity: 0.45;
+}
+.overlap-hex button.is-hit {
+  border-color: var(--ov-hex);
+  box-shadow: inset 0 0 0 1px var(--ov-hex);
+}
+.overlap-hex button.is-selected,
+.overlap-hex button.is-selected:hover {
+  color: var(--bg);
+  background: var(--text);
+  border-color: var(--text);
+  opacity: 1;
+}
+.overlap-hex button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .overlap-hex button:hover {
+    color: var(--text);
+    background: var(--border);
+  }
+}
+.overlap-info {
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.overlap-info b {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  margin-right: 8px;
+}
+.overlap-info.is-hint {
+  color: var(--text2);
 }
