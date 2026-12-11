@@ -4110,9 +4110,13 @@ body {
   font-size: 13px;
   color: var(--text2);
 }
+/* 区画の中で番号の無いマス。絵の無いマス (濃い地) と見分けるため、区画の色を使わず灰色の斜線にする (D-0304) */
 .ymap-unit.empty {
-  background: color-mix(in srgb, var(--ymap-c) 8%, var(--surface));
-  border-style: dashed;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface) 0 4px,
+    color-mix(in srgb, var(--text2) 45%, var(--surface)) 4px 6px
+  );
 }
 /* up / down の帯。外周だけ枠を描き、中のマスは細い仕切りで分ける */
 .ymap-strip {
