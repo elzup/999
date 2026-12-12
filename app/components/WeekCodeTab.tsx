@@ -1,8 +1,10 @@
 import { h } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
-import { MY_HUNDREDS, buildMyTiles } from '../lib/myMap'
+import type { ReadAs } from '../lib/dateKeys'
+import type { ImageStoreState } from '../lib/imageStore'
+import { isLeapAffected } from '../lib/myCode'
+import type { CodeTile } from '../lib/myMap'
 import { groupByEdge } from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
@@ -14,12 +16,36 @@ import { MapTileView } from './MapView'
 import CodeGroups, { MY_EDGE, toCodeGroups } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
 
-// 曜日 › MYコード (D-0298)。年コードタブと同じ形で、月 × 年頭 15〜24 の 120 個を
+// 曜日のコード表のタブ (MYコード D-0298 / YMコード D-0305)。年コードタブと同じ形で、
 // 末尾の組 (番号を XYZ と見て up X=コード / down Z=コード / コード 0〜6、D-0300) か数字順で並べる
 
+/** タブごとに違うところ。番号は «先頭 (1〜2 桁) + 2 桁» で、先頭と一の位を組の決め手に見る */
+export type WeekCodeSpec = {
+  title: string
+  sub: string
+  /** 数字順の並び */
+  list: readonly string[]
+  /** 数字順のグリッドの列の数 (番号の下 2 桁の通り数) */
+  cols: number
+  classify: (num: string) => string
+  codeOf: (num: string) => { month: number; code: number } | undefined
+  /** 詳細の見出し (コードの手前まで) */
+  headOf: (num: string) => string
+  readAsOf: (num: string) => ReadAs | undefined
+  /** 画像のマスの代表①を読む百の位 */
+  hundreds: readonly number[]
+  buildTiles: (
+    numbers: readonly NumberEntry[],
+    dates: readonly NumberEntry[],
+    overrides: Readonly<Record<string, string>>,
+    images: ImageStoreState
+  ) => CodeTile[]
+  imagesKey: string
+}
+
 type Props = {
+  spec: WeekCodeSpec
   numbers: NumberEntry[]
-  /** 10〜12 月の日付の辞書 (1015〜1224 の詳細と絵) */
   dates: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
@@ -36,45 +62,43 @@ const SHOW_OPTIONS: SegOption<'digit' | 'image'>[] = [
   { id: 'image', label: '画像' },
 ]
 
-const MY_GROUPS = groupByEdge(MY_LIST, classifyMy)
-const CODE_GROUPS = toCodeGroups(MY_GROUPS, MY_EDGE)
-const GROUP_ORDER = MY_GROUPS.flatMap(([, items]) => items)
-
-const IMAGES_KEY = 'myCodeTab.images'
-
 const markCls = (isEq: boolean) => (isEq ? ' mark-eq' : '')
 
-/** うるう年に −1 するマス (1・2 月) に左上の «閏» を付ける (L-2、D-0301) */
-const leapCls = (num: string) => {
-  const my = myCodeOf(num)
-  return my && isLeapAffected(my) ? ' is-leap' : ''
-}
+/** 番号を 先頭 / 十の位 / 一の位 に分ける (319 → 3・1・9、1015 → 10・1・5) */
+const splitNum = (num: string) => ({
+  prefix: num.slice(0, -2),
+  mid: num.slice(-2, -1),
+  last: num.slice(-1),
+})
 
-/** 画像のマス。1〜9 月は番号の代表①を読むので、画像を出すときだけ (この部品が出たときだけ) 読む */
+/** 画像のマス。代表①を読むので、画像を出すときだけ (この部品が出たときだけ) 読む */
 function ImageTiles({
+  spec,
   numbers,
   dates,
   selected,
   onSelect,
+  leapCls,
   render,
 }: {
+  spec: WeekCodeSpec
   numbers: NumberEntry[]
   dates: NumberEntry[]
   selected: string | null
   onSelect: (num: string) => void
+  leapCls: (num: string) => string
   render: (renderOne: (num: string) => h.JSX.Element) => h.JSX.Element
 }) {
-  const { slots, status } = useHundredsRepSlots(MY_HUNDREDS, numbers)
+  const { slots, status } = useHundredsRepSlots(spec.hundreds, numbers)
   const images = useImageOverrides()
   const tiles = useMemo(
     () =>
       new Map(
-        buildMyTiles(numbers, dates, slots, images).map((tile) => [
-          tile.num,
-          tile,
-        ])
+        spec
+          .buildTiles(numbers, dates, slots, images)
+          .map((tile) => [tile.num, tile])
       ),
-    [numbers, dates, slots, images]
+    [spec, numbers, dates, slots, images]
   )
   return render((num) => {
     const tile = tiles.get(num)
@@ -98,35 +122,48 @@ function ImageTiles({
   })
 }
 
-function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
+function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
   const { selected, select: setSelected, toggle } = useSelection<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('group')
   const [showImages, setShowImages] = useState(
-    () => localStorage.getItem(IMAGES_KEY) === '1'
+    () => localStorage.getItem(spec.imagesKey) === '1'
   )
   const changeShowImages = (on: boolean) => {
     setShowImages(on)
-    localStorage.setItem(IMAGES_KEY, on ? '1' : '0')
+    localStorage.setItem(spec.imagesKey, on ? '1' : '0')
   }
+
+  const { codeGroups, groupOrder } = useMemo(() => {
+    const groups = groupByEdge(spec.list, spec.classify)
+    return {
+      codeGroups: toCodeGroups(groups, MY_EDGE),
+      groupOrder: groups.flatMap(([, items]) => items),
+    }
+  }, [spec])
 
   const entryOf = useMemo(() => {
     const byNum = new Map([...numbers, ...dates].map((e) => [e.num, e]))
     return (num: string) => byNum.get(num) ?? null
   }, [numbers, dates])
 
+  /** うるう年に −1 するマス (1・2 月) に左上の «閏» を付ける (L-2、D-0301) */
+  const leapCls = (num: string) => {
+    const code = spec.codeOf(num)
+    return code && isLeapAffected(code) ? ' is-leap' : ''
+  }
+
   // 前へ / 次へ は今の並び (数字順 / 末尾) で送る
   const nav = useMemo(() => {
     if (selected === null) return undefined
-    const order = viewMode === 'seq' ? MY_LIST : GROUP_ORDER
+    const order = viewMode === 'seq' ? spec.list : groupOrder
     return navAround(order, selected, setSelected)
-  }, [selected, viewMode, setSelected])
+  }, [selected, viewMode, setSelected, spec, groupOrder])
 
-  // 組の決め手の桁 (X = 月 / Z = 一の位) がコードと同じなら印。真ん中の桁は組にしないので印も付けない
+  // 組の決め手の桁 (先頭 / 一の位) がコードと同じなら印。十の位は組にしないので印も付けない
   const renderCell = (num: string) => {
-    const my = myCodeOf(num)
-    if (!my) return <div key={num} />
-    const code = String(my.code)
-    const [x, y] = String(my.head)
+    const code = spec.codeOf(num)
+    if (!code) return <div key={num} />
+    const { prefix, mid, last } = splitNum(num)
     return (
       <div
         key={num}
@@ -134,25 +171,26 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
         onClick={() => toggle(num)}
       >
         <span class="d3-prefix">
-          <span class={'d3-digit' + markCls(my.month === my.code)}>
-            {my.month}
+          <span class={'d3-digit' + markCls(Number(prefix) === code.code)}>
+            {prefix}
           </span>
-          <span class="d3-digit">{x}</span>
-          <span class={'d3-digit' + markCls(y === code)}>{y}</span>
+          <span class="d3-digit">{mid}</span>
+          <span class={'d3-digit' + markCls(last === String(code.code))}>
+            {last}
+          </span>
         </span>
       </div>
     )
   }
 
-  const selectedMy = selected === null ? undefined : myCodeOf(selected)
+  const selectedCode = selected === null ? undefined : spec.codeOf(selected)
   const selectedEntry = selected === null ? null : entryOf(selected)
-  // 見出しは «M月 × 年頭 → コード»。カードは 1〜9 月が番号、10〜12 月が日付の辞書
   const panel =
-    selected !== null && selectedMy ? (
+    selected !== null && selectedCode ? (
       <DetailSheet
         head={{
-          id: `${selectedMy.month}月 × ${selectedMy.head}`,
-          sub: <span class="d3-head-z">→ {selectedMy.code}</span>,
+          id: spec.headOf(selected),
+          sub: <span class="d3-head-z">→ {selectedCode.code}</span>,
         }}
         nav={nav}
         onClose={() => setSelected(null)}
@@ -160,7 +198,7 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
         {selectedEntry ? (
           <NumDetailPanel
             d={selectedEntry}
-            readAs={selectedMy.month >= 10 ? 'date' : undefined}
+            readAs={spec.readAsOf(selected)}
             bookmarks={bookmarks}
             onToggleBm={onToggleBm}
           />
@@ -173,11 +211,14 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   // 数字のセルと画像のマスで同じ並びを使う
   const views = (renderOne: (num: string) => h.JSX.Element) =>
     viewMode === 'seq' ? (
-      <div class="d3-grid grid-up" style={{ '--cols': 10, '--gap': '3px' }}>
-        {MY_LIST.map((num) => renderOne(num))}
+      <div
+        class="d3-grid grid-up"
+        style={{ '--cols': spec.cols, '--gap': '3px' }}
+      >
+        {spec.list.map((num) => renderOne(num))}
       </div>
     ) : (
-      <CodeGroups groups={CODE_GROUPS} renderOne={renderOne} />
+      <CodeGroups groups={codeGroups} renderOne={renderOne} />
     )
 
   // グリッドは下端 (親指側) から、凡例はその上
@@ -185,10 +226,12 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
     <div class="stack-up" style={{ '--stack-gap': '6px' }}>
       {showImages ? (
         <ImageTiles
+          spec={spec}
           numbers={numbers}
           dates={dates}
           selected={selected}
           onSelect={setSelected}
+          leapCls={leapCls}
           render={views}
         />
       ) : (
@@ -207,7 +250,7 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
 
   const dock = (
     <>
-      <DockBar title="MYコード" sub="月 × 年頭 → 1桁 (120)" />
+      <DockBar title={spec.title} sub={spec.sub} />
       <DockRow>
         <Segmented
           ariaLabel="並び"
@@ -228,4 +271,4 @@ function MyCodeTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   return <Screen main={main} panel={panel} dock={dock} />
 }
 
-export default MyCodeTab
+export default WeekCodeTab

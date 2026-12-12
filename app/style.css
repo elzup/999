@@ -1347,6 +1347,12 @@ body {
   background: var(--surface);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
+  /* 曜日のようにタブが多くて幅に収まらないときは横にスクロールする (はみ出したタブを押せなくしない) */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sub-tab-switch::-webkit-scrollbar {
+  display: none;
 }
 .sub-tab-group {
   display: flex;

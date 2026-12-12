@@ -1,13 +1,14 @@
 import { h } from 'preact'
 import { useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
+import type { ReadAs } from '../lib/dateKeys'
+import type { ImageStoreState } from '../lib/imageStore'
+import type { CodeTile } from '../lib/myMap'
 import {
-  MY_HUNDREDS,
-  MY_MAP_LAYOUT,
-  buildMyMap,
-  buildMyTiles,
-} from '../lib/myMap'
-import { getMapBounds } from '../lib/yearMap'
+  getMapBounds,
+  type LayoutCell,
+  type RenderedCell,
+} from '../lib/yearMap'
 import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
@@ -16,31 +17,50 @@ import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import Screen, { DockRow } from './Screen'
 
-// 曜日 › MYマップ (D-0303)。MYコードの 120 枚を、年マップと同じく末尾の組 (up / down / 0〜6) の
-// 区画に並べる。配置はユーザーが決めた M-2 (横 8 × 縦 14、up・0・down は帯)
+// 曜日のコード表の地図 (MYマップ D-0303 / YMマップ D-0305)。年マップと同じく末尾の組
+// (up / down / 0〜6) の区画に並べる
+
+/** タブごとに違うところ */
+export type WeekMapSpec = {
+  layout: LayoutCell[]
+  /** 代表①を読む百の位 */
+  hundreds: readonly number[]
+  buildTiles: (
+    numbers: readonly NumberEntry[],
+    dates: readonly NumberEntry[],
+    overrides: Readonly<Record<string, string>>,
+    images: ImageStoreState
+  ) => CodeTile[]
+  buildMap: (tiles: readonly CodeTile[]) => RenderedCell[]
+  /** 詳細の見出し (コードの手前まで) */
+  headOf: (num: string) => string
+  readAsOf: (num: string) => ReadAs | undefined
+  /** 読み込みが済んだときの dock の一言 */
+  hint: string
+}
 
 type Props = {
+  spec: WeekMapSpec
   numbers: NumberEntry[]
   dates: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
 }
 
-const BOUNDS = getMapBounds(MY_MAP_LAYOUT)
-
-function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
-  const { slots, status, state } = useHundredsRepSlots(MY_HUNDREDS, numbers)
+function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
+  const { slots, status, state } = useHundredsRepSlots(spec.hundreds, numbers)
   const images = useImageOverrides()
   const tiles = useMemo(
-    () => buildMyTiles(numbers, dates, slots, images),
-    [numbers, dates, slots, images]
+    () => spec.buildTiles(numbers, dates, slots, images),
+    [spec, numbers, dates, slots, images]
   )
-  const cells = useMemo(() => buildMyMap(tiles), [tiles])
+  const cells = useMemo(() => spec.buildMap(tiles), [spec, tiles])
+  const bounds = useMemo(() => getMapBounds(spec.layout), [spec])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),
     [tiles]
   )
-  // 前へ / 次へ は番号の並び (月 → 年頭)。地図の上の位置は組ごとにばらばら
+  // 前へ / 次へ は番号の並び。地図の上の位置は組ごとにばらばら
   const order = useMemo(() => tiles.map((tile) => tile.num), [tiles])
   const { selected, toggle, clear, nav } = useSelection(order)
   const sel = selected ? (byNum.get(selected) ?? null) : null
@@ -48,18 +68,17 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   const main = (
     <MapGrid
       cells={cells}
-      bounds={BOUNDS}
+      bounds={bounds}
       selected={selected}
       onSelect={toggle}
       repStatusOf={status}
     />
   )
 
-  // 見出しは «M月 × 年頭 → コード»。カードは 1〜9 月が番号、10〜12 月が日付の辞書
   const panel = sel ? (
     <DetailSheet
       head={{
-        id: `${sel.month}月 × ${sel.head}`,
+        id: spec.headOf(sel.num),
         sub: <span class="d3-head-z">→ {sel.code}</span>,
       }}
       nav={nav}
@@ -68,7 +87,7 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
       {sel.entry ? (
         <NumDetailPanel
           d={sel.entry}
-          readAs={sel.month >= 10 ? 'date' : undefined}
+          readAs={spec.readAsOf(sel.num)}
           bookmarks={bookmarks}
           onToggleBm={onToggleBm}
         />
@@ -83,7 +102,7 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
       ? '代表を読み込み中…'
       : state === 'error'
         ? '代表を読めないので人の 1 番手で表示中'
-        : '区画 = MYコードの組 ・ 絵は代表① (10〜12 月は日付)'
+        : spec.hint
 
   return (
     <Screen
@@ -100,4 +119,4 @@ function MyMapTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
   )
 }
 
-export default MyMapTab
+export default WeekMapTab

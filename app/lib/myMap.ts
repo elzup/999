@@ -40,13 +40,33 @@ export const MY_MAP_LAYOUT: LayoutCell[] = [
   { label: 'down', x: 2, y: 15, w: 8, h: 1, color: UP_DOWN, strip: true },
 ]
 
-export type MyTile = MyCode & {
-  /** MMYy の番号。1〜9 月は 999 の番号 (319)、10〜12 月は日付の 4 桁 (1115) */
+/** 辞書の peg から引いた 1 枚分 (MYコード / YMコードで共通) */
+export type PegFields = {
   num: string
   entry: NumberEntry | null
   slot: Slot | null
   img?: string
   word?: string
+}
+
+/** 曜日のコード表の 1 枚。月 (うるう年の印) とコードを持つ */
+export type CodeTile = PegFields & { month: number; code: number }
+
+export type MyTile = MyCode & PegFields
+
+/** 番号の peg の代表 (overrides、無ければ 1 番手) の絵と語 */
+export function pegFieldsOf(
+  num: string,
+  byNum: ReadonlyMap<string, NumberEntry>,
+  overrides: Readonly<Record<string, string>>,
+  images?: ImageStoreState
+): PegFields {
+  const entry = byNum.get(num) ?? null
+  if (!entry) return { num, entry: null, slot: null }
+  const slot = resolveSlot(entry, overrides)
+  const cand = candidateAt(entry, slot)
+  const img = tileImageOf(num, cand, images)
+  return { num, entry, slot, img, word: cand?.word }
 }
 
 /**
@@ -60,19 +80,14 @@ export function buildMyTiles(
   images?: ImageStoreState
 ): MyTile[] {
   const byNum = new Map([...numbers, ...dates].map((e) => [e.num, e]))
-  return [...buildMyCodes()].map(([n, my]) => {
-    const num = String(n)
-    const entry = byNum.get(num) ?? null
-    if (!entry) return { ...my, num, entry: null, slot: null }
-    const slot = resolveSlot(entry, overrides)
-    const cand = candidateAt(entry, slot)
-    const img = tileImageOf(num, cand, images)
-    return { ...my, num, entry, slot, img, word: cand?.word }
-  })
+  return [...buildMyCodes()].map(([n, my]) => ({
+    ...my,
+    ...pegFieldsOf(String(n), byNum, overrides, images),
+  }))
 }
 
-/** MYマップのマス。番号は 3〜4 桁のまま出す (年マップの下 2 桁とは違う) */
-export const mapTileOf = (tile: MyTile): MapTile => ({
+/** コード表の地図のマス。番号は 3〜4 桁のまま出す (年マップの下 2 桁とは違う) */
+export const mapTileOf = (tile: CodeTile): MapTile => ({
   xy: tile.num,
   z: String(tile.code),
   num: tile.num,
@@ -81,12 +96,21 @@ export const mapTileOf = (tile: MyTile): MapTile => ({
   word: tile.word,
 })
 
-/** 120 枚を MYコードの組 (up / down / 0〜6) ごとに、番号の並び (月 → 年頭) のまま区画へ割り当てる */
-export function buildMyMap(
-  tiles: readonly MyTile[],
-  layout: LayoutCell[] = MY_MAP_LAYOUT
+/** 枚を組 (up / down / 0〜6) ごとに、渡された並びのまま区画へ割り当てる */
+export function buildCodeMap(
+  tiles: readonly CodeTile[],
+  classify: (num: string) => string,
+  layout: LayoutCell[]
 ): RenderedCell[] {
   return assignToLayout(layout, (group) =>
-    tiles.filter((tile) => classifyMy(tile.num) === group).map(mapTileOf)
+    tiles.filter((tile) => classify(tile.num) === group).map(mapTileOf)
   )
+}
+
+/** 120 枚を MYコードの組ごとに、番号の並び (月 → 年頭) のまま区画へ割り当てる */
+export function buildMyMap(
+  tiles: readonly CodeTile[],
+  layout: LayoutCell[] = MY_MAP_LAYOUT
+): RenderedCell[] {
+  return buildCodeMap(tiles, classifyMy, layout)
 }

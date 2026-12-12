@@ -4,8 +4,14 @@ import type { NumberEntry } from '../data/schema'
 import D3Tab from './D3Tab'
 import WeekdayCalcTab from './WeekdayCalcTab'
 import YearMapTab from './YearMapTab'
-import MyMapTab from './MyMapTab'
-import MyCodeTab from './MyCodeTab'
+import WeekMapTab from './WeekMapTab'
+import WeekCodeTab from './WeekCodeTab'
+import {
+  MY_CODE_SPEC,
+  MY_MAP_SPEC,
+  YM_CODE_SPEC,
+  YM_MAP_SPEC,
+} from './weekCodeSpecs'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
@@ -130,7 +136,8 @@ function WeekdayTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
           id: 'mycode',
           label: 'MYコード',
           render: () => (
-            <MyCodeTab
+            <WeekCodeTab
+              spec={MY_CODE_SPEC}
               numbers={numbers}
               dates={dates}
               bookmarks={bookmarks}
@@ -142,7 +149,34 @@ function WeekdayTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
           id: 'mymap',
           label: 'MYマップ',
           render: () => (
-            <MyMapTab
+            <WeekMapTab
+              spec={MY_MAP_SPEC}
+              numbers={numbers}
+              dates={dates}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
+        {
+          id: 'ymcode',
+          label: 'YMコード',
+          render: () => (
+            <WeekCodeTab
+              spec={YM_CODE_SPEC}
+              numbers={numbers}
+              dates={dates}
+              bookmarks={bookmarks}
+              onToggleBm={onToggleBm}
+            />
+          ),
+        },
+        {
+          id: 'ymmap',
+          label: 'YMマップ',
+          render: () => (
+            <WeekMapTab
+              spec={YM_MAP_SPEC}
               numbers={numbers}
               dates={dates}
               bookmarks={bookmarks}

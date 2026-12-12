@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest'
+import type { NumberEntry } from '../data/schema'
+import { MY_LIST, myCodeOf } from '../lib/myCode'
+import {
+  YM_LIST,
+  buildYmMap,
+  buildYmTiles,
+  classifyYm,
+  headsOfResidue,
+  residueOf,
+  ymCodeOf,
+  ymNumberOf,
+} from '../lib/ymCode'
+
+const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
+  num,
+  w1: '',
+  w1k: '',
+  w2: '',
+  w2k: '',
+  hito: '',
+  mono: '',
+  gainen: '',
+  catScore: null,
+  w1Score: null,
+  w2Score: null,
+  ...over,
+})
+
+describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
+  it('余りは 1〜4 で、割り切れる年頭 (16 / 20 / 24) は 4', () => {
+    expect(residueOf(16)).toBe(4)
+    expect(residueOf(17)).toBe(1)
+    expect(residueOf(15)).toBe(3)
+    expect(headsOfResidue(4)).toEqual([16, 20, 24])
+    expect(headsOfResidue(3)).toEqual([15, 19, 23])
+  })
+
+  it('番号は 101〜412 の 48 個 (余り → 月の順)', () => {
+    expect(YM_LIST).toHaveLength(48)
+    expect(YM_LIST[0]).toBe('101')
+    expect(YM_LIST.at(-1)).toBe('412')
+    expect(ymNumberOf(4, 3)).toBe(403)
+  })
+
+  it('MYコードの 120 個と、同じ月・同じ余りなら同じコード', () => {
+    for (const num of MY_LIST) {
+      const my = myCodeOf(num)
+      if (!my) throw new Error(num)
+      const ym = ymCodeOf(String(ymNumberOf(residueOf(my.head), my.month)))
+      expect(ym?.code).toBe(my.code)
+    }
+  })
+
+  it('末尾の組: X (余り) = コードは up、Z (月の一の位) = コードは down', () => {
+    expect(classifyYm('409')).toBe('up')
+    expect(classifyYm('402')).toBe('down')
+    expect(classifyYm('405')).toBe('0')
+    const count: Record<string, number> = {}
+    for (const num of YM_LIST) {
+      const group = classifyYm(num)
+      count[group] = (count[group] ?? 0) + 1
+    }
+    expect(count).toEqual({
+      up: 8,
+      down: 5,
+      '0': 7,
+      '1': 4,
+      '2': 4,
+      '3': 4,
+      '4': 4,
+      '5': 7,
+      '6': 5,
+    })
+  })
+})
+
+describe('YMマップ (MYマップの配置を流用)', () => {
+  const numbers = [entry('403', { wh1: 'しまさ', wh1Img: 'p403' })]
+
+  it('48 枚を組ごとの区画に割り当て、どの枚も自分の組の区画に入る', () => {
+    const tiles = buildYmTiles(numbers)
+    expect(tiles.find((tile) => tile.num === '403')).toMatchObject({
+      code: 2,
+      img: 'p403',
+    })
+    const cells = buildYmMap(tiles)
+    const placed = cells.flatMap((cell) =>
+      cell.tiles.map((tile) => ({ group: cell.group, num: tile.num }))
+    )
+    expect(placed).toHaveLength(48)
+    for (const { group, num } of placed) expect(classifyYm(num)).toBe(group)
+  })
+})

@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import type { ComponentChildren } from 'preact'
-import { useCallback, useState } from 'preact/hooks'
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { loadSubTab, saveSubTab } from '../data/storage'
 
 export type SubTabDef<Id extends string> = {
@@ -45,6 +45,12 @@ function SubTabGroup<Id extends string>({
 
   const active = tabs.find((tab) => tab.id === sub) ?? tabs[0]
 
+  // タブが幅に収まらず横にスクロールするとき、選んでいるタブを見える所へ寄せる
+  const activeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active.id])
+
   return (
     <div class="sub-tab-group">
       {active.render()}
@@ -52,6 +58,7 @@ function SubTabGroup<Id extends string>({
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            ref={tab.id === active.id ? activeRef : undefined}
             class={'sub-tab-btn' + (tab.id === active.id ? ' active' : '')}
             onClick={() => handleSub(tab.id)}
           >
