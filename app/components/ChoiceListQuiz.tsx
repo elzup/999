@@ -409,4 +409,19 @@ function ChoiceListQuiz({
   )
 }
 
+/**
+ * 曜日のコード (0〜6) を選ぶ 1 行のキーボード。曜日のテスト (ChoiceListQuiz の is-weekday) と年コードのテストで同じ見た目にする
+ */
+export function CodeChoiceRow({ onPick }: { onPick: (code: number) => void }) {
+  return (
+    <div class="cm-choice-list is-code-row">
+      {[0, 1, 2, 3, 4, 5, 6].map((code) => (
+        <button key={code} class="cm-choice-btn" onClick={() => onPick(code)}>
+          <span class="cm-choice-value">{code}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default ChoiceListQuiz

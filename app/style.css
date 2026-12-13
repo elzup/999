@@ -3351,13 +3351,16 @@ body {
 }
 
 /* 曜日テスト: 選択肢が 7 つ (日〜土)。1 文字ずつなので横 1 行に並べ、A〜G の記号は出さない */
-.quiz-screen.is-weekday .cm-choice-list {
+.quiz-screen.is-weekday .cm-choice-list,
+.cm-choice-list.is-code-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
-.quiz-screen.is-weekday .cm-choice-btn {
-  min-height: 64px;
+.quiz-screen.is-weekday .cm-choice-btn,
+.cm-choice-list.is-code-row .cm-choice-btn {
+  /* 1 行に 7 つ並ぶので横は狭い。縦を画面の高さに合わせて伸ばし、親指で押しやすくする */
+  min-height: clamp(88px, 13vh, 128px);
   padding: 8px 0;
   justify-content: center;
   text-align: center;

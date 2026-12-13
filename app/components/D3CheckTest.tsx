@@ -11,12 +11,12 @@ import { YearResultGroups } from './D3Tab'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
 import TestNavBar, { FinishPanel } from './TestNavBar'
 import MarkButton from './MarkButton'
-import Numpad from './Numpad'
 import Screen, { DockBar, QuitButton } from './Screen'
 import type { TestFeatureAction } from './TestFeatureList'
 import { useNumberContext } from '../lib/numberContext'
 import { useRepSlots } from '../lib/useRepSlots'
 import { candidateAt, resolveSlot } from '../lib/choice'
+import { CodeChoiceRow } from './ChoiceListQuiz'
 
 export type D3Answer = {
   idx: number
@@ -178,49 +178,41 @@ function D3CheckScreen({ onEnd }: { onEnd: (r: Result) => void }) {
   }, [answers])
 
   const current = order[checkIdx]
+  // 曜日のテスト (1周・曜日テスト) と同じ 0〜6 の 1 行の選択肢。見出しは最下段に置き、選択肢を指の届く高さへ持ち上げる
+  const bar = (
+    <DockBar title="年コード" sub="2桁→1桁 (100問)">
+      <span
+        style={{
+          fontSize: '13px',
+          color: 'var(--accent)',
+          fontFamily: 'var(--font-mono)',
+        }}
+      >
+        {elapsed}秒 {answers.filter((a) => a.correct).length}/{answers.length}
+      </span>
+      {current && !finishedAt ? (
+        <MarkButton
+          on={marks.marks.has(current.slice(0, 2))}
+          onToggle={() => marks.toggle(current.slice(0, 2))}
+        />
+      ) : null}
+      <QuitButton onClick={() => end(answers)} />
+    </DockBar>
+  )
   const dock = (
     <>
-      <DockBar title="年コード" sub="2桁→1桁 (100問)">
-        <span
-          style={{
-            fontSize: '13px',
-            color: 'var(--accent)',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
-          {elapsed}秒 {answers.filter((a) => a.correct).length}/{answers.length}
-        </span>
-        {current && !finishedAt ? (
-          <MarkButton
-            on={marks.marks.has(current.slice(0, 2))}
-            onToggle={() => marks.toggle(current.slice(0, 2))}
-          />
-        ) : null}
-        <QuitButton onClick={() => end(answers)} />
-      </DockBar>
-      {/* 1問戻る + テンキー 0-6。全問答えたらテンキーの代わりに «結果を見る» */}
+      <TestNavBar onPrev={prevQuestion} prevDisabled={answers.length === 0} />
+      {/* 全問答えたら選択肢の代わりに «結果を見る» */}
       {finishedAt ? (
-        <>
-          <TestNavBar onPrev={prevQuestion} />
-          <FinishPanel
-            score={answers.filter((a) => a.correct).length}
-            total={answers.length}
-            onShow={() => end(answers)}
-          />
-        </>
-      ) : (
-        <Numpad
-          colored
-          maxDigit={6}
-          onTapDigit={tapDigit}
-          header={
-            <TestNavBar
-              onPrev={prevQuestion}
-              prevDisabled={answers.length === 0}
-            />
-          }
+        <FinishPanel
+          score={answers.filter((a) => a.correct).length}
+          total={answers.length}
+          onShow={() => end(answers)}
         />
+      ) : (
+        <CodeChoiceRow onPick={tapDigit} />
       )}
+      {bar}
     </>
   )
   return (
@@ -321,7 +313,7 @@ export function useD3CheckTest(): {
   const feature: TestFeatureAction = {
     id: 'd3-check',
     title: '年コード (100問)',
-    inputMethod: 'number',
+    inputMethod: 'choice',
     onStart: () => setRunId((prev) => (prev ?? 0) + 1),
     hasRecords: records.length > 0,
     onShowRecords: () => setShowRecords(true),
