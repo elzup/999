@@ -178,6 +178,7 @@ export function MapGrid({
           style={{
             gridColumn: `${cell.x - bounds.minX + 1} / span ${cell.w}`,
             gridRow: `${cell.y - bounds.minY + 1} / span ${cell.h}`,
+            '--ymap-c': cell.color,
           }}
         >
           <span class="ymap-cell-label">

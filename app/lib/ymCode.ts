@@ -1,12 +1,7 @@
 import type { NumberEntry } from '../data/schema'
 import type { ImageStoreState } from './imageStore'
 import { MY_HEADS, MY_MONTHS } from './myCode'
-import {
-  MY_MAP_LAYOUT,
-  buildCodeMap,
-  pegFieldsOf,
-  type CodeTile,
-} from './myMap'
+import { buildCodeMap, pegFieldsOf, type CodeTile } from './myMap'
 import { CENTURY_CODES, MONTH_CODES } from './weekday'
 import type { LayoutCell, RenderedCell } from './yearMap'
 
@@ -77,8 +72,28 @@ export function classifyYm(num: string): string {
 /** 絵を読む百の位。番号は全部 101〜412 の 3 桁なので日付の辞書は使わない */
 export const YM_HUNDREDS: readonly number[] = YM_RESIDUES
 
-/** YMマップの配置。MYマップの配置 (M-2) をそのまま流用する (D-0305) */
-export const YM_MAP_LAYOUT: LayoutCell[] = MY_MAP_LAYOUT
+const UP_DOWN = '#22c55e'
+
+/**
+ * YMマップの配置 (D-0306, Y-2)。横 7 × 縦 7 の正方形で、up・0・down は年マップと同じ横詰めの帯、
+ * 中の 28 枚 (5・6・4・3・1・2) を 7×4 にぴったり。左 4 列に 5・4・1、右 3 列に 6・3・2 (MYマップ M-2 と同じ並び)。
+ * 色は MYマップと同じ
+ */
+export const YM_MAP_LAYOUT: LayoutCell[] = [
+  { label: 'up', x: 2, y: 2, w: 7, h: 1, color: UP_DOWN, strip: true },
+  { label: '5-1', x: 2, y: 3, w: 4, h: 1, color: '#cd4c4c' },
+  { label: '6-1', x: 6, y: 3, w: 3, h: 1, color: '#cd4cbb' },
+  { label: '5-2', x: 2, y: 4, w: 3, h: 1, color: '#cd4c4c' },
+  { label: '6-2', x: 5, y: 4, w: 2, h: 1, color: '#cd4cbb' },
+  { label: '3-1', x: 7, y: 4, w: 2, h: 1, color: '#86cd4c' },
+  { label: '4', x: 2, y: 5, w: 4, h: 1, color: '#a04bcd' },
+  { label: '3-2', x: 6, y: 5, w: 2, h: 1, color: '#86cd4c' },
+  { label: '2-1', x: 8, y: 5, w: 1, h: 1, color: '#4ecdc4' },
+  { label: '1', x: 2, y: 6, w: 4, h: 1, color: '#5b8def' },
+  { label: '2-2', x: 6, y: 6, w: 3, h: 1, color: '#4ecdc4' },
+  { label: '0', x: 2, y: 7, w: 7, h: 1, color: '#ffbe3d', strip: true },
+  { label: 'down', x: 2, y: 8, w: 7, h: 1, color: UP_DOWN, strip: true },
+]
 
 export type YmTile = YmCode & CodeTile
 

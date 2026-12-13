@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
 import { MY_LIST, myCodeOf } from '../lib/myCode'
+import { getMapBounds } from '../lib/yearMap'
 import {
   YM_LIST,
+  YM_MAP_LAYOUT,
   buildYmMap,
   buildYmTiles,
   classifyYm,
@@ -75,7 +77,7 @@ describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
   })
 })
 
-describe('YMマップ (MYマップの配置を流用)', () => {
+describe('YMマップ (Y-2、横 7 × 縦 7)', () => {
   const numbers = [entry('403', { wh1: 'しまさ', wh1Img: 'p403' })]
 
   it('48 枚を組ごとの区画に割り当て、どの枚も自分の組の区画に入る', () => {
@@ -90,5 +92,13 @@ describe('YMマップ (MYマップの配置を流用)', () => {
     )
     expect(placed).toHaveLength(48)
     for (const { group, num } of placed) expect(classifyYm(num)).toBe(group)
+  })
+
+  it('横 7 × 縦 7 で、帯でない区画に空きマスが無い', () => {
+    const bounds = getMapBounds(YM_MAP_LAYOUT)
+    expect(bounds).toMatchObject({ cols: 7, rows: 7 })
+    for (const cell of buildYmMap(buildYmTiles([]))) {
+      if (!cell.strip) expect(cell.tiles).toHaveLength(cell.w * cell.h)
+    }
   })
 })
