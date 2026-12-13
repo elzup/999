@@ -263,9 +263,12 @@ function plainTokens(t: ReadingTables, input: string): ReadingToken[] | null {
  * 数字列 → 3 桁の番号。足りなければ先頭 0 の省略 (れい = 01 → 001)、
  * 超えた分は余り (のるん の ん) として捨てる。scorer.js の targetDigits=3 と同じ扱い
  */
-export function toNum(digits: string): string | null {
+/** 読んだ数字列を番号の桁数 (既定 3、日付・時刻の peg は 4) に切り詰める・0 で埋める */
+export function toNum(digits: string, width = 3): string | null {
   if (!digits) return null
-  return digits.length >= 3 ? digits.slice(0, 3) : digits.padStart(3, '0')
+  return digits.length >= width
+    ? digits.slice(0, width)
+    : digits.padStart(width, '0')
 }
 
 export type Reading = {
@@ -275,11 +278,11 @@ export type Reading = {
   omitted: string[]
 }
 
-export function readingOf(t: ReadingTables, kana: string): Reading {
+export function readingOf(t: ReadingTables, kana: string, width = 3): Reading {
   const input = kana.trim()
   if (!input) return { num: null, omitted: [] }
   const digits = encodeDigits(t, input)
-  const num = digits === null ? null : toNum(digits)
+  const num = digits === null ? null : toNum(digits, width)
 
   // rankey.js#findOmission と同じ範囲 (先頭と末尾は飛ばさない)。記法付きは読み方が決まっているので探さない
   const chars = hasNotation(input) ? [] : [...input]
@@ -287,7 +290,7 @@ export function readingOf(t: ReadingTables, kana: string): Reading {
   for (let i = 1; i < chars.length - 1; i++) {
     const trimmed = [...chars.slice(0, i), ...chars.slice(i + 1)].join('')
     const d = encodeDigits(t, trimmed)
-    const n = d === null ? null : toNum(d)
+    const n = d === null ? null : toNum(d, width)
     if (n && n !== num && !omitted.includes(n)) omitted.push(n)
   }
   return { num, omitted }
@@ -308,7 +311,8 @@ export function checkReading(
   num: string
 ): ReadingCheck {
   if (!kana.trim()) return { status: 'empty' }
-  const { num: read, omitted } = readingOf(t, kana)
+  // 日付・時刻の peg (1115 など 4 桁) は 4 桁まで読んで比べる。3 桁で切ると正しい読みでも別の番号に見える
+  const { num: read, omitted } = readingOf(t, kana, Math.max(3, num.length))
   if (read === num) return { status: 'ok', viaOmission: false }
   if (omitted.includes(num)) return { status: 'ok', viaOmission: true }
   const suggest = [read, ...omitted].filter((n): n is string => Boolean(n))

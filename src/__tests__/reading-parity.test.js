@@ -201,4 +201,12 @@ describe('checkReading', () => {
   it('かなが空なら判定しない', () => {
     expect(checkReading(tables, '  ', '860').status).toBe('empty')
   })
+
+  it('4 桁の番号 (日付・時刻の peg) は 4 桁まで読んで比べる', () => {
+    expect(checkReading(tables, 'いいいこ', '1115').status).toBe('ok')
+    const check = checkReading(tables, 'いいいろ', '1115')
+    expect(check.status).toBe('mismatch')
+    // 付け替え先も 4 桁 (先頭は読みどおり、続きは中間省略の候補)
+    expect(check.status === 'mismatch' && check.suggest[0]).toBe('1116')
+  })
 })
