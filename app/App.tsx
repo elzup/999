@@ -450,6 +450,7 @@ export function App() {
               {tab === 'misc' && (
                 <MiscTab
                   numbers={data.numbers}
+                  dates={data.dates}
                   rules={data.rules}
                   visibility={visibility}
                   onVisibilityChange={updateVisibility}

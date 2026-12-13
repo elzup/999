@@ -10,6 +10,7 @@ import TabVisibilityPanel from './TabVisibilityPanel'
 import SubTabGroup from './SubTabGroup'
 import BuildStamp from './BuildStamp'
 import OverlapMapTab from './OverlapMapTab'
+import ReadingWarnTab from './ReadingWarnTab'
 import Screen from './Screen'
 import { IconGear, IconTabs } from './Icons'
 import { SHEET_EDIT_URL } from '../data/constants'
@@ -17,13 +18,22 @@ import type { TabId } from '../data/constants'
 
 type Props = {
   numbers: NumberEntry[]
+  /** 日付の辞書 (読みの ⚠ の一覧で 4 桁の peg も見る) */
+  dates: NumberEntry[]
   rules?: RulesData
   visibility: TabVisibility
   onVisibilityChange: (next: TabVisibility) => void
   onSelectTab: (id: TabId) => void
 }
 
-type SubTab = 'tabs' | 'rules' | 'recall' | 'stats' | 'overlap' | 'general'
+type SubTab =
+  | 'tabs'
+  | 'rules'
+  | 'reading'
+  | 'recall'
+  | 'stats'
+  | 'overlap'
+  | 'general'
 
 const SUB_KEY = 'subtab.misc'
 
@@ -37,6 +47,7 @@ function NoRules() {
 
 function MiscTab({
   numbers,
+  dates,
   rules,
   visibility,
   onVisibilityChange,
@@ -94,6 +105,16 @@ function MiscTab({
           id: 'rules',
           label: 'ルール',
           render: () => (rules ? <RulesPanel rules={rules} /> : <NoRules />),
+        },
+        {
+          id: 'reading',
+          label: '読み',
+          render: () =>
+            rules ? (
+              <ReadingWarnTab numbers={numbers} dates={dates} rules={rules} />
+            ) : (
+              <NoRules />
+            ),
         },
         {
           id: 'recall',

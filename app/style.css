@@ -9124,3 +9124,66 @@ img[data-concept] {
 .overlap-info.is-hint {
   color: var(--text2);
 }
+
+/* ---- 設定 › 読み: 読みが怪しい (⚠) 語の一覧 (W-2, D-0307) ---- */
+.rwarn {
+  padding: 8px;
+}
+.rwarn-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rwarn-head {
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.rwarn-read {
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.rwarn-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rwarn-row:hover,
+.rwarn-row:focus-visible {
+  background: var(--surface2);
+  color: var(--text);
+}
+.rwarn-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text2);
+}
+.rwarn-word {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rwarn-kana {
+  font-size: 11px;
+  color: var(--text2);
+}
+.rwarn-slot {
+  font-size: 10px;
+  color: var(--text2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
