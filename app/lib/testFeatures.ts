@@ -11,6 +11,8 @@ export const TEST_INPUT_METHOD_LABEL: Record<TestInputMethod, string> = {
 export type TestFeature = {
   id: string
   title: string
+  /** 問題数 (10問・エンドレス など)。一覧で名前と分けて右に出す */
+  count?: string
   inputMethod: TestInputMethod
   hasRecords?: boolean
   // このリスト内で最後に実施したテストに true。「前回」マーカーを表示する。

@@ -27,7 +27,8 @@ export function useSlideTest({ deck, bookmarks, onToggleBm }: Props): {
   return {
     feature: {
       id: `${deck.id}-slide`,
-      title: `${deck.title}（${deck.items.length}件）`,
+      title: deck.title,
+      count: `${deck.items.length}件`,
       inputMethod: 'advance',
       onStart: () => setIsOpen(true),
     },

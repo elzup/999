@@ -8,8 +8,9 @@ import WeekMapTab from './WeekMapTab'
 import WeekCodeTab from './WeekCodeTab'
 import { YM_CODE_SPEC, YM_MAP_SPEC } from './weekCodeSpecs'
 import { useSlideTest } from './SlideLauncher'
-import TestFeatureList from './TestFeatureList'
+import TestFeatureList, { TestFeatureSection } from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
+import { useYmCheckTest } from './YmCheckTest'
 import { useCodeLapTest } from './CodeLapTest'
 import { centuryLapItems, monthLapItems } from '../lib/codeLap'
 import { useWeekdayQuizTest } from './WeekdayQuizTest'
@@ -45,55 +46,87 @@ const MONTH_LAP = {
 
 // 曜日グループのテストはすべてここに並べる (年コード・曜日計算のタブには置かない)
 const ENDLESS_KEY = 'weekdayTest.endless'
+// 分解の答え方: 年頭・月 を別々に (hm) か、YMコード 1 つで (ym)
+const PARTS_KEY = 'weekdayTest.parts'
+
+/** 端末に残す 2 択の切り替え */
+function useStoredFlag(
+  key: string,
+  on: string
+): [boolean, (next: boolean) => void] {
+  const [value, setValue] = useState(() => localStorage.getItem(key) === on)
+  const change = (next: boolean) => {
+    setValue(next)
+    localStorage.setItem(key, next ? on : '')
+  }
+  return [value, change]
+}
 
 function WeekdayTestTab() {
   // 曜日テスト 2 つの問題数。エンドレスは «終了» を押すまで続く
-  const [endless, setEndless] = useState(
-    () => localStorage.getItem(ENDLESS_KEY) === '1'
-  )
-  const changeEndless = (on: boolean) => {
-    setEndless(on)
-    localStorage.setItem(ENDLESS_KEY, on ? '1' : '0')
-  }
+  const [endless, setEndless] = useStoredFlag(ENDLESS_KEY, '1')
+  const [partsYm, setPartsYm] = useStoredFlag(PARTS_KEY, 'ym')
   const d3 = useD3CheckTest()
+  const ym = useYmCheckTest()
   const centuryLap = useCodeLapTest(CENTURY_LAP)
   const monthLap = useCodeLapTest(MONTH_LAP)
-  const weekday = useWeekdayQuizTest('whole', endless)
-  const weekdayParts = useWeekdayQuizTest('parts', endless)
   const slide = useSlideTest({ deck: YEAR_CODE_DECK })
+  const weekday = useWeekdayQuizTest('whole', endless)
+  // 記録が別なので両方持ち、切り替えで一覧に出す方を選ぶ
+  const partsHm = useWeekdayQuizTest('parts', endless)
+  const partsYmTest = useWeekdayQuizTest('partsYm', endless)
+  const parts = partsYm ? partsYmTest : partsHm
   return (
     <Screen
       main={null}
       dock={
         <>
-          <DockRow>
-            <span class="dock-row-label">曜日テスト</span>
-            <Segmented
-              ariaLabel="曜日テストの問題数"
-              options={[
-                { id: 'fixed', label: '10問' },
-                { id: 'endless', label: 'エンドレス' },
+          <TestFeatureSection label="コードを覚える">
+            <TestFeatureList
+              features={[
+                d3.feature,
+                ym.feature,
+                centuryLap.feature,
+                monthLap.feature,
+                slide.feature,
               ]}
-              value={endless ? 'endless' : 'fixed'}
-              onChange={(id) => changeEndless(id === 'endless')}
             />
-          </DockRow>
-          <TestFeatureList
-            features={[
-              d3.feature,
-              centuryLap.feature,
-              monthLap.feature,
-              weekday.feature,
-              weekdayParts.feature,
-              slide.feature,
-            ]}
-          />
+          </TestFeatureSection>
+          <TestFeatureSection label="曜日を出す">
+            <DockRow>
+              <span class="dock-row-label">問題数</span>
+              <Segmented
+                ariaLabel="曜日テストの問題数"
+                options={[
+                  { id: 'fixed', label: '10問' },
+                  { id: 'endless', label: 'エンドレス' },
+                ]}
+                value={endless ? 'endless' : 'fixed'}
+                onChange={(id) => setEndless(id === 'endless')}
+              />
+            </DockRow>
+            <DockRow>
+              <span class="dock-row-label">分解の答え</span>
+              <Segmented
+                ariaLabel="分解の答え方"
+                options={[
+                  { id: 'hm', label: '年頭・月' },
+                  { id: 'ym', label: 'YM' },
+                ]}
+                value={partsYm ? 'ym' : 'hm'}
+                onChange={(id) => setPartsYm(id === 'ym')}
+              />
+            </DockRow>
+            <TestFeatureList features={[weekday.feature, parts.feature]} />
+          </TestFeatureSection>
           {d3.overlay}
+          {ym.overlay}
           {centuryLap.overlay}
           {monthLap.overlay}
-          {weekday.overlay}
-          {weekdayParts.overlay}
           {slide.overlay}
+          {weekday.overlay}
+          {partsHm.overlay}
+          {partsYmTest.overlay}
         </>
       }
     />

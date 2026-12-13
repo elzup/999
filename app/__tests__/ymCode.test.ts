@@ -102,3 +102,32 @@ describe('YMマップ (Y-2、横 7 × 縦 7)', () => {
     }
   })
 })
+
+describe('曜日テスト 分解 (YM) の YM の答え', () => {
+  it('年頭 + 月 のコードが YM の表のコード (閏年の 1・2 月は −1) と同じ', async () => {
+    const { calculateWeekday, isLeapYear, weekdayPartCodes } = await import(
+      '../lib/weekday'
+    )
+    const { ymCodeOf } = await import('../lib/ymCode')
+    for (const date of [
+      '2061/10/28',
+      '2000/01/15',
+      '1900/02/03',
+      '2024/02/29',
+      '1582/10/15',
+      '2399/12/31',
+    ]) {
+      const result = calculateWeekday(date)
+      if (!result) throw new Error(date)
+      const codes = weekdayPartCodes(result)
+      const ym = residueOf(Math.floor(result.year / 100)) * 100 + result.month
+      const leap = isLeapYear(result.year) && result.month <= 2 ? 1 : 0
+      const table = ymCodeOf(String(ym))?.code ?? -1
+      expect((codes.century + codes.month) % 7).toBe((table - leap + 7) % 7)
+      // YM + 年足 + 日 で曜日になる
+      expect((codes.century + codes.month + codes.year + codes.day) % 7).toBe(
+        result.weekdayIndex
+      )
+    }
+  })
+})

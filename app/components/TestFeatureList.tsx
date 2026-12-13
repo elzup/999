@@ -11,7 +11,8 @@ type Props = {
   features: TestFeatureAction[]
 }
 
-// テスト開始ボタンはこの部品だけで描く (見た目は 1 種類。dock でも一覧ページでも同じ)
+// テスト開始ボタンはこの部品だけで描く (見た目は 1 種類。dock でも一覧ページでも同じ)。
+// 1 列の大きな行に、名前・前回・問題数・入力方法を並べ、右端を記録のボタンにする (T-2、D-0310)
 function TestFeatureList({ features }: Props) {
   return (
     <div class="test-feature-list">
@@ -25,6 +26,9 @@ function TestFeatureList({ features }: Props) {
             {feature.lastDone ? (
               <span class="test-feature-last">前回</span>
             ) : null}
+            {feature.count ? (
+              <span class="test-feature-count">{feature.count}</span>
+            ) : null}
             <span class={'test-feature-method ' + feature.inputMethod}>
               {TEST_INPUT_METHOD_LABEL[feature.inputMethod]}
             </span>
@@ -36,7 +40,7 @@ function TestFeatureList({ features }: Props) {
               title={`${feature.title}の記録`}
               onClick={feature.onShowRecords}
             >
-              記録
+              記録 ›
             </button>
           ) : null}
         </div>

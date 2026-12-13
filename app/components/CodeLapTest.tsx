@@ -43,7 +43,8 @@ export function useCodeLapTest({ id, title, recordsKey, items }: LapConfig): {
 
   const feature: TestFeatureAction = {
     id,
-    title: `${title} (${items().length}問)`,
+    title,
+    count: `${items().length}問`,
     inputMethod: 'choice',
     onStart: () => {
       setSummary(null)

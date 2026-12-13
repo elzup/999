@@ -13,14 +13,16 @@ import type { QuizSummary } from './ChoiceQuiz'
 import ChoiceListQuiz, { singlePart, type ListQuestion } from './ChoiceListQuiz'
 import type { TestFeatureAction } from './TestFeatureList'
 import { WeekdayExplanation } from './WeekdayCalcTab'
+import { residueOf } from '../lib/ymCode'
 
 /**
  * whole: 日付 → 曜日 を 1 つ選ぶ
  * parts: 日付を 年頭 / 年足 / 月 / 日 に分けたコード (0〜6) を列ごとに選び (任意)、
  *        最後に曜日を答える。列の判定は 正解 / スキップ (選ばなかった) / 不正解 で、
  *        スキップは正解と同じ扱い (間違いにしない)
+ * partsYm: parts の 年頭 と 月 を YMコード 1 つにまとめる (YM / 年足 / 日 → 曜日)
  */
-export type WeekdayTestMode = 'whole' | 'parts'
+export type WeekdayTestMode = 'whole' | 'parts' | 'partsYm'
 
 const MODES: Record<
   WeekdayTestMode,
@@ -36,6 +38,12 @@ const MODES: Record<
     title: '曜日テスト 分解',
     recordsKey: 'weekdayParts999',
     featureId: 'weekday-parts',
+  },
+  // 答えの数が違う (4 列 → 3 列) ので、記録は分ける
+  partsYm: {
+    title: '曜日テスト 分解 (YM)',
+    recordsKey: 'weekdayPartsYm999',
+    featureId: 'weekday-parts-ym',
   },
 }
 
@@ -58,19 +66,37 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
     choices: CODE_CHOICES,
     optional: true,
   })
+  const weekday = {
+    label: '曜日',
+    answer: WEEKDAY_NAMES_JA[r.weekdayIndex],
+    choices: [...WEEKDAY_NAMES_JA],
+    row: true,
+  }
+  const foot = part(
+    `年足\n${String(r.year % 100).padStart(2, '0')}`,
+    codes.year
+  )
+  if (mode === 'partsYm') {
+    // YM の番号 = 年頭を 4 で割った余り (0 は 4) × 100 + 月。コードは 年頭 + 月 (閏年の 1・2 月は −1 込み)
+    const ym = residueOf(Math.floor(r.year / 100)) * 100 + r.month
+    return {
+      prompt: q.date,
+      parts: [
+        part(`YM\n${ym}`, (codes.century + codes.month) % 7),
+        foot,
+        part(`日\n${r.day}`, codes.day),
+        weekday,
+      ],
+    }
+  }
   return {
     prompt: q.date,
     parts: [
       part(`年頭\n${Math.floor(r.year / 100)}`, codes.century),
-      part(`年足\n${String(r.year % 100).padStart(2, '0')}`, codes.year),
+      foot,
       part(`月\n${r.month}`, codes.month),
       part(`日\n${r.day}`, codes.day),
-      {
-        label: '曜日',
-        answer: WEEKDAY_NAMES_JA[r.weekdayIndex],
-        choices: [...WEEKDAY_NAMES_JA],
-        row: true,
-      },
+      weekday,
     ],
   }
 }
@@ -128,7 +154,8 @@ export function useWeekdayQuizTest(
 
   const feature: TestFeatureAction = {
     id: featureId,
-    title: endless ? fullTitle : `${title} (10問)`,
+    title,
+    count: endless ? 'エンドレス' : '10問',
     inputMethod: 'choice',
     onStart: () => {
       setSummary(null)
@@ -172,13 +199,15 @@ export function useWeekdayQuizTest(
             const picks = picked
               ? mode === 'whole'
                 ? { weekday: picked[0] }
-                : {
-                    century: picked[0],
-                    year: picked[1],
-                    month: picked[2],
-                    day: picked[3],
-                    weekday: picked[4],
-                  }
+                : mode === 'partsYm'
+                  ? { year: picked[1], day: picked[2], weekday: picked[3] }
+                  : {
+                      century: picked[0],
+                      year: picked[1],
+                      month: picked[2],
+                      day: picked[3],
+                      weekday: picked[4],
+                    }
               : undefined
             return <WeekdayExplanation result={source.result} picks={picks} />
           }}
