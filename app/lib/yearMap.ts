@@ -140,6 +140,8 @@ export type MapTile = {
   slot: Slot | null
   img?: string
   word?: string
+  /** 代表② (地図の «①②» のときだけ持つ。持つとマスを上下に割って下に出す) */
+  sub?: { img?: string; word?: string }
 }
 
 export type RenderedCell = LayoutCell & {

@@ -4201,6 +4201,26 @@ body {
   height: 100%;
   background: var(--surface2, #22262f);
 }
+/* 代表②も載せる (R-1, D-0307): 上半分に代表①、下半分に代表②。同じ peg の 2 枚を白い枠でまとめる */
+.ymap-tile.split {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+.ymap-tile.split .ymap-tile-img,
+.ymap-tile.split .ymap-tile-noimg {
+  min-height: 0;
+}
+.ymap-tile.split .is-sub {
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+.ymap-tile.split::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
 /* 代表が未確定のタイル: 右上の点 (要再確認は黄)。左上はグループ名と重なる */
 .ymap-tile-rep {
   position: absolute;

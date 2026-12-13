@@ -12,7 +12,8 @@ import {
 import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
-import { MapGrid } from './MapView'
+import { MapGrid, SubRepSwitch } from './MapView'
+import { useSubRepMode, withSubReps } from '../lib/subRep'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import Screen, { DockRow } from './Screen'
@@ -48,13 +49,24 @@ type Props = {
 }
 
 function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
-  const { slots, status, state } = useHundredsRepSlots(spec.hundreds, numbers)
+  const { slots, subSlots, status, state } = useHundredsRepSlots(
+    spec.hundreds,
+    numbers
+  )
+  const [withSub, setWithSub] = useSubRepMode()
   const images = useImageOverrides()
   const tiles = useMemo(
     () => spec.buildTiles(numbers, dates, slots, images),
     [spec, numbers, dates, slots, images]
   )
-  const cells = useMemo(() => spec.buildMap(tiles), [spec, tiles])
+  const entries = useMemo(
+    () => new Map([...numbers, ...dates].map((entry) => [entry.num, entry])),
+    [numbers, dates]
+  )
+  const cells = useMemo(() => {
+    const base = spec.buildMap(tiles)
+    return withSub ? withSubReps(base, entries, subSlots, images) : base
+  }, [spec, tiles, withSub, entries, subSlots, images])
   const bounds = useMemo(() => getMapBounds(spec.layout), [spec])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),
@@ -110,9 +122,14 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
       panel={panel}
       dock={
         sel ? null : (
-          <DockRow>
-            <span class="dock-row-label ymap-hint">{hint}</span>
-          </DockRow>
+          <>
+            <DockRow>
+              <span class="dock-row-label ymap-hint">{hint}</span>
+            </DockRow>
+            <DockRow>
+              <SubRepSwitch on={withSub} onChange={setWithSub} />
+            </DockRow>
+          </>
         )
       }
     />

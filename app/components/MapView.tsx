@@ -18,6 +18,8 @@ import Screen, { DockRow } from './Screen'
 import { useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 import { wordImage } from '../lib/wordImage'
+import { useSubRepMode, withSubReps } from '../lib/subRep'
+import { Segmented, type SegOption } from './Segmented'
 
 export type MapBounds = {
   minX: number
@@ -46,6 +48,29 @@ type Props = {
 
 const GROUP_LABEL: Record<string, string> = { up: 'up', down: 'down' }
 
+export const SUB_REP_OPTIONS: SegOption<'one' | 'both'>[] = [
+  { id: 'one', label: '代表①' },
+  { id: 'both', label: '①②' },
+]
+
+/** «代表① / ①②» の切り替え (R-1)。地図どうしで共有する */
+export function SubRepSwitch({
+  on,
+  onChange,
+}: {
+  on: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <Segmented
+      ariaLabel="絵"
+      options={SUB_REP_OPTIONS}
+      value={on ? 'both' : 'one'}
+      onChange={(id) => onChange(id === 'both')}
+    />
+  )
+}
+
 export function MapTileView({
   tile,
   selected,
@@ -61,12 +86,16 @@ export function MapTileView({
   /** 透過の黒で覆う (テスト結果のマップで、間違えていないタイル) */
   dimmed?: boolean
 }) {
+  const words = [tile.word, tile.sub?.word].filter(Boolean).join(' / ')
   return (
     <button
       class={
-        'ymap-tile' + (selected ? ' sel' : '') + (dimmed ? ' is-dimmed' : '')
+        'ymap-tile' +
+        (tile.sub ? ' split' : '') +
+        (selected ? ' sel' : '') +
+        (dimmed ? ' is-dimmed' : '')
       }
-      title={`${tile.xy} → ${tile.num}${tile.word ? ' ' + tile.word : ''}${
+      title={`${tile.xy} → ${tile.num}${words ? ' ' + words : ''}${
         rep && rep !== 'confirmed' ? ' (' + REP_STATUS_LABEL[rep] + ')' : ''
       }`}
       onClick={onSelect}
@@ -74,18 +103,34 @@ export function MapTileView({
       {rep && rep !== 'confirmed' ? (
         <span class={'ymap-tile-rep ' + rep} aria-hidden="true" />
       ) : null}
-      {tile.img ? (
-        <img
-          class="ymap-tile-img"
-          loading="lazy"
-          {...wordImage(tile.img, 48, tile.word)}
-          alt=""
-        />
-      ) : (
-        <span class="ymap-tile-noimg" />
-      )}
+      <TileImage img={tile.img} word={tile.word} />
+      {/* 代表② (R-1): 下半分。同じ peg の 2 枚は白い枠でまとめる */}
+      {tile.sub ? (
+        <TileImage img={tile.sub.img} word={tile.sub.word} isSub />
+      ) : null}
       <span class="ymap-tile-num">{tile.xy}</span>
     </button>
+  )
+}
+
+function TileImage({
+  img,
+  word,
+  isSub = false,
+}: {
+  img?: string
+  word?: string
+  isSub?: boolean
+}) {
+  return img ? (
+    <img
+      class={'ymap-tile-img' + (isSub ? ' is-sub' : '')}
+      loading="lazy"
+      {...wordImage(img, 48, word)}
+      alt=""
+    />
+  ) : (
+    <span class={'ymap-tile-noimg' + (isSub ? ' is-sub' : '')} />
   )
 }
 
@@ -201,14 +246,25 @@ function MapView({
 }: Props) {
   const {
     slots: repSlots,
+    subSlots,
     status: repStatusOf,
     state: repState,
   } = useRepSlots(hundred, numbers)
+  const [withSub, setWithSub] = useSubRepMode()
+  const byNum = useMemo(
+    () => new Map(numbers.map((entry) => [entry.num, entry])),
+    [numbers]
+  )
   // 選び直した絵 (ストア) が入ったら組み直す
   const images = useImageOverrides()
-  const { cells, bounds } = useMemo(
+  const { cells: baseCells, bounds } = useMemo(
     () => build(repSlots, images),
     [build, repSlots, images]
+  )
+  const cells = useMemo(
+    () =>
+      withSub ? withSubReps(baseCells, byNum, subSlots, images) : baseCells,
+    [withSub, baseCells, byNum, subSlots, images]
   )
 
   // 前へ / 次へ は番号順 (マップ上の位置はばらばらなので、番号で隣へ送る)
@@ -268,6 +324,11 @@ function MapView({
               )}
             </span>
           ) : null}
+        </DockRow>
+      )}
+      {selEntry ? null : (
+        <DockRow>
+          <SubRepSwitch on={withSub} onChange={setWithSub} />
         </DockRow>
       )}
       {controls}
