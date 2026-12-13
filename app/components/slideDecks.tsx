@@ -222,7 +222,7 @@ export function yearDeck(): SlideDeck {
 export function yearCodeDeck(): SlideDeck {
   return {
     id: 'd3',
-    title: '年コード XY → Z スライド',
+    title: '年コード スライド',
     items: D3_LIST.map((xyz) => ({
       id: xyz,
       prompt: codeFace(xyz.slice(0, 2)),
