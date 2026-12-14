@@ -15,6 +15,7 @@ import Screen, { DockBar, DockRow } from './Screen'
 import { MapTileView } from './MapView'
 import CodeGroups, { MY_EDGE, toCodeGroups } from './CodeGroups'
 import { Segmented, type SegOption } from './Segmented'
+import { FlatSwitch, useFlatMode } from './FlatSwitch'
 
 // 曜日のコード表のタブ (MYコード D-0298 / YMコード D-0305)。年コードタブと同じ形で、
 // 末尾の組 (番号を XYZ と見て up X=コード / down Z=コード / コード 0〜6、D-0300) か数字順で並べる
@@ -28,6 +29,8 @@ export type WeekCodeSpec = {
   /** 数字順のグリッドの列の数 (番号の下 2 桁の通り数) */
   cols: number
   classify: (num: string) => string
+  /** «up/dw なし» の組 (YMコードだけ、D-0315)。あると dock に切り替えが出る */
+  flat?: { classify: (num: string) => string; storageKey: string }
   codeOf: (num: string) => { month: number; code: number } | undefined
   /** 詳細の見出し (コードの手前まで) */
   headOf: (num: string) => string
@@ -133,13 +136,16 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
     localStorage.setItem(spec.imagesKey, on ? '1' : '0')
   }
 
+  const [isFlat, setFlat] = useFlatMode(spec.flat?.storageKey)
+  const flat = isFlat ? spec.flat : undefined
+
   const { codeGroups, groupOrder } = useMemo(() => {
-    const groups = groupByEdge(spec.list, spec.classify)
+    const groups = groupByEdge(spec.list, flat?.classify ?? spec.classify)
     return {
       codeGroups: toCodeGroups(groups, MY_EDGE),
       groupOrder: groups.flatMap(([, items]) => items),
     }
-  }, [spec])
+  }, [spec, flat])
 
   const entryOf = useMemo(() => {
     const byNum = new Map([...numbers, ...dates].map((e) => [e.num, e]))
@@ -159,7 +165,9 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
     return navAround(order, selected, setSelected)
   }, [selected, viewMode, setSelected, spec, groupOrder])
 
-  // 組の決め手の桁 (先頭 / 一の位) がコードと同じなら印。十の位は組にしないので印も付けない
+  // 組の決め手の桁 (先頭 / 一の位) がコードと同じなら印。十の位は組にしないので印も付けない。
+  // «up/dw なし» では桁で組を決めないので印も付けない
+  const mark = (isEq: boolean) => markCls(!flat && isEq)
   const renderCell = (num: string) => {
     const code = spec.codeOf(num)
     if (!code) return <div key={num} />
@@ -171,11 +179,11 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
         onClick={() => toggle(num)}
       >
         <span class="d3-prefix">
-          <span class={'d3-digit' + markCls(Number(prefix) === code.code)}>
+          <span class={'d3-digit' + mark(Number(prefix) === code.code)}>
             {prefix}
           </span>
           <span class="d3-digit">{mid}</span>
-          <span class={'d3-digit' + markCls(last === String(code.code))}>
+          <span class={'d3-digit' + mark(last === String(code.code))}>
             {last}
           </span>
         </span>
@@ -238,9 +246,11 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
         views(renderCell)
       )}
       <div class="d3-mark-legend">
-        <span>
-          <span class="d3-digit mark-eq">桁</span>=コード
-        </span>
+        {flat ? null : (
+          <span>
+            <span class="d3-digit mark-eq">桁</span>=コード
+          </span>
+        )}
         <span>
           <span class="my-leap-badge">閏</span> = うるう年は −1
         </span>
@@ -251,6 +261,11 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
   const dock = (
     <>
       <DockBar title={spec.title} sub={spec.sub} />
+      {spec.flat ? (
+        <DockRow>
+          <FlatSwitch on={isFlat} onChange={setFlat} />
+        </DockRow>
+      ) : null}
       <DockRow>
         <Segmented
           ariaLabel="並び"

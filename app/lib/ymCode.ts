@@ -95,6 +95,9 @@ export const YM_MAP_LAYOUT: LayoutCell[] = [
   { label: 'down', x: 2, y: 8, w: 7, h: 1, color: UP_DOWN, strip: true },
 ]
 
+/** «up/dw あり / なし» を残すキー。YMコードと YMマップで共有する (片方で選ぶともう片方も揃う) */
+export const YM_FLAT_KEY = 'ymMap.flat'
+
 /** «up/dw なし» の組 (コード 0〜6 だけ) */
 export const classifyYmFlat = (num: string) => String(ymCodeOf(num)?.code ?? '')
 

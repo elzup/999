@@ -8,12 +8,14 @@ import {
 import {
   YM_HUNDREDS,
   YM_LIST,
+  YM_FLAT_KEY,
   YM_MAP_FLAT_LAYOUT,
   YM_MAP_LAYOUT,
   buildYmFlatMap,
   buildYmMap,
   buildYmTiles,
   classifyYm,
+  classifyYmFlat,
   headsOfResidue,
   ymCodeOf,
 } from '../lib/ymCode'
@@ -56,6 +58,7 @@ export const YM_CODE_SPEC: WeekCodeSpec = {
   list: YM_LIST,
   cols: 12,
   classify: classifyYm,
+  flat: { classify: classifyYmFlat, storageKey: YM_FLAT_KEY },
   codeOf: ymCodeOf,
   headOf: ymHeadOf,
   readAsOf: noReadAs,
@@ -87,6 +90,6 @@ export const YM_MAP_SPEC: WeekMapSpec = {
   flat: {
     layout: YM_MAP_FLAT_LAYOUT,
     buildMap: (tiles) => buildYmFlatMap(tiles),
-    storageKey: 'ymMap.flat',
+    storageKey: YM_FLAT_KEY,
   },
 }
