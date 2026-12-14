@@ -21,6 +21,11 @@ export type LayoutCell = {
    * (up 12 件・down 9 件を地図と同じ幅の 1 列に収める)
    */
   strip?: boolean
+  /**
+   * 下から詰める (YMマップの «up/dw なし» U-1、D-0313)。番号を下の行から左→右に置くので、
+   * 空きは一番上の行の右に残り、区画が下の 0 から上へ伸びて見える
+   */
+  up?: boolean
 }
 
 /**
@@ -244,7 +249,8 @@ export function buildUnits(cells: RenderedCell[]): MapUnit[] {
       for (let dx = 0; dx < cell.w; dx++) {
         const gx = cell.x + dx
         const gy = cell.y + dy
-        const tile = cell.tiles[dy * cell.w + dx] ?? null
+        const row = cell.up ? cell.h - 1 - dy : dy
+        const tile = cell.tiles[row * cell.w + dx] ?? null
         list.push({
           key: `${cell.label}-${dx}-${dy}`,
           gx,

@@ -95,6 +95,23 @@ export const YM_MAP_LAYOUT: LayoutCell[] = [
   { label: 'down', x: 2, y: 8, w: 7, h: 1, color: UP_DOWN, strip: true },
 ]
 
+/** «up/dw なし» の組 (コード 0〜6 だけ) */
+export const classifyYmFlat = (num: string) => String(ymCodeOf(num)?.code ?? '')
+
+/**
+ * «up/dw なし» の配置 (D-0313, U-1)。横 8 × 縦 7。0 を下の 1 行に置き、残りを左 (下から 1・4・5) と
+ * 右 (下から 2・3・6) の 4 列に 2 行ずつ。段の中も下から詰めるので、空きは段の上の行の右に残る
+ */
+export const YM_MAP_FLAT_LAYOUT: LayoutCell[] = [
+  { label: '5', x: 2, y: 2, w: 4, h: 2, color: '#cd4c4c', up: true },
+  { label: '6', x: 6, y: 2, w: 4, h: 2, color: '#cd4cbb', up: true },
+  { label: '4', x: 2, y: 4, w: 4, h: 2, color: '#a04bcd', up: true },
+  { label: '3', x: 6, y: 4, w: 4, h: 2, color: '#86cd4c', up: true },
+  { label: '1', x: 2, y: 6, w: 4, h: 2, color: '#5b8def', up: true },
+  { label: '2', x: 6, y: 6, w: 4, h: 2, color: '#4ecdc4', up: true },
+  { label: '0', x: 2, y: 8, w: 8, h: 1, color: '#ffbe3d' },
+]
+
 export type YmTile = YmCode & CodeTile
 
 /** YMマップの 48 枚 (番号の順)。絵は番号の peg の代表 (無ければ 1 番手) */
@@ -115,4 +132,11 @@ export function buildYmMap(
   layout: LayoutCell[] = YM_MAP_LAYOUT
 ): RenderedCell[] {
   return buildCodeMap(tiles, classifyYm, layout)
+}
+
+export function buildYmFlatMap(
+  tiles: readonly CodeTile[],
+  layout: LayoutCell[] = YM_MAP_FLAT_LAYOUT
+): RenderedCell[] {
+  return buildCodeMap(tiles, classifyYmFlat, layout)
 }

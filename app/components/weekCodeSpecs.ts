@@ -8,7 +8,9 @@ import {
 import {
   YM_HUNDREDS,
   YM_LIST,
+  YM_MAP_FLAT_LAYOUT,
   YM_MAP_LAYOUT,
+  buildYmFlatMap,
   buildYmMap,
   buildYmTiles,
   classifyYm,
@@ -82,4 +84,9 @@ export const YM_MAP_SPEC: WeekMapSpec = {
   headOf: ymHeadOf,
   readAsOf: noReadAs,
   hint: '区画 = YMコードの組 (配置は MYマップと同じ) ・ 絵は代表①',
+  flat: {
+    layout: YM_MAP_FLAT_LAYOUT,
+    buildMap: (tiles) => buildYmFlatMap(tiles),
+    storageKey: 'ymMap.flat',
+  },
 }

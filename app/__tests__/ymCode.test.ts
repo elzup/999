@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
 import { MY_LIST, myCodeOf } from '../lib/myCode'
-import { getMapBounds } from '../lib/yearMap'
+import { buildUnits, getMapBounds } from '../lib/yearMap'
 import {
   YM_LIST,
+  YM_MAP_FLAT_LAYOUT,
   YM_MAP_LAYOUT,
+  buildYmFlatMap,
   buildYmMap,
   buildYmTiles,
   classifyYm,
+  classifyYmFlat,
   headsOfResidue,
   residueOf,
   ymCodeOf,
@@ -100,6 +103,41 @@ describe('YMマップ (Y-2、横 7 × 縦 7)', () => {
     for (const cell of buildYmMap(buildYmTiles([]))) {
       if (!cell.strip) expect(cell.tiles).toHaveLength(cell.w * cell.h)
     }
+  })
+})
+
+describe('YMマップの «up/dw なし» (U-1、D-0313)', () => {
+  const cells = buildYmFlatMap(buildYmTiles([]))
+
+  it('48 枚をコード 0〜6 の区画に割り当て、あふれない', () => {
+    const placed = cells.flatMap((cell) =>
+      cell.tiles.map((tile) => ({ group: cell.group, num: tile.num }))
+    )
+    expect(placed).toHaveLength(48)
+    for (const { group, num } of placed) expect(classifyYmFlat(num)).toBe(group)
+    for (const cell of cells) {
+      expect(cell.tiles.length).toBeLessThanOrEqual(cell.w * cell.h)
+    }
+    expect(getMapBounds(YM_MAP_FLAT_LAYOUT)).toMatchObject({ cols: 8, rows: 7 })
+  })
+
+  it('段は下から詰め、空きは一番上の行の右に残る', () => {
+    const units = buildUnits(cells).filter((unit) => unit.group === '1')
+    // 1 は 5 枚。下の行 (y=7) に 4 枚、上の行 (y=6) の左端に 1 枚
+    const at = (gx: number, gy: number) =>
+      units.find((unit) => unit.gx === gx && unit.gy === gy)?.tile?.num ?? null
+    expect([2, 3, 4, 5].map((gx) => at(gx, 7))).toEqual([
+      '106',
+      '204',
+      '207',
+      '305',
+    ])
+    expect([2, 3, 4, 5].map((gx) => at(gx, 6))).toEqual([
+      '408',
+      null,
+      null,
+      null,
+    ])
   })
 })
 

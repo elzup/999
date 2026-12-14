@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useMemo } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import type { ReadAs } from '../lib/dateKeys'
 import type { ImageStoreState } from '../lib/imageStore'
@@ -17,6 +17,7 @@ import { useSubRepMode, withSubReps } from '../lib/subRep'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import Screen, { DockRow } from './Screen'
+import { Segmented, type SegOption } from './Segmented'
 
 // 曜日のコード表の地図 (MYマップ D-0303 / YMマップ D-0305)。年マップと同じく末尾の組
 // (up / down / 0〜6) の区画に並べる
@@ -38,6 +39,32 @@ export type WeekMapSpec = {
   readAsOf: (num: string) => ReadAs | undefined
   /** 読み込みが済んだときの dock の一言 */
   hint: string
+  /** «up/dw なし» の配置 (YMマップだけ、D-0313)。あると dock に切り替えが出る */
+  flat?: {
+    layout: LayoutCell[]
+    buildMap: (tiles: readonly CodeTile[]) => RenderedCell[]
+    /** 切り替えを端末に残す localStorage のキー */
+    storageKey: string
+  }
+}
+
+const EDGE_OPTIONS: SegOption<'edge' | 'flat'>[] = [
+  { id: 'edge', label: 'up/dw あり' },
+  { id: 'flat', label: 'なし' },
+]
+
+/** «up/dw あり / なし»。端末に残す (キーが無い地図は常に «あり») */
+function useFlatMode(
+  key: string | undefined
+): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() =>
+    key ? localStorage.getItem(key) === '1' : false
+  )
+  const change = (next: boolean) => {
+    setOn(next)
+    if (key) localStorage.setItem(key, next ? '1' : '0')
+  }
+  return [on, change]
 }
 
 type Props = {
@@ -54,6 +81,9 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
     numbers
   )
   const [withSub, setWithSub] = useSubRepMode()
+  const [isFlat, setFlat] = useFlatMode(spec.flat?.storageKey)
+  const flat = isFlat ? spec.flat : undefined
+  const layout = flat ? flat.layout : spec.layout
   const images = useImageOverrides()
   const tiles = useMemo(
     () => spec.buildTiles(numbers, dates, slots, images),
@@ -64,10 +94,10 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
     [numbers, dates]
   )
   const cells = useMemo(() => {
-    const base = spec.buildMap(tiles)
+    const base = flat ? flat.buildMap(tiles) : spec.buildMap(tiles)
     return withSub ? withSubReps(base, entries, subSlots, images) : base
-  }, [spec, tiles, withSub, entries, subSlots, images])
-  const bounds = useMemo(() => getMapBounds(spec.layout), [spec])
+  }, [spec, flat, tiles, withSub, entries, subSlots, images])
+  const bounds = useMemo(() => getMapBounds(layout), [layout])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),
     [tiles]
@@ -126,6 +156,16 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
             <DockRow>
               <span class="dock-row-label ymap-hint">{hint}</span>
             </DockRow>
+            {spec.flat ? (
+              <DockRow>
+                <Segmented
+                  ariaLabel="組"
+                  options={EDGE_OPTIONS}
+                  value={isFlat ? 'flat' : 'edge'}
+                  onChange={(id) => setFlat(id === 'flat')}
+                />
+              </DockRow>
+            ) : null}
             <DockRow>
               <SubRepSwitch on={withSub} onChange={setWithSub} />
             </DockRow>
