@@ -4225,7 +4225,8 @@ body {
 /* 代表②も載せる (R-1, D-0307): 上半分に代表①、下半分に代表②。同じ peg の 2 枚を白い枠でまとめる */
 .ymap-tile.split {
   display: grid;
-  grid-template-rows: 1fr 1fr;
+  /* 代表の数 (① + ②以降) だけ縦に割る。--reps は MapTileView が渡す */
+  grid-template-rows: repeat(var(--reps, 2), minmax(0, 1fr));
 }
 .ymap-tile.split .ymap-tile-img,
 .ymap-tile.split .ymap-tile-noimg {

@@ -13,7 +13,7 @@ import { useHundredsRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
 import { MapGrid, SubRepSwitch } from './MapView'
-import { useSubRepMode, withSubReps } from '../lib/subRep'
+import { useSubRepMode, withAllReps } from '../lib/subRep'
 import NumDetailPanel from './NumDetailPanel'
 import DetailSheet from './DetailSheet'
 import Screen, { DockRow } from './Screen'
@@ -76,7 +76,7 @@ type Props = {
 }
 
 function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
-  const { slots, subSlots, status, state } = useHundredsRepSlots(
+  const { slots, restSlots, status, state } = useHundredsRepSlots(
     spec.hundreds,
     numbers
   )
@@ -95,8 +95,8 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
   )
   const cells = useMemo(() => {
     const base = flat ? flat.buildMap(tiles) : spec.buildMap(tiles)
-    return withSub ? withSubReps(base, entries, subSlots, images) : base
-  }, [spec, flat, tiles, withSub, entries, subSlots, images])
+    return withSub ? withAllReps(base, entries, restSlots, images) : base
+  }, [spec, flat, tiles, withSub, entries, restSlots, images])
   const bounds = useMemo(() => getMapBounds(layout), [layout])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),

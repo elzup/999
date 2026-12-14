@@ -18,7 +18,7 @@ import Screen, { DockRow } from './Screen'
 import { useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 import { wordImage } from '../lib/wordImage'
-import { useSubRepMode, withSubReps } from '../lib/subRep'
+import { useSubRepMode, withAllReps } from '../lib/subRep'
 import { Segmented, type SegOption } from './Segmented'
 
 export type MapBounds = {
@@ -50,7 +50,7 @@ const GROUP_LABEL: Record<string, string> = { up: 'up', down: 'down' }
 
 export const SUB_REP_OPTIONS: SegOption<'one' | 'both'>[] = [
   { id: 'one', label: '代表①' },
-  { id: 'both', label: '①②' },
+  { id: 'both', label: '代表全部' },
 ]
 
 /** «代表① / ①②» の切り替え (R-1)。地図どうしで共有する */
@@ -86,28 +86,32 @@ export function MapTileView({
   /** 透過の黒で覆う (テスト結果のマップで、間違えていないタイル) */
   dimmed?: boolean
 }) {
-  const words = [tile.word, tile.sub?.word].filter(Boolean).join(' / ')
+  const rest = tile.rest ?? []
+  const words = [tile.word, ...rest.map((r) => r.word)]
+    .filter(Boolean)
+    .join(' / ')
   return (
     <button
       class={
         'ymap-tile' +
-        (tile.sub ? ' split' : '') +
+        (rest.length > 0 ? ' split' : '') +
         (selected ? ' sel' : '') +
         (dimmed ? ' is-dimmed' : '')
       }
       title={`${tile.xy} → ${tile.num}${words ? ' ' + words : ''}${
         rep && rep !== 'confirmed' ? ' (' + REP_STATUS_LABEL[rep] + ')' : ''
       }`}
+      style={rest.length > 0 ? { '--reps': rest.length + 1 } : undefined}
       onClick={onSelect}
     >
       {rep && rep !== 'confirmed' ? (
         <span class={'ymap-tile-rep ' + rep} aria-hidden="true" />
       ) : null}
       <TileImage img={tile.img} word={tile.word} />
-      {/* 代表② (R-1): 下半分。同じ peg の 2 枚は白い枠でまとめる */}
-      {tile.sub ? (
-        <TileImage img={tile.sub.img} word={tile.sub.word} isSub />
-      ) : null}
+      {/* 代表②以降 (D-0314): ① の下に縦に並べる。同じ peg の絵は白い枠でまとめる */}
+      {rest.map((r, i) => (
+        <TileImage key={i} img={r.img} word={r.word} isSub />
+      ))}
       <span class="ymap-tile-num">{tile.xy}</span>
     </button>
   )
@@ -246,7 +250,7 @@ function MapView({
 }: Props) {
   const {
     slots: repSlots,
-    subSlots,
+    restSlots,
     status: repStatusOf,
     state: repState,
   } = useRepSlots(hundred, numbers)
@@ -263,8 +267,8 @@ function MapView({
   )
   const cells = useMemo(
     () =>
-      withSub ? withSubReps(baseCells, byNum, subSlots, images) : baseCells,
-    [withSub, baseCells, byNum, subSlots, images]
+      withSub ? withAllReps(baseCells, byNum, restSlots, images) : baseCells,
+    [withSub, baseCells, byNum, restSlots, images]
   )
 
   // 前へ / 次へ は番号順 (マップ上の位置はばらばらなので、番号で隣へ送る)

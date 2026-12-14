@@ -102,19 +102,21 @@ function repSlotsOf(
 ) {
   const byNum = new Map(numbers.map((n) => [n.num, n]))
   const slots: Record<string, Slot> = {}
-  /** 代表② (地図の «①②» で下半分に出す) */
-  const subSlots: Record<string, Slot> = {}
+  /** 代表②以降 (地図の «代表全部» で ① の下に並べる、D-0314) */
+  const restSlots: Record<string, Slot[]> = {}
   const status: Record<string, RepStatus> = {}
   for (const doc of docs) {
     status[doc.num] = repStatus(doc)
-    const [first, second] = livePicks(doc)
+    const [first, ...rest] = livePicks(doc)
     const entry = byNum.get(doc.num)
     const slot = first && entry ? slotOfPick(entry, first) : null
     if (slot) slots[doc.num] = slot
-    const sub = second && entry ? slotOfPick(entry, second) : null
-    if (sub) subSlots[doc.num] = sub
+    const more = entry
+      ? rest.flatMap((pick) => slotOfPick(entry, pick) ?? [])
+      : []
+    if (more.length > 0) restSlots[doc.num] = more
   }
-  return { slots, subSlots, status, state }
+  return { slots, restSlots, status, state }
 }
 
 export type RepInfo = {

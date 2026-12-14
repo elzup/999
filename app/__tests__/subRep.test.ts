@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { NumberEntry } from '../data/schema'
-import { subSlotOf, withSubReps } from '../lib/subRep'
+import { restSlotsOf, withAllReps } from '../lib/subRep'
 import type { RenderedCell } from '../lib/yearMap'
 
 const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
@@ -30,26 +30,27 @@ const full = entry('116', {
   wm1Img: 'm1',
 })
 
-describe('subSlotOf (代表②、R-1)', () => {
-  it('代表②があればその枠', () => {
-    expect(subSlotOf(full, 'wh1', { '116': 'wh2' })).toBe('wh2')
+describe('restSlotsOf (代表②以降、D-0314)', () => {
+  it('代表に付けた順に返す', () => {
+    expect(restSlotsOf(full, 'wh1', { '116': ['wm1', 'wh2'] })).toEqual([
+      'wm1',
+      'wh2',
+    ])
   })
 
-  it('代表②が無ければ ① と反対側 (人 ↔ 物) の 1 番手', () => {
-    expect(subSlotOf(full, 'wh1', {})).toBe('wm1')
-    expect(subSlotOf(full, 'wm1', {})).toBe('wh1')
+  it('代表②が無ければ空 (代表でない語では埋めない)', () => {
+    expect(restSlotsOf(full, 'wh1', {})).toEqual([])
   })
 
-  it('反対側が無ければ ① 以外の 1 番手、ほかに無ければ null', () => {
-    const humans = entry('116', { wh1: 'a', wh1k: 'a', wh2: 'b', wh2k: 'b' })
-    expect(subSlotOf(humans, 'wh1', {})).toBe('wh2')
-    const one = entry('116', { wh1: 'a', wh1k: 'a' })
-    expect(subSlotOf(one, 'wh1', {})).toBeNull()
+  it('① と同じ枠・今の候補に無い枠・重なりは除く', () => {
+    expect(
+      restSlotsOf(full, 'wh1', { '116': ['wh1', 'wm3', 'wm1', 'wm1'] })
+    ).toEqual(['wm1'])
   })
 })
 
-describe('withSubReps', () => {
-  it('区画の全部のマスに代表②の絵と語を足す', () => {
+describe('withAllReps', () => {
+  it('代表②以降のある番号だけ ① の下に並べる', () => {
     const cells = [
       {
         label: '3',
@@ -66,9 +67,15 @@ describe('withSubReps', () => {
         ],
       },
     ] as RenderedCell[]
-    const [cell] = withSubReps(cells, new Map([['116', full]]), {})
-    expect(cell.tiles[0].sub).toEqual({ img: 'm1', word: 'いろ' })
-    // 辞書に無い番号も «sub» を持たせて上下に割る (下半分は絵なし)
-    expect(cell.tiles[1].sub).toEqual({})
+    const byNum = new Map([['116', full]])
+    const [cell] = withAllReps(cells, byNum, { '116': ['wm1', 'wh2'] })
+    expect(cell.tiles[0].rest).toEqual([
+      { img: 'm1', word: 'いろ' },
+      { img: 'h2', word: 'いろは' },
+    ])
+    // 辞書に無い番号・代表②の無い番号は割らない
+    expect(cell.tiles[1].rest).toBeUndefined()
+    const [plain] = withAllReps(cells, byNum, {})
+    expect(plain.tiles[0].rest).toBeUndefined()
   })
 })

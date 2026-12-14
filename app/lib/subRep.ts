@@ -4,57 +4,55 @@ import { candidateAt, candidatesOf, type Slot } from './choice'
 import type { ImageStoreState } from './imageStore'
 import { tileImageOf, type MapTile, type RenderedCell } from './yearMap'
 
-// 地図に代表②も載せるモード (R-1, D-0307)。マスを上下に割って、上に代表①、下に代表②を出す
+// 地図に代表を全部載せるモード (R-1 を広げた D-0314)。代表①の下に、代表に付けた ②③… を
+// 縦に割って並べる。代表でない語では埋めない (代表②が無い番号は ① だけ)
 
-const sideOf = (slot: Slot | null) => (slot?.startsWith('wm') ? 'wm' : 'wh')
-
-/**
- * 代表②の枠。代表②がまだ無い番号は、確定したときに入る既定と同じく ① と反対側 (人 ↔ 物) の
- * 1 番手 (RepCard の既定)。反対側が無ければ ① 以外の 1 番手
- */
-export function subSlotOf(
+/** 代表②以降のうち、今の候補にあって ① と違う枠 (同じ枠は 1 回だけ) */
+export function restSlotsOf(
   entry: NumberEntry,
   mainSlot: Slot | null,
-  subSlots: Readonly<Record<string, Slot>>
-): Slot | null {
-  const cands = candidatesOf(entry).filter((cand) => cand.slot !== mainSlot)
-  const picked = subSlots[entry.num]
-  if (picked && cands.some((cand) => cand.slot === picked)) return picked
-  const other = cands.find((cand) => sideOf(cand.slot) !== sideOf(mainSlot))
-  return (other ?? cands[0])?.slot ?? null
+  restSlots: Readonly<Record<string, readonly Slot[]>>
+): Slot[] {
+  const live = new Set(candidatesOf(entry).map((cand) => cand.slot))
+  const seen = new Set<Slot | null>([mainSlot])
+  return (restSlots[entry.num] ?? []).filter((slot) => {
+    if (!live.has(slot) || seen.has(slot)) return false
+    seen.add(slot)
+    return true
+  })
 }
 
-function withSub(
+function withRest(
   tile: MapTile,
   byNum: ReadonlyMap<string, NumberEntry>,
-  subSlots: Readonly<Record<string, Slot>>,
+  restSlots: Readonly<Record<string, readonly Slot[]>>,
   images?: ImageStoreState
 ): MapTile {
   const entry = byNum.get(tile.num)
-  if (!entry) return { ...tile, sub: {} }
-  const cand = candidateAt(entry, subSlotOf(entry, tile.slot, subSlots))
-  return {
-    ...tile,
-    sub: { img: tileImageOf(tile.num, cand, images), word: cand?.word },
-  }
+  if (!entry) return tile
+  const rest = restSlotsOf(entry, tile.slot, restSlots).map((slot) => {
+    const cand = candidateAt(entry, slot)
+    return { img: tileImageOf(tile.num, cand, images), word: cand?.word }
+  })
+  return rest.length > 0 ? { ...tile, rest } : tile
 }
 
-/** 区画の全部のマスに代表②を足す (マスは «sub» を持つと上下に割って描く) */
-export function withSubReps(
+/** 区画の全部のマスに代表②以降を足す (持つマスは縦に割って ① の下に並べる) */
+export function withAllReps(
   cells: readonly RenderedCell[],
   byNum: ReadonlyMap<string, NumberEntry>,
-  subSlots: Readonly<Record<string, Slot>>,
+  restSlots: Readonly<Record<string, readonly Slot[]>>,
   images?: ImageStoreState
 ): RenderedCell[] {
   return cells.map((cell) => ({
     ...cell,
-    tiles: cell.tiles.map((tile) => withSub(tile, byNum, subSlots, images)),
+    tiles: cell.tiles.map((tile) => withRest(tile, byNum, restSlots, images)),
   }))
 }
 
 const MODE_KEY = 'map.subRep'
 
-/** «代表① / ①②» の切り替え。地図どうしで共有し、端末に残す */
+/** «代表① / 代表全部» の切り替え。地図どうしで共有し、端末に残す */
 export function useSubRepMode(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => localStorage.getItem(MODE_KEY) === '1')
   const change = (next: boolean) => {
