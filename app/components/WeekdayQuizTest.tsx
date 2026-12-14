@@ -200,7 +200,12 @@ export function useWeekdayQuizTest(
               ? mode === 'whole'
                 ? { weekday: picked[0] }
                 : mode === 'partsYm'
-                  ? { year: picked[1], day: picked[2], weekday: picked[3] }
+                  ? {
+                      ym: picked[0],
+                      year: picked[1],
+                      day: picked[2],
+                      weekday: picked[3],
+                    }
                   : {
                       century: picked[0],
                       year: picked[1],
@@ -209,7 +214,13 @@ export function useWeekdayQuizTest(
                       weekday: picked[4],
                     }
               : undefined
-            return <WeekdayExplanation result={source.result} picks={picks} />
+            return (
+              <WeekdayExplanation
+                result={source.result}
+                picks={picks}
+                ym={mode === 'partsYm'}
+              />
+            )
           }}
           onQuit={() => setRun(null)}
           onComplete={onComplete}

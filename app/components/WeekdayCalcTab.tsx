@@ -8,6 +8,7 @@ import {
   weekdayPartCodes,
   type WeekdayResult,
 } from '../lib/weekday'
+import { residueOf, ymCodeOf, ymNumberOf } from '../lib/ymCode'
 import Screen, { DockBar } from './Screen'
 
 function todayString() {
@@ -27,7 +28,7 @@ const MONTH_CODE_LIST = Object.entries(MONTH_CODES).map(([m, code]) => ({
 // 合計→答え。floor(y/4) などの中間値は出さず、横 1 列に大きく並べる
 /** テストの解説で重ねる、自分の選んだ値。null / undefined はスキップ (選ばなかった) */
 export type WeekdayPicks = Partial<
-  Record<'century' | 'year' | 'month' | 'day' | 'weekday', string | null>
+  Record<'century' | 'ym' | 'year' | 'month' | 'day' | 'weekday', string | null>
 >
 
 type PickState = { kind: 'ok' | 'ng' | 'skip'; picked?: string }
@@ -43,43 +44,78 @@ function pickState(
   return picked === answer ? { kind: 'ok' } : { kind: 'ng', picked }
 }
 
-function WeekdayPairs({
-  result,
-  picks,
-}: {
-  result: WeekdayResult
-  picks?: WeekdayPicks
-}) {
+/** YMコードの番号 (年頭を 4 で割った余り、0 は 4 × 100 + 月) */
+const ymNumOf = (result: WeekdayResult) =>
+  ymNumberOf(residueOf(Math.floor(result.year / 100)), result.month)
+
+type Pair = {
+  key: keyof WeekdayPicks
+  label: string
+  input: string
+  code: number
+  note?: string
+}
+
+export function pairsOf(result: WeekdayResult, ym: boolean): Pair[] {
   // 閏年の 1・2 月は -1 補正 (-1 になる 1 月は 6)。日は 7 で割った余り (合計が小さく収まる)
   const { century, year: yearCode, month, day } = weekdayPartCodes(result)
-  const total = century + yearCode + month + day
-  const pairs = [
+  const leapNote = result.leapAdjust !== 0 ? '閏 −1' : ''
+  const yearPair = {
+    key: 'year' as const,
+    label: '年足',
+    input: String(result.year % 100).padStart(2, ' 0'.trim()),
+    code: yearCode,
+  }
+  const dayPair = {
+    key: 'day' as const,
+    label: '日',
+    input: String(result.day),
+    code: day,
+  }
+  // YM (D-0316): 年頭と月を YMコード 1 つにまとめる。閏の −1 は YM の側で引く
+  if (ym) {
+    return [
+      {
+        key: 'ym',
+        label: 'YM',
+        input: String(ymNumOf(result)),
+        code: (century + month) % 7,
+        note: leapNote,
+      },
+      yearPair,
+      dayPair,
+    ]
+  }
+  return [
     {
-      key: 'century' as const,
+      key: 'century',
       label: '年頭',
       input: String(Math.floor(result.year / 100)),
       code: century,
     },
+    yearPair,
     {
-      key: 'year' as const,
-      label: '年足',
-      input: String(result.year % 100).padStart(2, '0'),
-      code: yearCode,
-    },
-    {
-      key: 'month' as const,
+      key: 'month',
       label: '月',
       input: `${result.month}月`,
       code: month,
-      note: result.leapAdjust !== 0 ? '閏 −1' : '',
+      note: leapNote,
     },
-    {
-      key: 'day' as const,
-      label: '日',
-      input: String(result.day),
-      code: day,
-    },
+    dayPair,
   ]
+}
+
+function WeekdayPairs({
+  result,
+  picks,
+  ym,
+}: {
+  result: WeekdayResult
+  picks?: WeekdayPicks
+  ym: boolean
+}) {
+  const pairs = pairsOf(result, ym)
+  const total = pairs.reduce((sum, p) => sum + p.code, 0)
   // 自分の答え: 正解は ○、不正解は «×選んだ値»、スキップは «−»
   const verdict = (state: PickState | null) =>
     state ? (
@@ -168,27 +204,48 @@ const CENTURY_ROWS = Object.entries(CENTURY_CODES).map(([base, code]) => ({
   code,
 }))
 
+/** YM の表: その余りの 12 か月 (閏の −1 は入れない。表と同じ) */
+const ymRowsOf = (residue: number) =>
+  Array.from({ length: 12 }, (_, i) => ({
+    key: String(i + 1),
+    code: ymCodeOf(String(ymNumberOf(residue, i + 1)))?.code ?? 0,
+  }))
+
 export function WeekdayExplanation({
   result,
   picks,
+  ym = false,
 }: {
   result: WeekdayResult
   /** テストの解説: 自分の選んだ値。渡すとコードごとに正誤を出す */
   picks?: WeekdayPicks
+  /** 年頭・月の代わりに YMコードで分ける (分解の YM、D-0316) */
+  ym?: boolean
 }) {
+  const residue = residueOf(Math.floor(result.year / 100))
   return (
     <div class="weekday-panel">
       <div class="weekday-result-head">
         <div class="weekday-date">{result.input}</div>
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
-      <WeekdayPairs result={result} picks={picks} />
-      <CodeTable label="月" rows={MONTH_ROWS} on={String(result.month)} />
-      <CodeTable
-        label="年頭"
-        rows={CENTURY_ROWS}
-        on={String(Math.floor(result.year / 100))}
-      />
+      <WeekdayPairs result={result} picks={picks} ym={ym} />
+      {ym ? (
+        <CodeTable
+          label={`YM ${residue}`}
+          rows={ymRowsOf(residue)}
+          on={String(result.month)}
+        />
+      ) : (
+        <>
+          <CodeTable label="月" rows={MONTH_ROWS} on={String(result.month)} />
+          <CodeTable
+            label="年頭"
+            rows={CENTURY_ROWS}
+            on={String(Math.floor(result.year / 100))}
+          />
+        </>
+      )}
     </div>
   )
 }

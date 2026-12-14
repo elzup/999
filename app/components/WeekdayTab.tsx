@@ -50,12 +50,16 @@ const ENDLESS_KEY = 'weekdayTest.endless'
 // 分解の答え方: 年頭・月 を別々に (hm) か、YMコード 1 つで (ym)
 const PARTS_KEY = 'weekdayTest.parts'
 
-/** 端末に残す 2 択の切り替え */
+/** 端末に残す 2 択の切り替え。まだ選んだことが無ければ byDefault */
 function useStoredFlag(
   key: string,
-  on: string
+  on: string,
+  byDefault = false
 ): [boolean, (next: boolean) => void] {
-  const [value, setValue] = useState(() => localStorage.getItem(key) === on)
+  const [value, setValue] = useState(() => {
+    const stored = localStorage.getItem(key)
+    return stored === null ? byDefault : stored === on
+  })
   const change = (next: boolean) => {
     setValue(next)
     localStorage.setItem(key, next ? on : '')
@@ -66,7 +70,8 @@ function useStoredFlag(
 function WeekdayTestTab() {
   // 曜日テスト 2 つの問題数。エンドレスは «終了» を押すまで続く
   const [endless, setEndless] = useStoredFlag(ENDLESS_KEY, '1')
-  const [partsYm, setPartsYm] = useStoredFlag(PARTS_KEY, 'ym')
+  // 分解の答えは YM が既定 (D-0316)。«年頭・月» を選んだ端末はそのまま
+  const [partsYm, setPartsYm] = useStoredFlag(PARTS_KEY, 'ym', true)
   const d3 = useD3CheckTest()
   const ym = useYmCheckTest()
   const centuryLap = useCodeLapTest(CENTURY_LAP)

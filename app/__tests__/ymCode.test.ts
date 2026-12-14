@@ -169,3 +169,23 @@ describe('曜日テスト 分解 (YM) の YM の答え', () => {
     }
   })
 })
+
+describe('曜日の解説の分解 (YM、D-0316)', () => {
+  it('YM では «YM / 年足 / 日» の 3 つで、YM の欄は番号、足すと曜日になる', async () => {
+    const { calculateWeekday } = await import('../lib/weekday')
+    const { pairsOf } = await import('../components/WeekdayCalcTab')
+    const result = calculateWeekday('2061/10/28')
+    if (!result) throw new Error('2061/10/28')
+    const pairs = pairsOf(result, true)
+    expect(pairs.map((p) => p.label)).toEqual(['YM', '年足', '日'])
+    expect(pairs[0].input).toBe('410')
+    const total = pairs.reduce((sum, p) => sum + p.code, 0)
+    expect(total % 7).toBe(result.weekdayIndex)
+    expect(pairsOf(result, false).map((p) => p.label)).toEqual([
+      '年頭',
+      '年足',
+      '月',
+      '日',
+    ])
+  })
+})
