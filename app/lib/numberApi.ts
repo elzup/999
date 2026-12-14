@@ -151,7 +151,12 @@ export async function patchNumber({
       )
     }
     if (!data) throw transportError(res, '保存に失敗しました')
-    throw apiError(res, data.error || `保存に失敗しました (${res.status})`)
+    // db4_invalid などは触れた決まり (problems) を添える。無いと何を直せばよいか分からない
+    const problems = Array.isArray(data.problems)
+      ? data.problems.join(' / ')
+      : ''
+    const message = data.error || `保存に失敗しました (${res.status})`
+    throw apiError(res, problems ? `${message}: ${problems}` : message)
   }
   return data.number
 }

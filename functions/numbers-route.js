@@ -15,6 +15,9 @@ export const NUM_PATTERN = /^(\d{3}|1[0-2](0[1-9]|[12]\d|3[01]))$/
 export const MAX_BODY_BYTES = 4096
 
 /** writeNumber / console-writes が返す error を HTTP に写す */
+// 応答に載せる違反の数。全部載せると本文が膨らむだけで、直すには先頭の数件で足りる
+const MAX_PROBLEMS = 10
+
 function statusForError(error) {
   if (error === 'conflict') return 409
   if (error === 'unknown num') return 404
@@ -163,9 +166,19 @@ export async function handleNumbersRequest({
   const result = await applyOperation({ body, current, num, now, writes, db })
 
   if (result?.error) {
+    // db4_invalid は «どの決まりに触れたか» が無いと直せない。前は error だけ返して捨てていた
+    const problems = Array.isArray(result.problems)
+      ? result.problems.slice(0, MAX_PROBLEMS)
+      : undefined
+    if (problems)
+      console.error(`numbers ${num} ${body?.op} ${result.error}`, problems)
     return {
       status: statusForError(result.error),
-      payload: { ok: false, error: result.error },
+      payload: {
+        ok: false,
+        error: result.error,
+        ...(problems ? { problems } : {}),
+      },
     }
   }
 
