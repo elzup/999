@@ -7,6 +7,7 @@ import YearMapTab from './YearMapTab'
 import WeekMapTab from './WeekMapTab'
 import WeekCodeTab from './WeekCodeTab'
 import { YM_CODE_SPEC, YM_MAP_SPEC } from './weekCodeSpecs'
+import { LEAP_DRILL, SUM_DRILL, useDrillTest } from './DrillQuizTest'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList, { TestFeatureSection } from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
@@ -83,6 +84,8 @@ function WeekdayTestTab() {
   const partsHm = useWeekdayQuizTest('parts', endless)
   const partsYmTest = useWeekdayQuizTest('partsYm', endless)
   const parts = partsYm ? partsYmTest : partsHm
+  const leap = useDrillTest(LEAP_DRILL, endless)
+  const sum = useDrillTest(SUM_DRILL, endless)
   return (
     <Screen
       main={null}
@@ -125,7 +128,14 @@ function WeekdayTestTab() {
                 onChange={(id) => setPartsYm(id === 'ym')}
               />
             </DockRow>
-            <TestFeatureList features={[weekday.feature, parts.feature]} />
+            <TestFeatureList
+              features={[
+                weekday.feature,
+                parts.feature,
+                leap.feature,
+                sum.feature,
+              ]}
+            />
           </TestFeatureSection>
           {d3.overlay}
           {ym.overlay}
@@ -136,6 +146,8 @@ function WeekdayTestTab() {
           {weekday.overlay}
           {partsHm.overlay}
           {partsYmTest.overlay}
+          {leap.overlay}
+          {sum.overlay}
         </>
       }
     />

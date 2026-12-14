@@ -3385,6 +3385,34 @@ body {
   font-size: 22px;
 }
 
+/* うるう年 ○× (D-0317): 選択肢 2 つを横に大きく並べる */
+.quiz-screen.is-leap .cm-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.quiz-screen.is-leap .cm-choice-btn {
+  min-height: clamp(88px, 13vh, 128px);
+  justify-content: center;
+  text-align: center;
+  font-size: 32px;
+}
+.drill-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.drill-explain p {
+  margin: 0;
+}
+.drill-explain p:first-child {
+  color: var(--text);
+  font-size: 16px;
+}
+
 /* ─── Rules Panel ─── */
 .rules-panel {
   display: flex;
