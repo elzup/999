@@ -17,7 +17,7 @@ import { useWeekdayQuizTest } from './WeekdayQuizTest'
 import SubTabGroup from './SubTabGroup'
 import Screen, { DockRow } from './Screen'
 import { Segmented } from './Segmented'
-import { yearCodeDeck } from './slideDecks'
+import { yearCodeDeck, ymCodeDeck } from './slideDecks'
 
 type Props = {
   numbers: NumberEntry[]
@@ -29,6 +29,7 @@ type Props = {
 
 // D3_LIST は定数なので、デッキは 1 度作れば足りる
 const YEAR_CODE_DECK = yearCodeDeck()
+const YM_CODE_DECK = ymCodeDeck()
 
 // 曜日計算の表ごとの 1 周テスト。表は混ぜない
 const CENTURY_LAP = {
@@ -71,6 +72,7 @@ function WeekdayTestTab() {
   const centuryLap = useCodeLapTest(CENTURY_LAP)
   const monthLap = useCodeLapTest(MONTH_LAP)
   const slide = useSlideTest({ deck: YEAR_CODE_DECK })
+  const ymSlide = useSlideTest({ deck: YM_CODE_DECK })
   const weekday = useWeekdayQuizTest('whole', endless)
   // 記録が別なので両方持ち、切り替えで一覧に出す方を選ぶ
   const partsHm = useWeekdayQuizTest('parts', endless)
@@ -89,6 +91,7 @@ function WeekdayTestTab() {
                 centuryLap.feature,
                 monthLap.feature,
                 slide.feature,
+                ymSlide.feature,
               ]}
             />
           </TestFeatureSection>
@@ -124,6 +127,7 @@ function WeekdayTestTab() {
           {centuryLap.overlay}
           {monthLap.overlay}
           {slide.overlay}
+          {ymSlide.overlay}
           {weekday.overlay}
           {partsHm.overlay}
           {partsYmTest.overlay}

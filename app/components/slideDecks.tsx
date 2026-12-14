@@ -12,6 +12,7 @@ import type { SlideDeck } from '../lib/slideDeck'
 import { spellOut, wordSpeech } from '../lib/slideSpeech'
 import { parseWord } from '../lib/wordTags'
 import { wordImage } from '../lib/wordImage'
+import { YM_LIST, ymCodeOf } from '../lib/ymCode'
 import TaggedWord from './TaggedWord'
 
 // 各グループのデータを SlideDeck (問題面 → 答え面) に写す。
@@ -229,6 +230,23 @@ export function yearCodeDeck(): SlideDeck {
       answer: codeFace(xyz[2]),
       speech: { prompt: spellOut(xyz.slice(0, 2)), answer: xyz[2] },
     })),
+  }
+}
+
+/** YMコード (101〜412 → 0〜6)。年コードのスライドと同じ形。閏の −1 は入れない (表と同じ) */
+export function ymCodeDeck(): SlideDeck {
+  return {
+    id: 'ymcode',
+    title: 'YMコード スライド',
+    items: YM_LIST.map((num) => {
+      const code = String(ymCodeOf(num)?.code ?? '')
+      return {
+        id: num,
+        prompt: codeFace(num),
+        answer: codeFace(code),
+        speech: { prompt: spellOut(num), answer: code },
+      }
+    }),
   }
 }
 
