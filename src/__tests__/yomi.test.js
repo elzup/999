@@ -63,6 +63,26 @@ describe('buildYomiUse', () => {
     expect(Object.values(use).every((hits) => hits.length === 0)).toBe(true)
   })
 
+  it('長音を母音でつづった語も長音の読みに数える (かあ = かー)', () => {
+    const use = buildYomiUse([
+      { num: '985', w1k: 'かあこ', w2k: '' },
+      { num: '985', w1k: '', w2k: 'があこ' },
+      { num: '506', w1k: 'こおろ', w2k: '' },
+      { num: '111', w1k: 'いいい', w2k: '' },
+    ])
+    expect(use['かー']).toEqual([
+      { num: '985', slot: 'w1' },
+      { num: '985', slot: 'w2' },
+    ])
+    expect(use['こー']).toEqual([{ num: '506', slot: 'w1' }])
+    expect(use['いー']).toEqual([{ num: '111', slot: 'w1' }])
+  })
+
+  it('母音でつづっても数字が長音と違えば数えない (すう は 337、すー は 37)', () => {
+    const use = buildYomiUse([{ num: '337', w1k: 'すう', w2k: '' }])
+    expect(use['すー']).toEqual([])
+  })
+
   it('表に無いかなを含む語は飛ばす (throw しない)', () => {
     expect(() =>
       buildYomiUse([{ num: '000', w1k: 'abc', w2k: '' }])

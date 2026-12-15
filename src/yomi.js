@@ -41,6 +41,35 @@ export function toYomiKey(token) {
   return variants.find((v) => TWO_CHAR_KEYS.has(v)) ?? null
 }
 
+// 長音を母音でつづった語 (かあ = かー) を長音の読みに数えるための、清音の段。
+// 濁点は先に畳むので清音だけでよい。や行・わ行の空きは «・» で埋めて «位置 % 5 = 段» を保つ
+const VOWELS = 'あいうえお'
+const GOJUON =
+  'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもや・ゆ・よらりるれろわ・・・を'
+
+const plainOf = (kana) =>
+  normalizeSmallVowel(normalizeDakuten([...kana].map(kataToHira).join('')))
+
+function vowelOf(ch) {
+  const at = GOJUON.indexOf(ch)
+  return at < 0 || ch === '・' ? null : VOWELS[at % VOWELS.length]
+}
+
+/**
+ * 隣り合う 1 字ずつのトークン «頭 + 頭の段の母音» を長音の読みのキーにする (か + あ → かー)。
+ * 長音の表で同じ数字に読めるときだけ (こお = こー = 50 は数え、すう = 337 は すー = 37 と違うので数えない)。
+ * 語のかなは長音を «ー» ではなく母音で書く (かー の語は読み «かあ» で登録される) ので、
+ * これが無いと長音の読みがほとんど数えられない
+ */
+export function spelledLongKey(head, tail) {
+  const h = plainOf(head.kana)
+  if ([...h].length !== 1 || plainOf(tail.kana) !== vowelOf(h)) return null
+  const key = toYomiKey(head.kana + 'ー')
+  if (!key || LONG_DIGIT[key] !== String(head.value) + String(tail.value))
+    return null
+  return key
+}
+
 /**
  * 各2文字読みを実際に割り当てている「番号 × スロット」を集める。
  * 対象は本命語 (w1k) と対抗語 (w2k) のみ。予備語 (w1_2/w2_2) は編集途中の候補なので数えない。
@@ -64,13 +93,17 @@ export function buildYomiUse(entries) {
         // 表に無いかなを含む語 (誤記・未整備) は数えない。check:errors 側の担当。
         continue
       }
-      for (const token of tokens) {
+      const hit = (key) =>
+        use.get(key).set(entry.num + ':' + slot, { num: entry.num, slot })
+      tokens.forEach((token, i) => {
         // 半指定 (チャ) は 2 字読みを 1 桁しか使っていないので、2 字読みの使用に数えない
-        if (token.half) continue
+        if (token.half) return
         const key = toYomiKey(token.kana)
-        if (key)
-          use.get(key).set(entry.num + ':' + slot, { num: entry.num, slot })
-      }
+        if (key) hit(key)
+        const next = tokens[i + 1]
+        const long = next && !next.half ? spelledLongKey(token, next) : null
+        if (long) hit(long)
+      })
     }
   }
 
