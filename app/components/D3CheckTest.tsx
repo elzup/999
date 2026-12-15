@@ -150,6 +150,7 @@ export function useD3CheckTest(): {
       {review ? (
         <ReviewPanel
           title="年コード"
+          history={records}
           score={review.score}
           total={review.total}
           time={review.time}

@@ -6,6 +6,8 @@ import DetailSheet from './DetailSheet'
 import { numOfBmKey, useNumberContext } from '../lib/numberContext'
 import { useSelection } from '../lib/useSelection'
 import { Segmented } from './Segmented'
+import RecordTrendChart from './RecordTrendChart'
+import type { Record as TestRecord } from '../data/schema'
 
 export type ReviewItem = {
   label: string
@@ -53,6 +55,8 @@ type Props = {
    * open はタイルを押したときに詳細を開く (一覧の行を押したときと同じ)
    */
   views?: ReviewView[]
+  /** そのテストの記録 (新しい順、今回の結果を先頭に含む)。渡すと直近の推移を出す */
+  history?: TestRecord[]
 }
 
 export type ReviewView = {
@@ -76,6 +80,7 @@ function ReviewPanel({
   onToggleBm,
   inOrder,
   views,
+  history,
 }: Props) {
   const ctx = useNumberContext()
   const [onlyMarked, setOnlyMarked] = useState(false)
@@ -230,6 +235,7 @@ function ReviewPanel({
             </>
           )}
         </div>
+        {history ? <RecordTrendChart records={history} /> : null}
         <div class="review-summary">
           <span class="review-score">
             {score}/{total}

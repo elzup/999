@@ -104,6 +104,7 @@ function YomiTab({ numbers, rules, yomiUse }: Props) {
     return (
       <ReviewPanel
         title={QUIZ_TITLE[run.kind]}
+        history={recordsOf(run.kind).records}
         score={summary.score}
         total={summary.total}
         time={summary.time}

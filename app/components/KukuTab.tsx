@@ -141,6 +141,7 @@ function KukuTab() {
     return (
       <ReviewPanel
         title={run.ab ? `九九 ${run.ab}の段` : '九九 読みテスト'}
+        history={rec.records}
         score={summary.score}
         total={summary.total}
         time={summary.time}

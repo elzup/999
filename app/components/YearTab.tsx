@@ -576,6 +576,7 @@ function YearTab({ numbers }: Props) {
       {reviewItems ? (
         <ReviewPanel
           title="年号"
+          history={records}
           score={reviewMeta.score}
           total={reviewMeta.total}
           time={reviewMeta.time}

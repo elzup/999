@@ -196,6 +196,11 @@ function FFTab() {
     return (
       <ReviewPanel
         title={runTitle}
+        history={
+          run
+            ? recOf[run.kind === 'kp' ? run.nibble : run.dir].records
+            : undefined
+        }
         score={summary.score}
         total={summary.total}
         time={summary.time}

@@ -94,6 +94,7 @@ export function useYmCheckTest(): {
       {review ? (
         <ReviewPanel
           title={TITLE}
+          history={rec.records}
           score={review.score}
           total={review.total}
           time={review.time}

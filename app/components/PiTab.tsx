@@ -781,6 +781,7 @@ function PiTab({ numbers }: Props) {
       {reviewItems ? (
         <ReviewPanel
           title="π"
+          history={records}
           score={reviewMeta.score}
           total={reviewMeta.total}
           time={reviewMeta.time}

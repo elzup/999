@@ -174,6 +174,7 @@ export function useWeekdayQuizTest(
       {run && summary ? (
         <ReviewPanel
           title={fullTitle}
+          history={rec.records}
           score={summary.score}
           total={summary.total}
           time={summary.time}

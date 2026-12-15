@@ -120,6 +120,7 @@ function AssocTestTab({ numbers, bookmarks, onToggleBm }: Props) {
     return (
       <ReviewPanel
         title="連想 4択"
+        history={rec.records}
         score={summary.score}
         total={summary.total}
         time={summary.time}

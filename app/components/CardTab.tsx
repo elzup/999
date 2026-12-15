@@ -739,6 +739,7 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
       {reviewItems ? (
         <ReviewPanel
           title="カード"
+          history={records}
           score={reviewMeta.score}
           total={reviewMeta.total}
           time={reviewMeta.time}

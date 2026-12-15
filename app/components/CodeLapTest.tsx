@@ -68,6 +68,7 @@ export function useCodeLapTest({ id, title, recordsKey, items }: LapConfig): {
       {run && summary ? (
         <ReviewPanel
           title={title}
+          history={rec.records}
           score={summary.score}
           total={summary.total}
           time={summary.time}
