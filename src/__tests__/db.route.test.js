@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { handleDbRequest } from '../../functions/db-route.js'
 import { convert } from '../db/convert.js'
+import { WORD_ID_RE } from '../db4/ids.js'
 import * as ops from '../db/ops.js'
 import * as store from '../db/store.js'
 import * as view from '../db/view.js'
@@ -61,6 +62,8 @@ describe('/db', () => {
     })
     expect(added.status).toBe(200)
     const item = (await get('dec:009')).items.find((i) => i.word.text === '牧')
+    // 新しい語の ID は今の形。旧形 (w_ + 16 進 12 字) だと記号が C8 で保存できなくなる
+    expect(item.word.id).toMatch(WORD_ID_RE)
     expect(
       (
         await post({

@@ -63,7 +63,8 @@ const newId = (prefix) =>
 function planOf(ops, body, now) {
   const { op, ...args } = body
   if (op === 'add') {
-    const newWord = args.newWord && { id: newId('w'), ...args.newWord }
+    // 語の ID は今の形 (ids.js)。newId の 16 進 12 字は語には使わない (C8 で記号が保存できなくなる)
+    const newWord = args.newWord && { id: ops.issueWordId(), ...args.newWord }
     return {
       pegs: [args.pegId],
       wordId: args.wordId,

@@ -1,6 +1,9 @@
 // 新しい表への操作。表 (必要な行だけでよい) を受けて、変更の並びを返す純粋関数。
 // 返り値は { changes } か { error }。書き込み側は changes を 1 transaction で当てる
 import { RATINGS } from '../firestore/number-doc.js'
+// 新しい語の ID は今の形 (w_ + 10 字) で出す。db-route は lib 越しにこれを使う
+// (前は db-route が w_ + 16 進 12 字を作り、その語を指す記号が C8 で保存できなくなった)
+export { issueWordId } from '../db4/ids.js'
 
 const fail = (error) => ({ error })
 const ok = (...changes) => ({ changes: changes.flat() })
