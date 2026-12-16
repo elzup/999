@@ -2097,9 +2097,10 @@ body {
 }
 .trend-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .trend-title {
   font-size: 12px;
@@ -2164,7 +2165,10 @@ body {
 .trend-bar.is-active {
   opacity: 0.4;
 }
-.trend-grid text.is-rate {
+.trend-grid-rate {
+  fill: var(--text2);
+  font-size: 9px;
+  font-family: var(--font-mono);
   opacity: 0.7;
 }
 .trend-legend {
