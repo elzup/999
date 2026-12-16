@@ -1,8 +1,10 @@
-import { useState, useCallback, useMemo } from 'preact/hooks'
+import { useState, useCallback, useEffect, useMemo } from 'preact/hooks'
 import type { Record as TestRecord } from '../data/schema'
 import { loadRecords, saveRecords } from '../data/storage'
 
-const MAX_RECORDS = 50
+export const MAX_RECORDS = 50
+// 同じキーを複数の画面が使う (曜日テストの 3 つの答え方は 1 本の記録)。書いたら他の画面へ知らせる
+const CHANGED = 'quiz-records-changed'
 
 /**
  * テスト記録(スコア履歴)の共有エンジン。
@@ -14,13 +16,22 @@ export function useQuizRecords(storageKey: string) {
     loadRecords(storageKey)
   )
 
+  useEffect(() => {
+    const reload = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === storageKey)
+        setRecords(loadRecords(storageKey))
+    }
+    window.addEventListener(CHANGED, reload)
+    return () => window.removeEventListener(CHANGED, reload)
+  }, [storageKey])
+
+  // 手元の state ではなく保存済みの値に重ねる: 同じキーの別の画面が書いた記録を消さないため
   const persist = useCallback(
     (updater: (prev: TestRecord[]) => TestRecord[]) => {
-      setRecords((prev) => {
-        const next = updater(prev)
-        saveRecords(storageKey, next)
-        return next
-      })
+      const next = updater(loadRecords(storageKey))
+      saveRecords(storageKey, next)
+      setRecords(next)
+      window.dispatchEvent(new CustomEvent(CHANGED, { detail: storageKey }))
     },
     [storageKey]
   )

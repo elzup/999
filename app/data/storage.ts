@@ -128,6 +128,25 @@ export function saveRecords(key: string, records: QuizRecord[]) {
   saveJson(key, records)
 }
 
+/**
+ * 別々のキーにあった記録を 1 つのキーへ合流させる (1 回だけ)。新しい順に並べ、max 件に切る。
+ * 元のキーは消さない: max で切った古い記録も元のキーには残るので、失うものが無い
+ */
+export function mergeRecordsOnce(
+  target: string,
+  sources: string[],
+  max: number
+) {
+  const doneKey = `${target}.merged`
+  if (localStorage.getItem(doneKey)) return
+  const all = [target, ...sources].flatMap((key) => loadRecords(key))
+  // 同じ回 (同じ時刻) が 2 か所にあれば 1 つに
+  const unique = [...new Map(all.map((r) => [r.date, r])).values()]
+  const merged = unique.toSorted((a, b) => b.date.localeCompare(a.date))
+  saveRecords(target, merged.slice(0, max))
+  localStorage.setItem(doneKey, new Date().toISOString())
+}
+
 export function loadPiRecords(key = 'pi999'): QuizRecord[] {
   return loadJson(key, RecordsSchema, [])
 }

@@ -6,7 +6,8 @@ import {
   weekdayPartCodes,
   type WeekdayQuestion,
 } from '../lib/weekday'
-import { useQuizRecords } from '../lib/useQuizRecords'
+import { MAX_RECORDS, useQuizRecords } from '../lib/useQuizRecords'
+import { mergeRecordsOnce } from '../data/storage'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import type { QuizSummary } from './ChoiceQuiz'
@@ -24,25 +25,28 @@ import { ymWeekdayOf } from '../lib/ymCode'
  */
 export type WeekdayTestMode = 'whole' | 'parts' | 'partsYm'
 
+const WEEKDAY_RECORDS = 'weekday999'
+// 分けていたころの記録のキー (2026-12-16 まで)。1 回だけ WEEKDAY_RECORDS へ合流させる
+const SPLIT_RECORDS = ['weekdayParts999', 'weekdayPartsYm999']
+
 const MODES: Record<
   WeekdayTestMode,
   { title: string; recordsKey: string; featureId: string }
 > = {
-  // 記録のキーは前からの曜日テストの記録 (weekday999) をそのまま使う
+  // 記録は 3 つとも 1 本 (weekday999)。答え方が違っても «日付 → 曜日» の速さの推移として続けて見たい
   whole: {
     title: '曜日テスト',
-    recordsKey: 'weekday999',
+    recordsKey: WEEKDAY_RECORDS,
     featureId: 'weekday-check',
   },
   parts: {
     title: '曜日テスト 分解',
-    recordsKey: 'weekdayParts999',
+    recordsKey: WEEKDAY_RECORDS,
     featureId: 'weekday-parts',
   },
-  // 答えの数が違う (4 列 → 3 列) ので、記録は分ける
   partsYm: {
     title: '曜日テスト 分解 (YM)',
-    recordsKey: 'weekdayPartsYm999',
+    recordsKey: WEEKDAY_RECORDS,
     featureId: 'weekday-parts-ym',
   },
 }
@@ -123,6 +127,12 @@ export function useWeekdayQuizTest(
   const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [showRecords, setShowRecords] = useState(false)
   // 10 問とエンドレスは点の意味が違うので、記録を分ける
+  mergeRecordsOnce(WEEKDAY_RECORDS, SPLIT_RECORDS, MAX_RECORDS)
+  mergeRecordsOnce(
+    `${WEEKDAY_RECORDS}-endless`,
+    SPLIT_RECORDS.map((key) => `${key}-endless`),
+    MAX_RECORDS
+  )
   const recFixed = useQuizRecords(recordsKey)
   const recEndless = useQuizRecords(`${recordsKey}-endless`)
   const rec = endless ? recEndless : recFixed
