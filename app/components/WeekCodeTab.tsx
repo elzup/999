@@ -44,6 +44,11 @@ export type WeekCodeSpec = {
     images: ImageStoreState
   ) => CodeTile[]
   imagesKey: string
+  /**
+   * 1・2 月の扱いの凡例。無いと MYコードと同じく «閏» を付けて «うるう年は −1»。
+   * YMコードは 1・2 月を前の年で引くので閏の印を出さない
+   */
+  janFebNote?: string
 }
 
 type Props = {
@@ -154,6 +159,7 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
 
   /** うるう年に −1 するマス (1・2 月) に左上の «閏» を付ける (L-2、D-0301) */
   const leapCls = (num: string) => {
+    if (spec.janFebNote) return ''
     const code = spec.codeOf(num)
     return code && isLeapAffected(code) ? ' is-leap' : ''
   }
@@ -251,9 +257,13 @@ function WeekCodeTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
             <span class="d3-digit mark-eq">桁</span>=コード
           </span>
         )}
-        <span>
-          <span class="my-leap-badge">閏</span> = うるう年は −1
-        </span>
+        {spec.janFebNote ? (
+          <span>{spec.janFebNote}</span>
+        ) : (
+          <span>
+            <span class="my-leap-badge">閏</span> = うるう年は −1
+          </span>
+        )}
       </div>
     </div>
   )

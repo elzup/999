@@ -11,7 +11,7 @@ import CodeCheckScreen, {
   type CodeCheckResult,
 } from './CodeCheckScreen'
 
-// YM の番号 (101〜412) → コード (0〜6)。YMコードタブの表と同じく閏年の −1 は入れない
+// YM の番号 (101〜412) → コード (0〜6)。1・2 月は前の年で引く前提の値 (YMコードタブの表と同じ)
 const YM_ITEMS: CodeCheckItem[] = YM_LIST.map((num) => ({
   key: num,
   prompt: num,

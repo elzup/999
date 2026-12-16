@@ -15,6 +15,7 @@ import {
   residueOf,
   ymCodeOf,
   ymNumberOf,
+  ymWeekdayOf,
 } from '../lib/ymCode'
 
 const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
@@ -48,18 +49,21 @@ describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
     expect(ymNumberOf(4, 3)).toBe(403)
   })
 
-  it('MYコードの 120 個と、同じ月・同じ余りなら同じコード', () => {
+  it('MYコードと同じ月・同じ余りなら、3〜12 月は同じコードで 1・2 月は 1 大きい', () => {
     for (const num of MY_LIST) {
       const my = myCodeOf(num)
       if (!my) throw new Error(num)
       const ym = ymCodeOf(String(ymNumberOf(residueOf(my.head), my.month)))
-      expect(ym?.code).toBe(my.code)
+      // 1・2 月は前の年で引くぶん、年足が 1 (閏年なら 2) 小さくなるのを YM の側で 1 足しておく
+      const shift = my.month <= 2 ? 1 : 0
+      expect(ym?.code).toBe((my.code + shift) % 7)
     }
   })
 
   it('末尾の組: X (余り) = コードは up、Z (月の一の位) = コードは down', () => {
     expect(classifyYm('409')).toBe('up')
-    expect(classifyYm('402')).toBe('down')
+    expect(classifyYm('301')).toBe('down')
+    expect(classifyYm('402')).toBe('3')
     expect(classifyYm('405')).toBe('0')
     const count: Record<string, number> = {}
     for (const num of YM_LIST) {
@@ -67,12 +71,12 @@ describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
       count[group] = (count[group] ?? 0) + 1
     }
     expect(count).toEqual({
-      up: 8,
+      up: 7,
       down: 5,
-      '0': 7,
+      '0': 6,
       '1': 4,
       '2': 4,
-      '3': 4,
+      '3': 6,
       '4': 4,
       '5': 7,
       '6': 5,
@@ -80,7 +84,7 @@ describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
   })
 })
 
-describe('YMマップ (Y-2、横 7 × 縦 7)', () => {
+describe('YMマップ (Y-2、横 6 × 縦 8)', () => {
   const numbers = [entry('403', { wh1: 'しまさ', wh1Img: 'p403' })]
 
   it('48 枚を組ごとの区画に割り当て、どの枚も自分の組の区画に入る', () => {
@@ -97,9 +101,9 @@ describe('YMマップ (Y-2、横 7 × 縦 7)', () => {
     for (const { group, num } of placed) expect(classifyYm(num)).toBe(group)
   })
 
-  it('横 7 × 縦 7 で、帯でない区画に空きマスが無い', () => {
+  it('横 6 × 縦 8 で、帯でない区画に空きマスが無い', () => {
     const bounds = getMapBounds(YM_MAP_LAYOUT)
-    expect(bounds).toMatchObject({ cols: 7, rows: 7 })
+    expect(bounds).toMatchObject({ cols: 6, rows: 8 })
     for (const cell of buildYmMap(buildYmTiles([]))) {
       if (!cell.strip) expect(cell.tiles).toHaveLength(cell.w * cell.h)
     }
@@ -123,50 +127,47 @@ describe('YMマップの «up/dw なし» (U-1、D-0313)', () => {
 
   it('段は下から詰め、空きは一番上の行の右に残る', () => {
     const units = buildUnits(cells).filter((unit) => unit.group === '1')
-    // 1 は 5 枚。下の行 (y=7) に 4 枚、上の行 (y=6) の左端に 1 枚
+    // 1 は 7 枚。下の行 (y=7) に 4 枚、上の行 (y=6) の左から 3 枚
     const at = (gx: number, gy: number) =>
       units.find((unit) => unit.gx === gx && unit.gy === gy)?.tile?.num ?? null
     expect([2, 3, 4, 5].map((gx) => at(gx, 7))).toEqual([
+      '102',
       '106',
       '204',
       '207',
-      '305',
     ])
     expect([2, 3, 4, 5].map((gx) => at(gx, 6))).toEqual([
+      '301',
+      '305',
       '408',
-      null,
-      null,
       null,
     ])
   })
 })
 
-describe('曜日テスト 分解 (YM) の YM の答え', () => {
-  it('年頭 + 月 のコードが YM の表のコード (閏年の 1・2 月は −1) と同じ', async () => {
-    const { calculateWeekday, isLeapYear, weekdayPartCodes } = await import(
-      '../lib/weekday'
-    )
-    const { ymCodeOf } = await import('../lib/ymCode')
-    for (const date of [
-      '2061/10/28',
-      '2000/01/15',
-      '1900/02/03',
-      '2024/02/29',
-      '1582/10/15',
-      '2399/12/31',
-    ]) {
-      const result = calculateWeekday(date)
-      if (!result) throw new Error(date)
-      const codes = weekdayPartCodes(result)
-      const ym = residueOf(Math.floor(result.year / 100)) * 100 + result.month
-      const leap = isLeapYear(result.year) && result.month <= 2 ? 1 : 0
-      const table = ymCodeOf(String(ym))?.code ?? -1
-      expect((codes.century + codes.month) % 7).toBe((table - leap + 7) % 7)
-      // YM + 年足 + 日 で曜日になる
-      expect((codes.century + codes.month + codes.year + codes.day) % 7).toBe(
-        result.weekdayIndex
+describe('YM で曜日を引く (1・2 月は前の年、閏の判定なし)', () => {
+  it('1500〜2500 年の毎日で、YM + 年足 + 日 が Date の曜日と一致する', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const end = Date.UTC(2500, 11, 31)
+    for (let t = Date.UTC(1500, 0, 1); t <= end; t += DAY_MS) {
+      const d = new Date(t)
+      const w = ymWeekdayOf(
+        d.getUTCFullYear(),
+        d.getUTCMonth() + 1,
+        d.getUTCDate()
       )
+      if (w.weekday !== d.getUTCDay()) throw new Error(d.toISOString())
     }
+  })
+
+  it('1・2 月は年頭も年足も前の年で読む (2000/1 → 1999 → YM 301 と 99)', () => {
+    expect(ymWeekdayOf(2000, 1, 1)).toMatchObject({
+      year: 1999,
+      ymNum: 301,
+      tail: 99,
+      weekday: 6,
+    })
+    expect(ymWeekdayOf(2000, 3, 1)).toMatchObject({ ymNum: 403, tail: 0 })
   })
 })
 
@@ -181,6 +182,14 @@ describe('曜日の解説の分解 (YM、D-0316)', () => {
     expect(pairs[0].input).toBe('410')
     const total = pairs.reduce((sum, p) => sum + p.code, 0)
     expect(total % 7).toBe(result.weekdayIndex)
+    // 1・2 月は前の年の YM と年足 (2024/02/29 → 2023 → 402 と 23)
+    const leapDay = calculateWeekday('2024/02/29')
+    if (!leapDay) throw new Error('2024/02/29')
+    const leapPairs = pairsOf(leapDay, true)
+    expect(leapPairs.map((p) => p.input)).toEqual(['402', '23', '29'])
+    expect(leapPairs.reduce((sum, p) => sum + p.code, 0) % 7).toBe(
+      leapDay.weekdayIndex
+    )
     expect(pairsOf(result, false).map((p) => p.label)).toEqual([
       '年頭',
       '年足',

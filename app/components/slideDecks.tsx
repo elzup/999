@@ -233,7 +233,7 @@ export function yearCodeDeck(): SlideDeck {
   }
 }
 
-/** YMコード (101〜412 → 0〜6)。年コードのスライドと同じ形。閏の −1 は入れない (表と同じ) */
+/** YMコード (101〜412 → 0〜6)。年コードのスライドと同じ形。1・2 月は前の年で引く前提の値 (表と同じ) */
 export function ymCodeDeck(): SlideDeck {
   return {
     id: 'ymcode',

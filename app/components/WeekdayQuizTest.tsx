@@ -13,7 +13,7 @@ import type { QuizSummary } from './ChoiceQuiz'
 import ChoiceListQuiz, { singlePart, type ListQuestion } from './ChoiceListQuiz'
 import type { TestFeatureAction } from './TestFeatureList'
 import { WeekdayExplanation } from './WeekdayCalcTab'
-import { residueOf } from '../lib/ymCode'
+import { ymWeekdayOf } from '../lib/ymCode'
 
 /**
  * whole: 日付 → 曜日 を 1 つ選ぶ
@@ -77,13 +77,13 @@ function toQuestion(mode: WeekdayTestMode, q: WeekdayQuestion): ListQuestion {
     codes.year
   )
   if (mode === 'partsYm') {
-    // YM の番号 = 年頭を 4 で割った余り (0 は 4) × 100 + 月。コードは 年頭 + 月 (閏年の 1・2 月は −1 込み)
-    const ym = residueOf(Math.floor(r.year / 100)) * 100 + r.month
+    // 1・2 月は前の年として YM と年足を引く (閏の判定が要らない)
+    const w = ymWeekdayOf(r.year, r.month, r.day)
     return {
       prompt: q.date,
       parts: [
-        part(`YM\n${ym}`, (codes.century + codes.month) % 7),
-        foot,
+        part(`YM\n${w.ymNum}`, w.ymCode),
+        part(`年足\n${String(w.tail).padStart(2, '0')}`, w.tailCode),
         part(`日\n${r.day}`, codes.day),
         weekday,
       ],

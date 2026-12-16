@@ -34,7 +34,10 @@ const myReadAs = (num: string) => (num.length === 4 ? 'date' : undefined)
 /** «M月 × 年頭の一覧» (403 → 3月 × 16/20/24)。番号は全部 3 桁なので番号の辞書だけ */
 const ymHeadOf = (num: string) => {
   const ym = ymCodeOf(num)
-  return ym ? `${ym.month}月 × ${headsOfResidue(ym.residue).join('/')}` : num
+  if (!ym) return num
+  const heads = headsOfResidue(ym.residue).join('/')
+  // 1・2 月は前の年の年頭で引く (2000/1 → 1999 → 19)
+  return `${ym.month}月 × ${heads}${ym.month <= 2 ? ' (前の年)' : ''}`
 }
 const noReadAs = () => undefined
 
@@ -66,6 +69,7 @@ export const YM_CODE_SPEC: WeekCodeSpec = {
   buildTiles: (numbers, _dates, overrides, images) =>
     buildYmTiles(numbers, overrides, images),
   imagesKey: 'ymCodeTab.images',
+  janFebNote: '1・2 月は前の年で引く (閏の判定なし)',
 }
 
 export const MY_MAP_SPEC: WeekMapSpec = {

@@ -8,7 +8,13 @@ import {
   weekdayPartCodes,
   type WeekdayResult,
 } from '../lib/weekday'
-import { residueOf, ymCodeOf, ymNumberOf } from '../lib/ymCode'
+import {
+  residueOf,
+  ymCodeOf,
+  ymNumberOf,
+  ymWeekdayOf,
+  ymYearOf,
+} from '../lib/ymCode'
 import Screen, { DockBar } from './Screen'
 
 function todayString() {
@@ -44,10 +50,6 @@ function pickState(
   return picked === answer ? { kind: 'ok' } : { kind: 'ng', picked }
 }
 
-/** YMコードの番号 (年頭を 4 で割った余り、0 は 4 × 100 + 月) */
-const ymNumOf = (result: WeekdayResult) =>
-  ymNumberOf(residueOf(Math.floor(result.year / 100)), result.month)
-
 type Pair = {
   key: keyof WeekdayPicks
   label: string
@@ -72,17 +74,24 @@ export function pairsOf(result: WeekdayResult, ym: boolean): Pair[] {
     input: String(result.day),
     code: day,
   }
-  // YM (D-0316): 年頭と月を YMコード 1 つにまとめる。閏の −1 は YM の側で引く
+  // YM (D-0316): 年頭と月を YMコード 1 つにまとめる。1・2 月は前の年として読むので閏の判定が要らない
   if (ym) {
+    const w = ymWeekdayOf(result.year, result.month, result.day)
+    const prevNote = result.month <= 2 ? '前の年' : ''
     return [
       {
         key: 'ym',
         label: 'YM',
-        input: String(ymNumOf(result)),
-        code: (century + month) % 7,
-        note: leapNote,
+        input: String(w.ymNum),
+        code: w.ymCode,
+        note: prevNote,
       },
-      yearPair,
+      {
+        ...yearPair,
+        input: String(w.tail).padStart(2, '0'),
+        code: w.tailCode,
+        note: prevNote,
+      },
       dayPair,
     ]
   }
@@ -204,7 +213,7 @@ const CENTURY_ROWS = Object.entries(CENTURY_CODES).map(([base, code]) => ({
   code,
 }))
 
-/** YM の表: その余りの 12 か月 (閏の −1 は入れない。表と同じ) */
+/** YM の表: その余りの 12 か月 (1・2 月は前の年で引いた値。表と同じ) */
 const ymRowsOf = (residue: number) =>
   Array.from({ length: 12 }, (_, i) => ({
     key: String(i + 1),
@@ -222,7 +231,10 @@ export function WeekdayExplanation({
   /** 年頭・月の代わりに YMコードで分ける (分解の YM、D-0316) */
   ym?: boolean
 }) {
-  const residue = residueOf(Math.floor(result.year / 100))
+  // 1・2 月は前の年の年頭で引く (2000/1 → 1999 → 19)
+  const residue = residueOf(
+    Math.floor(ymYearOf(result.year, result.month) / 100)
+  )
   return (
     <div class="weekday-panel">
       <div class="weekday-result-head">
