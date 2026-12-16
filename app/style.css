@@ -2090,7 +2090,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-/* テスト結果の «直近の推移» (RecordTrendChart)。線は 1 本なので凡例なし、色は accent */
+/* テストの «直近の推移» (RecordTrendChart)。線 = 時間 (accent)、棒 = 正答率 (背面に薄く) */
 .trend {
   padding: 8px 16px 4px;
   border-top: 1px solid var(--border);
@@ -2116,9 +2116,6 @@ body {
 }
 .trend-info-tag {
   color: var(--text2);
-}
-.trend-info-score {
-  font-weight: bold;
 }
 .trend-svg {
   display: block;
@@ -2158,6 +2155,57 @@ body {
 .trend-hit {
   fill: transparent;
   cursor: pointer;
+}
+/* 正答率は棒で背面に薄く。線 (時間) を主に読ませる */
+.trend-bar {
+  fill: var(--text2);
+  opacity: 0.22;
+}
+.trend-bar.is-active {
+  opacity: 0.4;
+}
+.trend-grid text.is-rate {
+  opacity: 0.7;
+}
+.trend-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text2);
+}
+.trend-key::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.trend-key.is-time::before {
+  width: 12px;
+  height: 2px;
+  background: var(--accent);
+}
+.trend-key.is-rate::before {
+  width: 8px;
+  height: 10px;
+  background: var(--text2);
+  opacity: 0.4;
+}
+.trend-info-time {
+  font-weight: bold;
+}
+.trend-info-rate {
+  color: var(--text2);
+}
+.trend-note {
+  font-size: 11px;
+  color: var(--text2);
+}
+/* 記録パネルの グラフ / リスト 切り替え */
+.rec-view-switch {
+  padding: 8px 16px 0;
+}
+.rec-panel .trend {
+  border-top: 0;
 }
 .review-summary {
   display: flex;

@@ -1,4 +1,14 @@
+import { useMemo, useState } from 'preact/hooks'
 import type { Record } from '../data/schema'
+import { buildTrend } from '../lib/recordTrend'
+import RecordTrendChart from './RecordTrendChart'
+import { Segmented } from './Segmented'
+
+const VIEW_OPTIONS = [
+  { id: 'chart', label: 'グラフ' },
+  { id: 'list', label: 'リスト' },
+] as const
+type View = (typeof VIEW_OPTIONS)[number]['id']
 
 type Props = {
   title: string
@@ -9,6 +19,13 @@ type Props = {
 }
 
 function RecordPanel({ title, records, onDelete, onClear, onClose }: Props) {
+  // グラフは 2 回以上 (途中でやめた回を除いて) あるときだけ。無ければリストだけ出す
+  const hasChart = useMemo(
+    () => buildTrend(records).points.length >= 2,
+    [records]
+  )
+  const [view, setView] = useState<View>('chart')
+  const shown = hasChart ? view : 'list'
   return (
     <div
       class="rec-overlay"
@@ -17,7 +34,21 @@ function RecordPanel({ title, records, onDelete, onClear, onClose }: Props) {
       }}
     >
       <div class="rec-panel">
-        <RecordList records={records} onDelete={onDelete} />
+        {hasChart ? (
+          <div class="rec-view-switch">
+            <Segmented
+              ariaLabel="記録の見せ方"
+              options={VIEW_OPTIONS}
+              value={shown}
+              onChange={setView}
+            />
+          </div>
+        ) : null}
+        {shown === 'chart' ? (
+          <RecordTrendChart records={records} latestLabel="最新" />
+        ) : (
+          <RecordList records={records} onDelete={onDelete} />
+        )}
         {/* 閉じる・全削除はシートの最下段 (親指側) */}
         <div class="rec-panel-header">
           <h3>
