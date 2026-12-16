@@ -219,7 +219,8 @@ export function useWeekdayQuizTest(
               <WeekdayExplanation
                 result={source.result}
                 picks={picks}
-                ym={mode === 'partsYm'}
+                // 分解は答えた形で開く。全体 (曜日だけ) は端末に残した分け方
+                ym={mode === 'whole' ? undefined : mode === 'partsYm'}
               />
             )
           }}

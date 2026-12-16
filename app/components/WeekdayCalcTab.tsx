@@ -16,6 +16,7 @@ import {
   ymYearOf,
 } from '../lib/ymCode'
 import Screen, { DockBar } from './Screen'
+import { Segmented } from './Segmented'
 
 function todayString() {
   const now = new Date()
@@ -220,17 +221,45 @@ const ymRowsOf = (residue: number) =>
     code: ymCodeOf(String(ymNumberOf(residue, i + 1)))?.code ?? 0,
   }))
 
+// 解説の分け方 (YM / 年頭・月)。解説を開くたびに戻らないよう端末に残す
+const NOTATION_KEY = 'weekday.explainNotation'
+// テスト一覧の «分解の答え» (WeekdayTab)。解説でまだ選んでいなければ、これに合わせる
+const PARTS_KEY = 'weekdayTest.parts'
+const NOTATION_OPTIONS = [
+  { id: 'ym', label: 'YM' },
+  { id: 'hm', label: '年頭・月' },
+] as const
+type Notation = (typeof NOTATION_OPTIONS)[number]['id']
+
+/** 既定は YM (D-0316)。«年頭・月» を選んだ端末はそれ */
+function storedNotation(): Notation {
+  const explain = localStorage.getItem(NOTATION_KEY)
+  if (explain === 'ym' || explain === 'hm') return explain
+  return localStorage.getItem(PARTS_KEY) === '' ? 'hm' : 'ym'
+}
+
 export function WeekdayExplanation({
   result,
   picks,
-  ym = false,
+  ym: forcedYm,
 }: {
   result: WeekdayResult
   /** テストの解説: 自分の選んだ値。渡すとコードごとに正誤を出す */
   picks?: WeekdayPicks
-  /** 年頭・月の代わりに YMコードで分ける (分解の YM、D-0316) */
+  /**
+   * 開いたときの分け方。分解のテストは答えた形 (true = YM) で開く。
+   * 省略すると端末に残した分け方。どちらでも解説の中で切り替えられる
+   */
   ym?: boolean
 }) {
+  const [notation, setNotation] = useState<Notation>(() =>
+    forcedYm === undefined ? storedNotation() : forcedYm ? 'ym' : 'hm'
+  )
+  const change = (next: Notation) => {
+    setNotation(next)
+    localStorage.setItem(NOTATION_KEY, next)
+  }
+  const ym = notation === 'ym'
   // 1・2 月は前の年の年頭で引く (2000/1 → 1999 → 19)
   const residue = residueOf(
     Math.floor(ymYearOf(result.year, result.month) / 100)
@@ -241,6 +270,12 @@ export function WeekdayExplanation({
         <div class="weekday-date">{result.input}</div>
         <div class="weekday-answer">{result.weekdayJa}曜日</div>
       </div>
+      <Segmented
+        ariaLabel="解説の分け方"
+        options={NOTATION_OPTIONS}
+        value={notation}
+        onChange={change}
+      />
       <WeekdayPairs result={result} picks={picks} ym={ym} />
       {ym ? (
         <CodeTable
