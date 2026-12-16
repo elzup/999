@@ -135,6 +135,46 @@ describe('syncNumber: 語の ID の引き継ぎ', () => {
     )
     expect(b.symbol.rep.picks).toEqual([{ wordId: a.symbol.wordIds[0] }])
   })
+
+  it('かなが空の代表は、表から読み直して語を足しても語を指したまま', () => {
+    const issue = counter()
+    const a = syncNumber({
+      nextDoc: doc(
+        { wh1: slot('仁菜', 'にな'), wh2: slot('ブウ(魔神)') },
+        {
+          rep: {
+            picks: [
+              { k: 'にな', w: '仁菜' },
+              { k: '', w: 'ブウ(魔神)' },
+            ],
+            confirmed: true,
+          },
+        }
+      ),
+      issue,
+    })
+    // 表に書くと空のかなは欄ごと落ちる
+    const stored = {
+      ...a.symbol,
+      links: a.symbol.links.map(({ kana, ...l }) =>
+        kana ? { ...l, kana } : l
+      ),
+    }
+    const wordsById = Object.fromEntries(a.upsertWords.map((w) => [w.id, w]))
+    const read = toNumberDoc(stored, wordsById)
+    expect(read.rep.picks[1]).toEqual({ k: '', w: 'ブウ(魔神)' })
+    const b = syncNumber({
+      prevSymbol: stored,
+      prevWords: a.upsertWords,
+      sharedIds: new Set(),
+      nextDoc: {
+        ...read,
+        slots: { ...read.slots, wh3: slot('新語', 'しんご') },
+      },
+      issue,
+    })
+    expect(b.symbol.rep.picks).toEqual(a.symbol.rep.picks)
+  })
 })
 
 // 性質: 何を何回保存しても、新しい形は整合し、旧の形に戻すと保存したものと同じ (C7)

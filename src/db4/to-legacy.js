@@ -26,7 +26,9 @@ function refOf(items, wordId, wordsById) {
           wordsById
         ) ?? item.notation)
       : item.notation
-  return { ...(item.kana !== undefined ? { k: item.kana } : {}), w }
+  // かなが空の語は表に書くと欄ごと落ちる (undefined)。枠の kana と同じく '' で返す。
+  // {w} だけで返すと、次の保存で枠 (kana '') と照合できず、代表が語に戻らない (027 で保存が止まった)
+  return { k: item.kana ?? '', w }
 }
 
 /**
