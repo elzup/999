@@ -529,7 +529,7 @@ export default function NumberDetailTab({
 
   const dock = (
     <div class="nd-dock">
-      {/* 編集欄の間に差し込むと出るたびに行がずれるので、dock の真上に重ねて出す */}
+      {/* 編集欄の間に差し込むと出るたびに行がずれるので、画面の上端に重ねて出す (dock の真上は代表ボタンに被る) */}
       <p
         class={
           'nd-status' +

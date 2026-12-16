@@ -5813,18 +5813,16 @@ button.activate-link {
   line-height: 1;
 }
 /* 流れの外に重ねる。出るたびに編集欄が上下に動かないように。
-   下端に出すのは、下のカードで評価を押したときも目に入る位置だから */
-/* 番号詳細の dock。通知をその真上に重ねるための基準 */
+   画面の上端に出す: dock の真上だと一番手前のカードの代表ボタンに被って押せなかった */
 .nd-dock {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .nd-status {
-  position: absolute;
-  /* dock の上端 (padding 8px の外) から少し浮かせる */
-  bottom: calc(100% + 16px);
+  position: fixed;
+  /* .revalidating-note (top 8px) と重ならない高さ */
+  top: calc(env(safe-area-inset-top) + 32px);
   left: 50%;
   z-index: 60;
   max-width: calc(100% - 32px);
