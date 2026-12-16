@@ -1,3 +1,4 @@
+import type { TestViewProps } from './SlideTestGroup'
 import { useState, useCallback } from 'preact/hooks'
 import TestFeatureList from './TestFeatureList'
 import Screen, { DockBar, DockRow } from './Screen'
@@ -81,7 +82,8 @@ function buildKukuQuestions(tier: TierKey): ChoiceQuestion[] {
 
 type QuizRun = { questions: ChoiceQuestion[]; id: number; ab?: string }
 
-function KukuTab() {
+// 表示の切り替え (一覧 / 歌詞 / AB別) と名前がぶつかるので、本体 / テストは part と呼ぶ
+function KukuTab({ view: part = 'main', slide }: TestViewProps) {
   const [tier, setTier] = useState<TierKey>('easy')
   const [view, setView] = useState<'list' | 'lyrics' | 'ab'>('list')
   const [run, setRun] = useState<QuizRun | null>(null)
@@ -258,36 +260,42 @@ function KukuTab() {
           onChange={setTier}
         />
       </DockRow>
-      <DockRow>
-        <Segmented
-          ariaLabel="表示"
-          options={[
-            { id: 'list', label: '一覧' },
-            { id: 'lyrics', label: '歌詞' },
-            { id: 'ab', label: 'AB別' },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      </DockRow>
-      <TestFeatureList
-        features={[
-          {
-            id: 'kuku-choice',
-            title: `読みテスト（${active.label}）`,
-            inputMethod: 'choice',
-            onStart: startQuiz,
-            hasRecords: rec.records.length > 0,
-            onShowRecords: () => setShowRecords(true),
-          },
-        ]}
-      />
+      {part === 'main' ? (
+        <DockRow>
+          <Segmented
+            ariaLabel="表示"
+            options={[
+              { id: 'list', label: '一覧' },
+              { id: 'lyrics', label: '歌詞' },
+              { id: 'ab', label: 'AB別' },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        </DockRow>
+      ) : (
+        <>
+          <TestFeatureList
+            features={[
+              {
+                id: 'kuku-choice',
+                title: `読みテスト（${active.label}）`,
+                inputMethod: 'choice',
+                onStart: startQuiz,
+                hasRecords: rec.records.length > 0,
+                onShowRecords: () => setShowRecords(true),
+              },
+            ]}
+          />
+          {slide}
+        </>
+      )}
     </>
   )
 
   return (
     <>
-      <Screen main={main} dock={dock} />
+      <Screen main={part === 'test' ? null : main} dock={dock} />
       {showRecords ? (
         <RecordPanel
           title="九九 読みテスト"

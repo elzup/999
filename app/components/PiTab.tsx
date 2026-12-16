@@ -1,4 +1,5 @@
 import { h } from 'preact'
+import type { TestViewProps } from './SlideTestGroup'
 import { useState, useCallback, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import type { Record } from '../data/schema'
@@ -19,7 +20,7 @@ import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 
-type Props = {
+type Props = TestViewProps & {
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
@@ -359,7 +360,7 @@ function PiViewGroups({
 }
 
 // bookmarks / onToggleBm は NumDetailPanel が NumberContext から取るので使わない
-function PiTab({ numbers }: Props) {
+function PiTab({ numbers, view = 'main', slide }: Props) {
   const { selected, select: setSelected } = useSelection<number>()
   const [mode, setMode] = useState<Mode>('view')
   const [checkPos, setCheckPos] = useState(1)
@@ -672,7 +673,7 @@ function PiTab({ numbers }: Props) {
         digits={digits}
         chunkCount={chunkCount}
       />
-    ) : (
+    ) : view === 'test' ? null : (
       <PiViewGroups
         selected={selected}
         onSelect={setSelected}
@@ -682,7 +683,7 @@ function PiTab({ numbers }: Props) {
 
   // 2 組 (= 2 枚) をまとめて出す
   const panel =
-    mode === 'view' && selectedPair ? (
+    mode === 'view' && view === 'main' && selectedPair ? (
       <DetailSheet
         stacked
         stackVisible={2}
@@ -733,35 +734,38 @@ function PiTab({ numbers }: Props) {
           onBack={choiceBack}
           backDisabled={choiceAnswers.length === 0}
         />
-      ) : (
-        <TestFeatureList
-          features={[
-            {
-              id: 'pi-check',
-              title: 'テスト',
-              inputMethod: 'number',
-              onStart: startCheck,
-              hasRecords: records.length > 0,
-              onShowRecords: () => openRecords('check'),
-            },
-            {
-              id: 'pi-choice',
-              title: '4択',
-              inputMethod: 'choice',
-              onStart: () => startChoice('full'),
-              hasRecords: choiceRecords.length > 0,
-              onShowRecords: () => openRecords('choice'),
-            },
-            {
-              id: 'pi-masked',
-              title: '虫食い',
-              inputMethod: 'choice',
-              onStart: () => startChoice('masked'),
-              hasRecords: maskedRecords.length > 0,
-              onShowRecords: () => openRecords('masked'),
-            },
-          ]}
-        />
+      ) : view === 'main' ? null : (
+        <>
+          <TestFeatureList
+            features={[
+              {
+                id: 'pi-check',
+                title: 'テスト',
+                inputMethod: 'number',
+                onStart: startCheck,
+                hasRecords: records.length > 0,
+                onShowRecords: () => openRecords('check'),
+              },
+              {
+                id: 'pi-choice',
+                title: '4択',
+                inputMethod: 'choice',
+                onStart: () => startChoice('full'),
+                hasRecords: choiceRecords.length > 0,
+                onShowRecords: () => openRecords('choice'),
+              },
+              {
+                id: 'pi-masked',
+                title: '虫食い',
+                inputMethod: 'choice',
+                onStart: () => startChoice('masked'),
+                hasRecords: maskedRecords.length > 0,
+                onShowRecords: () => openRecords('masked'),
+              },
+            ]}
+          />
+          {slide}
+        </>
       )}
     </>
   )

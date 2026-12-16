@@ -1,4 +1,5 @@
 import { h } from 'preact'
+import type { TestViewProps } from './SlideTestGroup'
 import { useState, useMemo, useCallback, useEffect, useRef } from 'preact/hooks'
 import type { CardEntry, CardStats, CardTrainSettings } from '../data/schema'
 import type { Record as TestRecord } from '../data/schema'
@@ -22,11 +23,12 @@ import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import type { ReviewItem } from './ReviewPanel'
 import { vibrate } from '../lib/haptics'
 import TestFeatureList from './TestFeatureList'
+import { Segmented } from './Segmented'
 import Screen, { DockBar, DockRow, QuitButton } from './Screen'
 import { useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 
-type Props = {
+type Props = TestViewProps & {
   cards: CardEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
@@ -40,6 +42,17 @@ const SUIT_NAME: Record<string, string> = {
 }
 
 type Mode = 'view' | 'check' | 'train'
+
+const GROUP_SIZE_OPTIONS = [
+  { id: '2', label: '2枚' },
+  { id: '3', label: '3枚' },
+  { id: '4', label: '4枚' },
+] as const
+type GroupSizeId = (typeof GROUP_SIZE_OPTIONS)[number]['id']
+const DIRECTION_OPTIONS = [
+  { id: 'right', label: '右から' },
+  { id: 'left', label: '左から' },
+] as const
 
 type TrainDirection = CardTrainSettings['direction']
 
@@ -83,7 +96,13 @@ function pickCardValue(c: CardEntry): { value: string; label: string } | null {
 
 const SUITS = ['S', 'H', 'C', 'D'] as const
 
-function CardTab({ cards, bookmarks, onToggleBm }: Props) {
+function CardTab({
+  cards,
+  bookmarks,
+  onToggleBm,
+  view = 'main',
+  slide,
+}: Props) {
   // 前へ / 次へ はグリッドの並び (スートごと) で送る
   const order = useMemo(
     () =>
@@ -663,94 +682,86 @@ function CardTab({ cards, bookmarks, onToggleBm }: Props) {
           ) : null
         }
       />
-      <DockRow>
-        <span class="dock-row-label">枚数</span>
-        {[2, 3, 4].map((size) => (
-          <button
-            key={size}
-            class={
-              'd2-mode-btn' +
-              (trainSettings.groupSize === size ? ' active' : '')
-            }
-            onClick={() =>
-              updateTrainSettings({
-                groupSize: size as CardTrainSettings['groupSize'],
-              })
-            }
-          >
-            {size}枚
-          </button>
-        ))}
-      </DockRow>
-      <DockRow>
-        <span class="dock-row-label">送り</span>
-        <button
-          class={
-            'd2-mode-btn' +
-            (trainSettings.direction === 'right' ? ' active' : '')
-          }
-          onClick={() => updateTrainSettings({ direction: 'right' })}
-        >
-          右から
-        </button>
-        <button
-          class={
-            'd2-mode-btn' +
-            (trainSettings.direction === 'left' ? ' active' : '')
-          }
-          onClick={() => updateTrainSettings({ direction: 'left' })}
-        >
-          左から
-        </button>
-      </DockRow>
-      {/* 記録は 2 つのテストで 1 本の履歴を共有しているので、どちらの «記録» からも
+      {/* テストは数字タブと同じくテストサブタブにだけ出す */}
+      {view === 'test' ? (
+        <>
+          <DockRow>
+            <span class="dock-row-label">枚数</span>
+            <Segmented
+              ariaLabel="連想テストの枚数"
+              options={GROUP_SIZE_OPTIONS}
+              value={String(trainSettings.groupSize) as GroupSizeId}
+              onChange={(id) =>
+                updateTrainSettings({
+                  groupSize: Number(id) as CardTrainSettings['groupSize'],
+                })
+              }
+            />
+          </DockRow>
+          <DockRow>
+            <span class="dock-row-label">送り</span>
+            <Segmented
+              ariaLabel="連想テストの送り"
+              options={DIRECTION_OPTIONS}
+              value={trainSettings.direction}
+              onChange={(direction) => updateTrainSettings({ direction })}
+            />
+          </DockRow>
+          {/* 記録は 2 つのテストで 1 本の履歴を共有しているので、どちらの «記録» からも
           同じパネルを開く */}
-      <TestFeatureList
-        features={[
-          {
-            id: 'card-train',
-            title: '連想テスト',
-            inputMethod: 'advance',
-            onStart: startTrain,
-            hasRecords: records.some((r) => r.mode === 'train'),
-            onShowRecords: () => setShowRecords(true),
-          },
-          {
-            id: 'card-choice',
-            title: '選択テスト',
-            inputMethod: 'choice',
-            onStart: startCheck,
-            hasRecords: records.some((r) => r.mode !== 'train'),
-            onShowRecords: () => setShowRecords(true),
-          },
-        ]}
-      />
+          <TestFeatureList
+            features={[
+              {
+                id: 'card-train',
+                title: '連想テスト',
+                inputMethod: 'advance',
+                onStart: startTrain,
+                hasRecords: records.some((r) => r.mode === 'train'),
+                onShowRecords: () => setShowRecords(true),
+              },
+              {
+                id: 'card-choice',
+                title: '選択テスト',
+                inputMethod: 'choice',
+                onStart: startCheck,
+                hasRecords: records.some((r) => r.mode !== 'train'),
+                onShowRecords: () => setShowRecords(true),
+              },
+            ]}
+          />
+          {slide}
 
-      {showRecords ? (
-        <RecordPanel
-          title="カード"
-          records={records}
-          onDelete={deleteRecord}
-          onClear={clearRecords}
-          onClose={() => setShowRecords(false)}
-        />
-      ) : null}
+          {showRecords ? (
+            <RecordPanel
+              title="カード"
+              records={records}
+              onDelete={deleteRecord}
+              onClear={clearRecords}
+              onClose={() => setShowRecords(false)}
+            />
+          ) : null}
 
-      {reviewItems ? (
-        <ReviewPanel
-          title="カード"
-          history={records}
-          score={reviewMeta.score}
-          total={reviewMeta.total}
-          time={reviewMeta.time}
-          items={reviewItems}
-          onClose={() => setReviewItems(null)}
-        />
+          {reviewItems ? (
+            <ReviewPanel
+              title="カード"
+              history={records}
+              score={reviewMeta.score}
+              total={reviewMeta.total}
+              time={reviewMeta.time}
+              items={reviewItems}
+              onClose={() => setReviewItems(null)}
+            />
+          ) : null}
+        </>
       ) : null}
     </>
   )
 
-  return <Screen main={main} panel={panel} dock={dock} />
+  return view === 'test' ? (
+    <Screen main={null} dock={dock} />
+  ) : (
+    <Screen main={main} panel={panel} dock={dock} />
+  )
 }
 
 export default CardTab

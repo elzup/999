@@ -364,6 +364,15 @@ export function App() {
                   deck={slideDecks.card}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
+                  test={(slide) => (
+                    <CardTab
+                      view="test"
+                      slide={slide}
+                      cards={data.cards}
+                      bookmarks={bookmarks}
+                      onToggleBm={toggleBm}
+                    />
+                  )}
                 >
                   <CardTab
                     cards={data.cards}
@@ -379,6 +388,15 @@ export function App() {
                   deck={slideDecks.pi}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
+                  test={(slide) => (
+                    <PiTab
+                      view="test"
+                      slide={slide}
+                      numbers={data.numbers}
+                      bookmarks={bookmarks}
+                      onToggleBm={toggleBm}
+                    />
+                  )}
                 >
                   <PiTab
                     numbers={data.numbers}
@@ -392,6 +410,15 @@ export function App() {
                   group="year"
                   mainLabel="年号"
                   deck={slideDecks.year}
+                  test={(slide) => (
+                    <YearTab
+                      view="test"
+                      slide={slide}
+                      numbers={data.numbers}
+                      bookmarks={bookmarks}
+                      onToggleBm={toggleBm}
+                    />
+                  )}
                 >
                   <YearTab
                     numbers={data.numbers}
@@ -413,6 +440,7 @@ export function App() {
                   group="kuku"
                   mainLabel="九九"
                   deck={slideDecks.kuku}
+                  test={(slide) => <KukuTab view="test" slide={slide} />}
                 >
                   <KukuTab />
                 </SlideTestGroup>

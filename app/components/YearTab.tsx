@@ -1,4 +1,5 @@
 import { h } from 'preact'
+import type { TestViewProps } from './SlideTestGroup'
 import { useState, useCallback, useMemo, useEffect, useRef } from 'preact/hooks'
 import type { NumberEntry, YearItem } from '../data/schema'
 import type { Record } from '../data/schema'
@@ -53,7 +54,7 @@ import type { ReviewItem } from './ReviewPanel'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 
-type Props = {
+type Props = TestViewProps & {
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
@@ -202,7 +203,7 @@ function YearViewRow({
 const yearLabel = (item: YearItem) => `${item.year} ${item.event}`
 
 // bookmarks / onToggleBm は NumDetailPanel が NumberContext から取るので使わない
-function YearTab({ numbers }: Props) {
+function YearTab({ numbers, view = 'main', slide }: Props) {
   const { selected, select: setSelected } = useSelection<number>()
   const [mode, setMode] = useState<Mode>('view')
   const [eraFilter, setEraFilter] = useState<EraId>('all')
@@ -453,7 +454,7 @@ function YearTab({ numbers }: Props) {
 
   // 年号 1 件 = 番号カード 1 枚 (全体と同じ形)
   const panel =
-    mode === 'view' && selectedNums ? (
+    mode === 'view' && view === 'main' && selectedNums ? (
       <DetailSheet nav={nav} onClose={() => setSelected(null)}>
         {selectedNums.map((d) => (
           <NumDetailPanel key={d.num} d={d} />
@@ -546,24 +547,35 @@ function YearTab({ numbers }: Props) {
       {/* 10 区分を 1 段に詰めると押せない幅になるので 5 個ずつ 2 段 */}
       <DockRow>{ERAS.slice(0, 5).map(eraButton)}</DockRow>
       <DockRow>{ERAS.slice(5).map(eraButton)}</DockRow>
-      <TestFeatureList
-        features={[
-          {
-            id: 'year-check',
-            title: 'XYZ 3桁テスト',
-            inputMethod: 'number',
-            onStart: () => startCheck(eraFilter),
-            hasRecords: records.length > 0,
-            onShowRecords: () => setShowRecords(true),
-          },
-        ]}
-      />
+      {/* 時代の絞り込みは本体では一覧、テストでは出題の範囲。テストは数字タブと同じくテストサブタブにだけ */}
+      {view === 'test' ? (
+        <>
+          <TestFeatureList
+            features={[
+              {
+                id: 'year-check',
+                title: 'XYZ 3桁テスト',
+                inputMethod: 'number',
+                onStart: () => startCheck(eraFilter),
+                hasRecords: records.length > 0,
+                onShowRecords: () => setShowRecords(true),
+              },
+            ]}
+          />
+          {slide}
+        </>
+      ) : null}
     </>
   )
 
   return (
     <>
-      <Screen isTest={isTest} main={main} panel={panel} dock={dock} />
+      <Screen
+        isTest={isTest}
+        main={view === 'test' && !isTest ? null : main}
+        panel={panel}
+        dock={dock}
+      />
       {showRecords ? (
         <RecordPanel
           title="年号"
