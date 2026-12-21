@@ -1,11 +1,14 @@
 import type { TestViewProps } from './SlideTestGroup'
-import { useState, useCallback } from 'preact/hooks'
+import { useState, useCallback, useMemo } from 'preact/hooks'
+import type { NumberEntry } from '../data/schema'
 import TestFeatureList from './TestFeatureList'
 import Screen, { DockBar, DockRow } from './Screen'
 import { Segmented } from './Segmented'
 import ChoiceQuiz, { type ChoiceQuestion, type QuizSummary } from './ChoiceQuiz'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
+import DetailSheet from './DetailSheet'
+import NumDetailPanel from './NumDetailPanel'
 import { useQuizRecords } from '../lib/useQuizRecords'
 import {
   buildQuiz,
@@ -13,13 +16,31 @@ import {
   shuffle,
   makeRng,
   getKukuItems,
+  exprLeft,
   type KukuItem,
 } from '../lib/kukuQuiz'
+import {
+  bakedLower,
+  kukuHundreds,
+  kukuParts,
+  kukuRepOf,
+  type KukuRep,
+} from '../lib/kukuRep'
+import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { useImageOverrides } from '../lib/imagePicker'
+import { useSelection } from '../lib/useSelection'
+import { nameOf } from '../lib/numberDetail'
+import { wordImage } from '../lib/wordImage'
 import { loadKukuAbScores, saveKukuAbScores } from '../data/storage'
 
 const RECORDS_KEY = 'kuku999'
 
 const QUIZ_LEN = 10
+
+// 行の右の絵の表示幅 (style.css の .kuku-thumb と同じ)
+const THUMB_PX = 44
+// テスト面は一覧を描かないので代表を読まない (useHundredsRepSlots は同じ配列を渡し続ける必要がある)
+const NO_HUNDREDS: readonly number[] = []
 
 // ABxC の AB (先頭の2桁) を取り出す。AB ごとの練習/スコアに使う。
 const abOf = (it: KukuItem) => it.expr.split('x')[0]
@@ -82,17 +103,124 @@ function buildKukuQuestions(tier: TierKey): ChoiceQuestion[] {
 
 type QuizRun = { questions: ChoiceQuestion[]; id: number; ab?: string }
 
+type View = 'list' | 'lyrics' | 'ab'
+
+/** 式は大きく、× と = は薄く (C-3 で «数式はもっと大きく») */
+function KukuExpr({ item }: { item: KukuItem }) {
+  const { ab, c, prod } = kukuParts(item)
+  return (
+    <span class="kuku-expr">
+      {ab}
+      <i>×</i>
+      {c}
+      <i>=</i>
+      {prod}
+    </span>
+  )
+}
+
+/** 上の句 (左辺の読み) + 下の句 (積の読み。代表から読んだもの) */
+function KukuYomi({ item, lower }: { item: KukuItem; lower: string }) {
+  return (
+    <span class="kuku-yomi">
+      {item.prob}
+      <span class="kuku-lower">{lower}</span>
+    </span>
+  )
+}
+
+/** 一覧の 1 行 (C-3): 式と読み、右に積の番号の代表の語と絵 */
+function KukuRow({
+  item,
+  rep,
+  selected,
+  onToggle,
+}: {
+  item: KukuItem
+  rep: KukuRep | undefined
+  selected: boolean
+  onToggle: (expr: string) => void
+}) {
+  return (
+    <div
+      class={'kuku-row' + (selected ? ' selected' : '')}
+      onClick={() => onToggle(item.expr)}
+    >
+      <div class="kuku-row-main">
+        <KukuExpr item={item} />
+        <KukuYomi item={item} lower={rep?.lower ?? bakedLower(item)} />
+      </div>
+      <div class="kuku-row-rep">
+        <span class="kuku-rep-word">{nameOf(rep?.word) || '—'}</span>
+        {rep?.isDrift ? (
+          <span class="kuku-drift">⚠ 歌詞 {rep.baked}</span>
+        ) : null}
+      </div>
+      {rep?.img ? (
+        <img
+          class="kuku-thumb"
+          loading="lazy"
+          {...wordImage(rep.img, THUMB_PX, rep.word)}
+          alt=""
+        />
+      ) : (
+        <span class="kuku-thumb is-empty" />
+      )}
+    </div>
+  )
+}
+
+type Props = TestViewProps & {
+  numbers: NumberEntry[]
+  bookmarks: Set<string>
+  onToggleBm: (key: string) => void
+}
+
 // 表示の切り替え (一覧 / 歌詞 / AB別) と名前がぶつかるので、本体 / テストは part と呼ぶ
-function KukuTab({ view: part = 'main', slide }: TestViewProps) {
+function KukuTab({
+  view: part = 'main',
+  slide,
+  numbers,
+  bookmarks,
+  onToggleBm,
+}: Props) {
   const [tier, setTier] = useState<TierKey>('easy')
-  const [view, setView] = useState<'list' | 'lyrics' | 'ab'>('list')
+  const [view, setView] = useState<View>('list')
   const [run, setRun] = useState<QuizRun | null>(null)
   const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [showRecords, setShowRecords] = useState(false)
   const [abScores, setAbScores] = useState(loadKukuAbScores)
   const rec = useQuizRecords(RECORDS_KEY)
-  const items = getKukuItems().filter((it) => it.tier === tier)
+  const items = useMemo(
+    () => getKukuItems().filter((it) => it.tier === tier),
+    [tier]
+  )
   const active = TIERS.find((t) => t.key === tier)!
+
+  // 下の句と絵は積の番号の代表から読む (D-0318)。代表は百の位ごとに Firestore から読む
+  const hundreds = useMemo(() => kukuHundreds(getKukuItems()), [])
+  const { slots } = useHundredsRepSlots(
+    part === 'test' ? NO_HUNDREDS : hundreds,
+    numbers
+  )
+  const images = useImageOverrides()
+  const reps = useMemo(() => {
+    const byNum = new Map(numbers.map((e) => [e.num, e]))
+    return new Map(
+      items.map((it) => [it.expr, kukuRepOf(it, byNum, slots, images)])
+    )
+  }, [items, numbers, slots, images])
+
+  const order = useMemo(() => items.map((it) => it.expr), [items])
+  const { selected, toggle, clear, nav } = useSelection<string>(order, exprLeft)
+  const changeTier = (next: TierKey) => {
+    setTier(next)
+    clear()
+  }
+  const changeView = (next: View) => {
+    setView(next)
+    clear()
+  }
 
   const startQuiz = useCallback(() => {
     setSummary(null)
@@ -183,10 +311,13 @@ function KukuTab({ view: part = 'main', slide }: TestViewProps) {
               <span class="kuku-group-n">{g.rows.length}</span>
             </div>
             {g.rows.map((r) => (
-              <div key={r.expr} class="kuku-row">
-                <span class="kuku-expr">{r.expr}</span>
-                <span class="kuku-yomi">{r.yomi}</span>
-              </div>
+              <KukuRow
+                key={r.expr}
+                item={r}
+                rep={reps.get(r.expr)}
+                selected={selected === r.expr}
+                onToggle={toggle}
+              />
             ))}
           </div>
         ))}
@@ -257,7 +388,7 @@ function KukuTab({ view: part = 'main', slide }: TestViewProps) {
           ariaLabel="難しさ"
           options={TIERS.map((t) => ({ id: t.key, label: t.label }))}
           value={tier}
-          onChange={setTier}
+          onChange={changeTier}
         />
       </DockRow>
       {part === 'main' ? (
@@ -270,7 +401,7 @@ function KukuTab({ view: part = 'main', slide }: TestViewProps) {
               { id: 'ab', label: 'AB別' },
             ]}
             value={view}
-            onChange={setView}
+            onChange={changeView}
           />
         </DockRow>
       ) : (
@@ -293,9 +424,47 @@ function KukuTab({ view: part = 'main', slide }: TestViewProps) {
     </>
   )
 
+  const selItem =
+    view === 'list' && selected !== null
+      ? (items.find((it) => it.expr === selected) ?? null)
+      : null
+  const selRep = selItem ? reps.get(selItem.expr) : undefined
+  const panel =
+    selItem && selRep ? (
+      <DetailSheet
+        head={{
+          id: <KukuExpr item={selItem} />,
+          sub: (
+            <>
+              <KukuYomi item={selItem} lower={selRep.lower} />
+              {selRep.isDrift ? (
+                <span class="kuku-drift"> ⚠ 歌詞 {selRep.baked}</span>
+              ) : null}
+            </>
+          ),
+        }}
+        nav={nav}
+        onClose={clear}
+      >
+        {selRep.entry ? (
+          <NumDetailPanel
+            d={selRep.entry}
+            bookmarks={bookmarks}
+            onToggleBm={onToggleBm}
+          />
+        ) : (
+          <div class="mymap-empty">{selRep.num} は辞書にまだありません</div>
+        )}
+      </DetailSheet>
+    ) : null
+
   return (
     <>
-      <Screen main={part === 'test' ? null : main} dock={dock} />
+      <Screen
+        main={part === 'test' ? null : main}
+        panel={part === 'test' ? null : panel}
+        dock={dock}
+      />
       {showRecords ? (
         <RecordPanel
           title="九九 読みテスト"

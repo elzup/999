@@ -440,9 +440,21 @@ export function App() {
                   group="kuku"
                   mainLabel="九九"
                   deck={slideDecks.kuku}
-                  test={(slide) => <KukuTab view="test" slide={slide} />}
+                  test={(slide) => (
+                    <KukuTab
+                      view="test"
+                      slide={slide}
+                      numbers={data.numbers}
+                      bookmarks={bookmarks}
+                      onToggleBm={toggleBm}
+                    />
+                  )}
                 >
-                  <KukuTab />
+                  <KukuTab
+                    numbers={data.numbers}
+                    bookmarks={bookmarks}
+                    onToggleBm={toggleBm}
+                  />
                 </SlideTestGroup>
               )}
               {tab === 'gogen' && (

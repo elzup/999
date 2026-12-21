@@ -47,6 +47,8 @@ export type PegFields = {
   slot: Slot | null
   img?: string
   word?: string
+  /** 代表のよみ (記法のまま)。九九の下の句を代表から読むのに使う */
+  kana?: string
 }
 
 /** 曜日のコード表の 1 枚。月 (うるう年の印) とコードを持つ */
@@ -66,7 +68,7 @@ export function pegFieldsOf(
   const slot = resolveSlot(entry, overrides)
   const cand = candidateAt(entry, slot)
   const img = tileImageOf(num, cand, images)
-  return { num, entry, slot, img, word: cand?.word }
+  return { num, entry, slot, img, word: cand?.word, kana: cand?.kana }
 }
 
 /**

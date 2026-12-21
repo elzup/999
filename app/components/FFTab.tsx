@@ -13,6 +13,7 @@ import ReviewPanel from './ReviewPanel'
 import RecordPanel from './RecordPanel'
 import KeypadQuiz, { type KeypadQuestion } from './KeypadQuiz'
 import BinaryTest from './BinaryTest'
+import FfGrid from './FfGrid'
 import {
   BINARY_MEMO_OPTIONS,
   BINARY_ROW_OPTIONS,
@@ -45,33 +46,21 @@ export type FfRun =
       id: number
     }
 
-const TYPE_COLOR: Record<string, string> = {
-  NN: 'var(--green, #34d399)',
-  NC: 'var(--blue, #60a5fa)',
-  CN: 'var(--amber, #fbbf24)',
-  CC: 'var(--pink, #f472b6)',
-}
+const NIBBLE_BITS = 4
 
-function TypeBadge({ type }: { type: string }) {
+/** 8 桁の 0/1 を 1 = 塗った四角で見せる (B-1)。4 桁ごとに隙間 */
+function BitSquares({ bin }: { bin: string }) {
   return (
-    <span
-      style={{
-        fontSize: 10,
-        fontWeight: 700,
-        padding: '1px 6px',
-        borderRadius: 6,
-        color: TYPE_COLOR[type] || 'var(--text2)',
-        border: `1px solid ${TYPE_COLOR[type] || 'var(--line)'}`,
-      }}
-    >
-      {type}
+    <span class="ff-bits" aria-label={bin}>
+      {[...bin].map((bit, i) => (
+        <i
+          key={i}
+          class={(bit === '1' ? 'on' : '') + (i === NIBBLE_BITS ? ' gap' : '')}
+        />
+      ))}
     </span>
   )
 }
-
-const mono = {
-  fontFamily: 'var(--font-mono)',
-} as const
 
 // テストID = FfDir | NibbleKind。各IDごとに記録(履歴/統計)を保存する。
 export type TestId = FfDir | NibbleKind
@@ -274,59 +263,16 @@ function FFTab() {
     onShowRecords: () => setShowRecords(dir),
   }))
 
-  const refMain = (
-    <div class="stack-up" style={{ '--stack-gap': '0px' }}>
-      {getFfRows().map((r) => (
-        <div
-          key={r.hex}
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 10,
-            padding: '5px 2px',
-            borderBottom: '1px solid var(--line, rgba(255,255,255,.08))',
-          }}
-        >
-          <span style={{ ...mono, fontWeight: 700, width: 28 }}>{r.hex}</span>
-          <TypeBadge type={r.type} />
-          <span style={{ ...mono, color: 'var(--text2)', width: 44 }}>
-            {r.exp}
-          </span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            {r.word || '—'}
-            {r.kana && r.kana !== r.word ? (
-              <span style={{ color: 'var(--text2)', fontSize: 12 }}>
-                （{r.kana}）
-              </span>
-            ) : null}
-          </span>
-          <span style={{ fontWeight: 700 }}>{r.read}</span>
-        </div>
-      ))}
-    </div>
-  )
-
   const binMain = (
     <div class="stack-up" style={{ '--stack-gap': '0px' }}>
       {getFfRows().map((r) => (
-        <div
-          key={r.hex}
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 12,
-            padding: '5px 2px',
-            borderBottom: '1px solid var(--line, rgba(255,255,255,.08))',
-          }}
-        >
-          <span style={{ ...mono, fontWeight: 700, width: 28 }}>{r.hex}</span>
-          <span style={{ ...mono, letterSpacing: 1 }}>
-            {r.bin.slice(0, 4)}
-            <span style={{ opacity: 0.4 }}> </span>
-            {r.bin.slice(4)}
+        <div key={r.hex} class="ff-bin-row">
+          <span class="ff-bin-hex">{r.hex}</span>
+          <BitSquares bin={r.bin} />
+          <span class="ff-bin-text">
+            {r.bin.slice(0, NIBBLE_BITS)} {r.bin.slice(NIBBLE_BITS)}
           </span>
-          <span style={{ flex: 1 }} />
-          <span style={{ color: 'var(--text2)' }}>{r.read}</span>
+          <span class="ff-bin-word">{r.word || '—'}</span>
         </div>
       ))}
     </div>
@@ -428,7 +374,7 @@ function FFTab() {
     <SubTabGroup<Sub>
       storageKey={FF_SUB_KEY}
       tabs={[
-        { id: 'ref', label: '確認', render: () => <Screen main={refMain} /> },
+        { id: 'ref', label: '確認', render: () => <FfGrid /> },
         {
           id: 'bin',
           label: 'binary',
