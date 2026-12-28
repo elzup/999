@@ -3,7 +3,6 @@ import type { TestViewProps } from './SlideTestGroup'
 import { useState, useMemo, useCallback, useEffect, useRef } from 'preact/hooks'
 import type { CardEntry, CardStats, CardTrainSettings } from '../data/schema'
 import type { Record as TestRecord } from '../data/schema'
-import { SUIT_LABEL } from '../data/constants'
 import {
   loadCardRecords,
   saveCardRecords,
@@ -12,7 +11,8 @@ import {
   loadCardTrainSettings,
   saveCardTrainSettings,
 } from '../data/storage'
-import { formatCardId, pickCardPrompt, suitColor } from '../data/cards'
+import { formatCardId, pickCardPrompt } from '../data/cards'
+import { CardFace } from './CardFace'
 import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
@@ -32,13 +32,6 @@ type Props = TestViewProps & {
   cards: CardEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
-}
-
-const SUIT_NAME: Record<string, string> = {
-  S: 'スペード',
-  H: 'ハート',
-  C: 'クラブ',
-  D: 'ダイヤ',
 }
 
 type Mode = 'view' | 'check' | 'train'
@@ -299,6 +292,7 @@ function CardTab({
         const card = allItems.find((item) => item.key === r.key)
         return {
           label: card ? formatCardId(card.card) : r.key,
+          face: card ? <CardFace c={card.card} /> : undefined,
           correct: r.correct,
           rightAnswer: card?.value ?? '',
         }
@@ -436,11 +430,8 @@ function CardTab({
             const prompt = pickCardValue(card)
             return (
               <div key={key} class="cm-train-cardwrap">
-                <div
-                  class={'cm-train-card ' + card.suit}
-                  style={{ color: suitColor(card.suit) }}
-                >
-                  {formatCardId(card)}
+                <div class="cm-train-card">
+                  <CardFace c={card} />
                 </div>
                 <div
                   class={'cm-train-answer' + (revealed ? ' shown' : '')}
@@ -541,11 +532,8 @@ function CardTab({
             {lastResult?.correct ? '○ 正解' : '× 不正解'}
           </span>
         </div>
-        <div
-          class={'cm-card-face ' + lastItem.card.suit}
-          style={{ color: suitColor(lastItem.card.suit) }}
-        >
-          {formatCardId(lastItem.card)}
+        <div class="cm-card-face">
+          <CardFace c={lastItem.card} />
         </div>
         <div class="cm-card-order">{lastItem.value}</div>
       </div>
@@ -554,11 +542,8 @@ function CardTab({
         <div class="cm-card-order">
           {checkIdx + 1} / {allItems.length}
         </div>
-        <div
-          class={'cm-card-face ' + currentItem.card.suit}
-          style={{ color: suitColor(currentItem.card.suit) }}
-        >
-          {formatCardId(currentItem.card)}
+        <div class="cm-card-face">
+          <CardFace c={currentItem.card} />
         </div>
       </div>
     ) : null
@@ -631,14 +616,11 @@ function CardTab({
     </DetailSheet>
   ) : null
 
-  // スートの見出しは grid-up が行ごと占有させる。先頭のスペードが下端 (親指側)
+  // 1 スート 13 枚で 1 行。先頭のスペードが下端 (親指側)
   const main = (
-    <div class="card-grid grid-up" style={{ '--cols': 4, '--gap': '6px' }}>
+    <div class="card-grid grid-up" style={{ '--cols': 13, '--gap': '0px' }}>
       {SUITS.map((s) => (
         <>
-          <div class="card-suit-header" key={'h' + s}>
-            {SUIT_LABEL[s]} {SUIT_NAME[s]}
-          </div>
           {cards
             .filter((c) => c.suit === s)
             .map((c) => {

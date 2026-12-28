@@ -1,9 +1,9 @@
+import { CardFace } from './CardFace'
 // 一覧のマス (番号・カード)。全体 / 日付 / ブックマーク / カード で同じものを使う。
 // 以前はブックマークに別のコピーがあり、«語があるか» の判定がずれていた
 // (2〜3 番手だけ語がある番号が、ブックマークでだけ空に見えた)。
 import { h } from 'preact'
 import type { CardEntry, CardStats, NumberEntry } from '../data/schema'
-import { formatCardId } from '../data/cards'
 import { candidatesOf, type Candidate } from '../lib/choice'
 import { nameOf } from '../lib/numberDetail'
 import { wordImage } from '../lib/wordImage'
@@ -57,7 +57,7 @@ export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
       : null
   return (
     <div class={'card-cell' + (selected ? ' selected' : '')} onClick={onSelect}>
-      <div class={'card-id ' + c.suit}>{formatCardId(c)}</div>
+      <CardFace c={c} />
       {stat && stat.attempts > 0 ? (
         <div class="card-stat">
           {stat.wrong > 0 ? (
@@ -165,7 +165,7 @@ export function BmCardCard({
   const names = [c.person, c.object].filter(Boolean)
   return (
     <div class={'bm-card' + (selected ? ' selected' : '')} onClick={onSelect}>
-      <div class={'bm-suit card-id ' + c.suit}>{formatCardId(c)}</div>
+      <CardFace c={c} />
       <div class="bm-words">{names.length ? names.join(' / ') : '語なし'}</div>
     </div>
   )

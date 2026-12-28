@@ -112,3 +112,29 @@ export function timeAxisOf(
     ticks: series.filter((v) => v >= lo && v <= top),
   }
 }
+
+export type Ranked = { record: TestRecord; rank: number; isLatest: boolean }
+
+/**
+ * 過去の上位と今回。問題数が同じ回だけを比べ、正答数が多い順 → タイムが短い順。
+ * records は新しい順 (最初の確認テストが今回)
+ */
+export function rankRecords(records: TestRecord[], top = 5): Ranked[] {
+  const checks = records.filter(isCheck)
+  const latest = checks[0]
+  if (!latest) return []
+  const ranked = checks
+    .filter((r) => r.total === latest.total)
+    .sort((a, b) => b.score - a.score || a.time - b.time)
+    .map((record, i) => ({
+      record,
+      rank: i + 1,
+      isLatest: record === latest,
+    }))
+  return ranked.filter((r) => r.rank <= top || r.isLatest)
+}
+
+export function formatSeconds(seconds: number): string {
+  if (seconds < 60) return `${seconds}秒`
+  return `${Math.floor(seconds / 60)}分${String(seconds % 60).padStart(2, '0')}秒`
+}

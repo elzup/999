@@ -1,5 +1,6 @@
 import type { CardEntry } from '../data/schema'
-import { cardValues, formatCardId, suitColor } from '../data/cards'
+import { cardValues } from '../data/cards'
+import { CardFace } from './CardFace'
 import { useState } from 'preact/hooks'
 import { BookmarkButton } from './Screen'
 import CardEditForm from './CardEditForm'
@@ -28,8 +29,8 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
   return (
     <div class="detail-panel">
       <div class="detail-header">
-        <span class="detail-id" style={{ color: suitColor(c.suit) }}>
-          {formatCardId(c)}
+        <span class="detail-id">
+          <CardFace c={c} />
         </span>
       </div>
       {editing ? <CardEditForm c={c} onDone={() => setEditing(false)} /> : null}

@@ -6,11 +6,15 @@ import DetailSheet from './DetailSheet'
 import { numOfBmKey, useNumberContext } from '../lib/numberContext'
 import { useSelection } from '../lib/useSelection'
 import { Segmented } from './Segmented'
+import RecordRanking from './RecordRanking'
 import RecordTrendChart from './RecordTrendChart'
+import { formatSeconds } from '../lib/recordTrend'
 import type { Record as TestRecord } from '../data/schema'
 
 export type ReviewItem = {
   label: string
+  /** label の代わりに出す表示 (トランプ) */
+  face?: ComponentChildren
   correct: boolean
   userAnswer?: string
   rightAnswer: string
@@ -165,7 +169,7 @@ function ReviewPanel({
     <div key={'o' + i} {...rowProps(item, item.correct ? 'correct' : 'wrong')}>
       {mark(item)}
       <span class="review-no">Q{i + 1}</span>
-      <span class="review-label">{item.label}</span>
+      <span class="review-label">{item.face ?? item.label}</span>
       <span class={'review-ox ' + (item.correct ? 'is-ok' : 'is-ng')}>
         {item.correct ? '○' : '×'}
       </span>
@@ -210,7 +214,9 @@ function ReviewPanel({
                   {wrongItems.map((item, i) => (
                     <div key={'w' + i} {...rowProps(item, 'wrong')}>
                       {mark(item)}
-                      <span class="review-label">{item.label}</span>
+                      <span class="review-label">
+                        {item.face ?? item.label}
+                      </span>
                       <span class="review-user">{item.userAnswer}</span>
                       <span class="review-arrow">&rarr;</span>
                       <span class="review-right">{item.rightAnswer}</span>
@@ -226,7 +232,7 @@ function ReviewPanel({
               {correctItems.map((item, i) => (
                 <div key={'c' + i} {...rowProps(item, 'correct')}>
                   {mark(item)}
-                  <span class="review-label">{item.label}</span>
+                  <span class="review-label">{item.face ?? item.label}</span>
                   <span class="review-right">{item.rightAnswer}</span>
                   {note(item)}
                   {renderStar(item)}
@@ -235,12 +241,13 @@ function ReviewPanel({
             </>
           )}
         </div>
+        {history ? <RecordRanking records={history} /> : null}
         {history ? <RecordTrendChart records={history} /> : null}
         <div class="review-summary">
           <span class="review-score">
             {score}/{total}
           </span>
-          <span class="review-time">{time}秒</span>
+          <span class="review-time">{formatSeconds(time)}</span>
           {wrongTotal > 0 ? (
             <span class="review-wrong-count">{wrongTotal}問ミス</span>
           ) : (

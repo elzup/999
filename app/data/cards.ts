@@ -2,13 +2,6 @@ import type { CardEntry } from './schema'
 import { SUIT_LABEL } from './constants'
 
 /** スートの文字色 (詳細の見出し・テストの出題で共通) */
-export function suitColor(suit: string): string {
-  if (suit === 'H') return '#f87171'
-  if (suit === 'C') return '#4ade80'
-  if (suit === 'D') return '#60a5fa'
-  return '#94a3b8'
-}
-
 export function formatCardId(card: CardEntry): string {
   return `${card.rank}${SUIT_LABEL[card.suit]}`
 }

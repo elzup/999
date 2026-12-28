@@ -3,7 +3,8 @@ import Yomi from './Yomi'
 import type { ComponentChildren } from 'preact'
 import type { CardEntry, NumberEntry } from '../data/schema'
 import { D3_LIST, PI_1000_DIGITS, YEAR_DATA } from '../data/constants'
-import { cardPao, cardValues, formatCardId } from '../data/cards'
+import { cardPao, cardValues } from '../data/cards'
+import { CardFace } from './CardFace'
 import { candidateAt } from '../lib/choice'
 import { ETYMOLOGY_DATA } from '../data/etymology'
 import { getFfRows, isValidFfRow } from '../lib/ffQuiz'
@@ -154,7 +155,11 @@ export function cardDeck(cards: CardEntry[]): SlideDeck {
     title: 'カード → PAO スライド',
     items: cards.map((card) => ({
       id: card.suit + card.rank,
-      prompt: codeFace(formatCardId(card)),
+      prompt: (
+        <div class="slide-num">
+          <CardFace c={card} />
+        </div>
+      ),
       answer: labeledRows(
         cardValues(card).map(([label, value]) => [label, value])
       ),

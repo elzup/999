@@ -874,24 +874,6 @@ body {
   border-color: var(--accent);
   background: var(--accent2);
 }
-.card-cell .card-id {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.02em;
-}
-.card-cell .card-id.S {
-  color: #94a3b8;
-}
-.card-cell .card-id.H {
-  color: #f87171;
-}
-.card-cell .card-id.C {
-  color: #4ade80;
-}
-.card-cell .card-id.D {
-  color: #60a5fa;
-}
 .card-cell {
   position: relative;
 }
@@ -2086,7 +2068,7 @@ body {
   border-radius: 12px 12px 0 0;
   width: 100%;
   max-width: 480px;
-  max-height: 70vh;
+  max-height: 88vh;
   display: flex;
   flex-direction: column;
 }
@@ -2225,8 +2207,10 @@ body {
   font-family: var(--font-mono);
 }
 .review-time {
-  font-size: 13px;
-  color: var(--text2);
+  font-size: 20px;
+  font-weight: bold;
+  color: var(--text);
+  font-family: var(--font-mono);
 }
 .review-wrong-count {
   font-size: 13px;
@@ -7812,23 +7796,6 @@ button.is-failed {
   color: var(--accent);
   line-height: 1;
 }
-.bm-suit {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 48px;
-}
-.bm-suit.S {
-  color: #94a3b8;
-}
-.bm-suit.H {
-  color: #f87171;
-}
-.bm-suit.C {
-  color: #4ade80;
-}
-.bm-suit.D {
-  color: #60a5fa;
-}
 .bm-words {
   font-size: 11px;
   color: var(--text2);
@@ -9548,4 +9515,109 @@ img[data-concept] {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0 4px;
+}
+
+/* トランプ: 実物の左上の印と同じく、数字の下にスート。白地に赤と黒だけ */
+.card-cell {
+  background: #ffffff;
+  border-color: #111111;
+  min-height: 0;
+  padding: 2px 0;
+  border-radius: 0;
+  flex-direction: column;
+}
+.card-cell.selected {
+  background: #ffffff;
+  border-color: #d32020;
+  box-shadow: inset 0 0 0 2px #d32020;
+}
+.card-cell .card-stat {
+  position: static;
+  flex-direction: column;
+  align-items: center;
+  font-size: 8px;
+}
+.card-cell .card-stat-wrong {
+  color: #d32020;
+}
+.card-cell .card-stat-time {
+  color: #111111;
+}
+.bm-card:has(.card-face) {
+  background: #ffffff;
+  border-color: #111111;
+}
+.bm-card:has(.card-face) .bm-words {
+  color: #111111;
+}
+.card-face {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 1.6em;
+  background: #ffffff;
+  color: #111111;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.card-face.H,
+.card-face.D {
+  color: #d32020;
+}
+.suit-mark {
+  display: block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-top: 2px;
+  fill: currentColor;
+}
+.card-cell .card-face {
+  font-size: 18px;
+}
+/* 一覧のマスの外に出る札は、マスと同じ細い縦長の白い札にする */
+.detail-id .card-face,
+.cm-card-face .card-face,
+.cm-train-card .card-face,
+.slide-num .card-face,
+.review-label .card-face,
+.bm-card .card-face {
+  padding: 2px 0;
+  border: 1px solid #111111;
+}
+.bm-card .card-face {
+  align-self: flex-start;
+  font-size: 26px;
+}
+
+/* 結果画面の «過去の上位 + 今回» */
+.rank-table {
+  margin: 0 16px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+.rank-table caption {
+  text-align: left;
+  font-size: 11px;
+  color: var(--text2);
+  padding: 6px 0 2px;
+}
+.rank-table td {
+  padding: 2px 6px;
+}
+.rank-table .rank-time {
+  font-size: 17px;
+  font-weight: bold;
+  text-align: right;
+}
+.rank-table .rank-date {
+  color: var(--text2);
+}
+.rank-table tr.is-latest {
+  background: var(--accent2);
+}
+.rank-table tr.is-latest .rank-date {
+  color: var(--accent);
+  font-weight: bold;
 }
