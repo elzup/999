@@ -14,7 +14,7 @@ import {
   clearAppDataCache,
 } from './data/storage'
 import type { AppData, CardEntry } from './data/schema'
-import { CARD_SAVED_EVENT } from './lib/cardApi'
+import { CARD_SAVED_EVENT, overlayEdited } from './lib/cardApi'
 import { TAG_SAVED_EVENT, type TagName } from './lib/tagApi'
 import type { TabId } from './data/constants'
 import { BAR_TAB_LABELS, VALID_TABS } from './data/constants'
@@ -119,7 +119,7 @@ export function App() {
       // 描画前に注入しないと出題側が空データで動いてしまう
       setFfRows((parsed.ff ?? []) as unknown as FfRow[])
       setKukuItems((parsed.kuku ?? []) as unknown as KukuItem[])
-      setData(parsed)
+      setData({ ...parsed, cards: overlayEdited(parsed.cards) })
       hasData = true
     }
 

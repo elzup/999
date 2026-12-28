@@ -11,8 +11,29 @@ import {
 /** App が受け取って配信データのカードを差し替える */
 export const CARD_SAVED_EVENT = 'card:saved'
 
-// この端末で編集したカード。配信データには /db/ops の書き込みが入らないので、読み直して重ねる
+// この端末で編集したカードの欄。配信データには /db/ops の書き込みが入らないので、
+// データを受け取るたびに重ねる (null は中身をまだ読めていない)
 const EDITED_KEY = 'editedCards999'
+
+type Edited = Record<string, CardEntry | null>
+
+function loadEdited(): Edited {
+  try {
+    const saved = JSON.parse(localStorage.getItem(EDITED_KEY) ?? '{}')
+    // 前の版は ID の配列だけを持つ
+    return Array.isArray(saved)
+      ? Object.fromEntries(saved.map((id: string) => [id, null]))
+      : saved
+  } catch {
+    return {}
+  }
+}
+
+const remember = (pegId: string, entry: CardEntry | null) =>
+  localStorage.setItem(
+    EDITED_KEY,
+    JSON.stringify({ ...loadEdited(), [pegId]: entry })
+  )
 
 async function request(path: string, token: string, body?: unknown) {
   const res = await fetch(`/api/db/${path}`, {
@@ -42,17 +63,17 @@ export async function fetchPeg(
 export const cardPegId = (c: Pick<CardEntry, 'suit' | 'rank'>) =>
   `card:${c.suit}${c.rank}`
 
-const publish = (c: CardEntry, items: PegItem[]) =>
-  window.dispatchEvent(
-    new CustomEvent<CardEntry>(CARD_SAVED_EVENT, { detail: toEntry(c, items) })
-  )
+export function overlayEdited(cards: CardEntry[]): CardEntry[] {
+  const edited = loadEdited()
+  return cards.map((c) => ({ ...c, ...edited[cardPegId(c)] }))
+}
 
-const editedIds = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(EDITED_KEY) ?? '[]')
-  } catch {
-    return []
-  }
+function publish(c: CardEntry, items: PegItem[]) {
+  const entry = toEntry(c, items)
+  remember(cardPegId(c), entry)
+  window.dispatchEvent(
+    new CustomEvent<CardEntry>(CARD_SAVED_EVENT, { detail: entry })
+  )
 }
 
 /** 操作を順に送り、読み直した中身を返す。途中で失敗したら例外 (そこまでは保存されている) */
@@ -63,10 +84,8 @@ export async function saveCard(
   draft: CardDraft
 ): Promise<PegItem[]> {
   const pegId = cardPegId(c)
-  localStorage.setItem(
-    EDITED_KEY,
-    JSON.stringify([...new Set([...editedIds(), pegId])])
-  )
+  // 途中で失敗しても次に読み直せるように、先に印を残す
+  if (!(pegId in loadEdited())) remember(pegId, null)
   for (const op of placeOps(pegId, items, draft.rows))
     await request('ops', token, op)
   let next = await fetchPeg(pegId, 'card', token)
@@ -79,10 +98,10 @@ export async function saveCard(
 
 /** この端末で編集したカードだけ読み直して画面に重ねる */
 export async function refreshEditedCards(cards: CardEntry[], token: string) {
-  const edited = new Set(editedIds())
+  const edited = loadEdited()
   await Promise.all(
     cards
-      .filter((c) => edited.has(cardPegId(c)))
+      .filter((c) => cardPegId(c) in edited)
       .map(async (c) => publish(c, await fetchPeg(cardPegId(c), 'card', token)))
   )
 }
