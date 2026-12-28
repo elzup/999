@@ -9558,7 +9558,7 @@ img[data-concept] {
   flex-direction: column;
   min-width: 0;
 }
-/* 1 枚ぶんの段。札は段からはみ出し、次の札が上に重なる */
+/* 1 枚ぶんの段。札は重ねない */
 .card-column .card-cell {
   position: relative;
   display: flex;
@@ -9566,24 +9566,21 @@ img[data-concept] {
   align-items: flex-start;
   justify-content: center;
   gap: 4px;
-  height: 36px;
+  height: 40px;
   min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.card-column .card-cell:last-child {
-  height: 80px;
-}
 .card-column .card-face {
   box-sizing: border-box;
-  flex: 0 0 56px;
-  height: 80px;
+  flex: 0 0 32px;
+  height: 40px;
   align-items: flex-start;
-  padding: 3px 2px;
+  padding: 3px 0;
   border: 1px solid #111111;
-  border-radius: 6px;
+  border-radius: 0;
   font-size: 16px;
 }
 .card-column .card-face > span {
@@ -9611,7 +9608,7 @@ img[data-concept] {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  height: 36px;
+  height: 40px;
   font-size: 10px;
   line-height: 12px;
 }

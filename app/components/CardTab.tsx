@@ -698,7 +698,7 @@ function CardTab({
     </DetailSheet>
   ) : null
 
-  // スートごとの縦 1 列 (左から ♠♥♣♦)。札は少しずつ重ねて左上の数字とマークを見せる
+  // スートごとの縦 1 列 (左から ♠♥♣♦)。札は重ねず、数字とマークだけの小さな縦長
   const main = (
     <div class="card-columns">
       {SUITS.map((s) => (
