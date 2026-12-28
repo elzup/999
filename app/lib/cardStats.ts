@@ -4,6 +4,9 @@ import type { CardStat, CardStats } from '../data/schema'
 /** 1 枚にこれ以上かかった時間はハズレ値 (中断・よそ見) として平均に入れない */
 export const OUTLIER_MS = 10_000
 
+/** これを超える平均は苦手な札として目立たせる */
+export const SLOW_MS = 5_000
+
 const EMPTY: CardStat = { attempts: 0, wrong: 0, totalTime: 0 }
 
 /** 平均の分母。以前の記録は timed を持たないので、答えた回数ぶん時間を足してある */

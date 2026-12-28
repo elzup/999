@@ -9612,6 +9612,14 @@ img[data-concept] {
   font-size: 10px;
   line-height: 12px;
 }
+.card-column .card-stat-bar {
+  display: block;
+  height: 4px;
+  background: #5a6070;
+}
+.card-column .card-stat-bar.slow {
+  background: #e5533d;
+}
 .card-column .card-stat-wrong {
   color: #ff6b6b;
 }

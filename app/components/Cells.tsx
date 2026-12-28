@@ -4,7 +4,7 @@ import { CardFace } from './CardFace'
 // (2〜3 番手だけ語がある番号が、ブックマークでだけ空に見えた)。
 import { h } from 'preact'
 import type { CardEntry, CardStats, NumberEntry } from '../data/schema'
-import { averageMs } from '../lib/cardStats'
+import { averageMs, OUTLIER_MS, SLOW_MS } from '../lib/cardStats'
 import { candidatesOf, type Candidate } from '../lib/choice'
 import { nameOf } from '../lib/numberDetail'
 import { wordImage } from '../lib/wordImage'
@@ -64,6 +64,13 @@ export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
           ) : null}
           {avgSec !== null ? (
             <span class="card-stat-time">{avgSec}s</span>
+          ) : null}
+          {avg !== null ? (
+            // 長さは 10 秒 (ハズレ値の境) で満杯。遅い札は赤
+            <span
+              class={'card-stat-bar' + (avg > SLOW_MS ? ' slow' : '')}
+              style={{ width: `${Math.min(1, avg / OUTLIER_MS) * 100}%` }}
+            />
           ) : null}
         </div>
       ) : null}
