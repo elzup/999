@@ -6,7 +6,8 @@
 > **正本の所在**
 > - 記法・対象範囲・難易度分類の一次定義: `elzup/99x9` リポジトリの `abxc/RULES.md` と `abxc/terms.csv`（source of truth）。
 > - かな対応表（単digit core/sub、2桁・長音）: このリポの `src/table.js`（`src/data/*.tsv` を読む）。
-> - 999 側の生成物: `kuku/scripts/*.py`（読み生成）+ `kuku/scripts/gen_prob.mjs`（左辺読み付与）→ `app/data/kuku.json`。
+> - 999 側の生成物: `kuku/scripts/*.py`（読み生成）+ `kuku/scripts/gen_prob.mjs`（左辺読み付与）→ `private/kuku.json`（旧 `app/data/kuku.json`）。
+> - **2桁表を変えたら** `node kuku/scripts/refresh-upper.ts` で上の句（左辺読み）だけ今の表で作り直す（readings.csv・歌詞 3 本・`private/kuku.json`）。下の句は焼き込みのまま残す。
 >
 > **⚠️ ルールから外れないこと。** 読みは下記の規則で機械的に決まる。個別の思いつきで
 > `kuku.json` の値を書き換えず、規則側（table.js / スクリプト）を直して再生成する。
