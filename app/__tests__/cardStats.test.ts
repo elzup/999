@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addAnswer, addRecall, averageMs } from '../lib/cardStats'
+import { addAnswer, addRecall, averageMs, recallTimes } from '../lib/cardStats'
 
 describe('addAnswer', () => {
   it('10 秒以上は回数と誤答だけ数え、平均に入れない', () => {
@@ -15,15 +15,29 @@ describe('addAnswer', () => {
   })
 })
 
-describe('addRecall', () => {
-  it('グループの時間を枚数で等分し、答えを見た札は除く', () => {
-    const next = addRecall({}, ['S1', 'S2'], 6000, new Set(['S2']))
-    expect(averageMs(next.S1)).toBe(3000)
-    expect(next.S2).toBeUndefined()
-    expect(next.S1.attempts).toBe(0)
+describe('recallTimes', () => {
+  it('めくった札は直前のめくりからの時間、残りは等分する', () => {
+    const flips = [
+      { key: 'S3', at: 3000 },
+      { key: 'S2', at: 4000 },
+    ]
+    expect(recallTimes(['S1', 'S2', 'S3', 'S4'], 1000, flips, 10_000)).toEqual([
+      ['S3', 2000],
+      ['S2', 1000],
+      ['S1', 3000],
+      ['S4', 3000],
+    ])
   })
+})
 
-  it('1 枚あたり 10 秒以上は記録しない', () => {
-    expect(addRecall({}, ['S1', 'S2'], 20_000, new Set())).toEqual({})
+describe('addRecall', () => {
+  it('10 秒以上の札だけ外し、選択テストの回数は増やさない', () => {
+    const next = addRecall({}, [
+      ['S1', 3000],
+      ['S2', 10_000],
+    ])
+    expect(averageMs(next.S1)).toBe(3000)
+    expect(next.S1.attempts).toBe(0)
+    expect(next.S2).toBeUndefined()
   })
 })

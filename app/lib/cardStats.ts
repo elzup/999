@@ -25,23 +25,37 @@ export function addAnswer(
 }
 
 /**
- * 連想テストの 1 グループ。並んだ札はどれから思い出したか分からないので、時間は枚数で等分する。
- * 答えを見た札は思い出せていないので記録しない
+ * 連想テストの 1 グループの札ごとの時間。めくった順が思い出した順なので、
+ * めくった札は直前のめくり (最初は表示) からの時間。
+ * めくらなかった札は、残りの時間を枚数で等分する
  */
+export function recallTimes(
+  keys: string[],
+  shownAt: number,
+  flips: { key: string; at: number }[],
+  leftAt: number
+): [string, number][] {
+  const flipped = flips.map(({ key, at }, i): [string, number] => [
+    key,
+    at - (flips[i - 1]?.at ?? shownAt),
+  ])
+  const rest = keys.filter((key) => !flips.some((f) => f.key === key))
+  const share = Math.round(
+    (leftAt - (flips.at(-1)?.at ?? shownAt)) / rest.length
+  )
+  return [...flipped, ...rest.map((key): [string, number] => [key, share])]
+}
+
 export function addRecall(
   stats: CardStats,
-  keys: string[],
-  elapsed: number,
-  revealed: ReadonlySet<string>
+  times: [string, number][]
 ): CardStats {
-  const time = Math.round(elapsed / keys.length)
-  if (!keys.length || time >= OUTLIER_MS) return stats
   return {
     ...stats,
     ...Object.fromEntries(
-      keys
-        .filter((key) => !revealed.has(key))
-        .map((key) => {
+      times
+        .filter(([, time]) => time < OUTLIER_MS)
+        .map(([key, time]) => {
           const prev = stats[key] ?? EMPTY
           return [
             key,

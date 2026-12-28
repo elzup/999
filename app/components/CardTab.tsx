@@ -13,7 +13,7 @@ import {
 } from '../data/storage'
 import { formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
-import { addAnswer, addRecall } from '../lib/cardStats'
+import { addAnswer, addRecall, recallTimes } from '../lib/cardStats'
 import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
@@ -137,10 +137,10 @@ function CardTab({
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set())
   const timerRef = useRef<number | null>(null)
   const questionStartRef = useRef<number>(0)
-  // 連想テスト: 今のグループを出した時刻、時間を取り終えたグループ、答えを見た札
+  // 連想テスト: 今のグループを出した時刻、時間を取り終えたグループ、めくった札と時刻
   const groupShownRef = useRef(0)
   const timedGroupsRef = useRef(new Set<number>())
-  const peekedRef = useRef(new Set<string>())
+  const flipsRef = useRef<{ key: string; at: number }[]>([])
   // 全問答えた時刻 (0 は回答中)。結果の時間はここまで
   const finishedAtRef = useRef(0)
 
@@ -244,7 +244,7 @@ function CardTab({
     setStartTime(Date.now())
     groupShownRef.current = Date.now()
     timedGroupsRef.current = new Set()
-    peekedRef.current = new Set()
+    flipsRef.current = []
     setElapsed(0)
     setTrainStopped(false)
     setRevealedKeys(new Set())
@@ -256,7 +256,8 @@ function CardTab({
   const toggleReveal = useCallback(
     (key: string, bmKey: string, currentlyRevealed: boolean, isBm: boolean) => {
       vibrate()
-      peekedRef.current.add(key)
+      if (!currentlyRevealed && !flipsRef.current.some((f) => f.key === key))
+        flipsRef.current.push({ key, at: Date.now() })
       setRevealedKeys((prev) => {
         const next = new Set(prev)
         if (next.has(key)) next.delete(key)
@@ -403,15 +404,19 @@ function CardTab({
         if (isForward) {
           const next = addRecall(
             stats,
-            group.map((c) => c.suit + c.rank),
-            now - groupShownRef.current,
-            peekedRef.current
+            recallTimes(
+              group.map((c) => c.suit + c.rank),
+              groupShownRef.current,
+              flipsRef.current,
+              now
+            )
           )
           setStats(next)
           saveCardStats(next)
         }
       }
       groupShownRef.current = now
+      flipsRef.current = []
     },
     [trainGroups, trainGroupIdx, trainStopped, stats]
   )
