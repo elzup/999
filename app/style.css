@@ -9518,33 +9518,6 @@ img[data-concept] {
 }
 
 /* トランプ: 実物の左上の印と同じく、数字の下にスート。白地に赤と黒だけ */
-.card-cell {
-  background: #ffffff;
-  border-color: #111111;
-  /* 成績の有無で数字の高さや行の高さがずれないように、上ぞろえで 2 行分を確保する */
-  min-height: 62px;
-  padding: 2px 0;
-  border-radius: 0;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-.card-cell.selected {
-  background: #ffffff;
-  border-color: #d32020;
-  box-shadow: inset 0 0 0 2px #d32020;
-}
-.card-cell .card-stat {
-  position: static;
-  flex-direction: column;
-  align-items: center;
-  font-size: 8px;
-}
-.card-cell .card-stat-wrong {
-  color: #d32020;
-}
-.card-cell .card-stat-time {
-  color: #111111;
-}
 .bm-card:has(.card-face) {
   background: #ffffff;
   border-color: #111111;
@@ -9574,8 +9547,80 @@ img[data-concept] {
   margin-top: 2px;
   fill: currentColor;
 }
-.card-cell .card-face {
-  font-size: 18px;
+.card-columns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  /* 一覧が短い画面でも下端 (親指側) に寄せる */
+  margin-top: auto;
+}
+.card-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* 1 枚ぶんの段。札は段からはみ出し、次の札が上に重なる */
+.card-column .card-cell {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.card-column .card-cell:last-child {
+  height: 80px;
+}
+.card-column .card-face {
+  box-sizing: border-box;
+  flex: 0 0 56px;
+  height: 80px;
+  align-items: flex-start;
+  padding: 3px 2px;
+  border: 1px solid #111111;
+  border-radius: 6px;
+  font-size: 16px;
+}
+.card-column .card-face > span {
+  width: 1.6em;
+  text-align: center;
+}
+.card-column .suit-mark {
+  margin-left: 0.35em;
+}
+.card-column .card-cell.selected .card-face {
+  box-shadow: inset 0 0 0 2px #d32020;
+}
+/* 成績は札の外 (右)。無い札も同じ幅を空けて、列の中で札の位置をそろえる */
+.card-column .card-cell::after {
+  content: '';
+}
+.card-column .card-cell:has(.card-stat)::after {
+  content: none;
+}
+.card-column .card-cell::after,
+.card-column .card-stat {
+  position: static;
+  flex: 0 0 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 36px;
+  font-size: 10px;
+  line-height: 12px;
+}
+.card-column .card-stat-wrong {
+  color: #ff6b6b;
+}
+.card-column .card-stat-time {
+  margin: 0;
+  color: var(--text2);
 }
 /* 一覧のマスの外に出る札は、マスと同じ細い縦長の白い札にする */
 .detail-id .card-face,

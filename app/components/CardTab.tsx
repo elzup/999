@@ -654,11 +654,11 @@ function CardTab({
     </DetailSheet>
   ) : null
 
-  // 1 スート 13 枚で 1 行。下から積むので逆順に並べ、上から ♠♥♣♦ に見せる
+  // スートごとの縦 1 列 (左から ♠♥♣♦)。札は少しずつ重ねて左上の数字とマークを見せる
   const main = (
-    <div class="card-grid grid-up" style={{ '--cols': 13, '--gap': '0px' }}>
-      {[...SUITS].reverse().map((s) => (
-        <>
+    <div class="card-columns">
+      {SUITS.map((s) => (
+        <div class="card-column" key={s}>
           {cards
             .filter((c) => c.suit === s)
             .map((c) => {
@@ -673,7 +673,7 @@ function CardTab({
                 />
               )
             })}
-        </>
+        </div>
       ))}
     </div>
   )
