@@ -9603,7 +9603,7 @@ img[data-concept] {
 .card-column .card-cell::after,
 .card-column .card-stat {
   position: static;
-  flex: 0 0 30px;
+  flex: 0 0 48px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
