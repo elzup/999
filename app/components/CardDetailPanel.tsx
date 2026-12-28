@@ -63,9 +63,6 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
               key={label}
               style={{ opacity: isBest ? 1 : 0.55 }}
             >
-              {img ? (
-                <img class="cd-img" loading="lazy" src={img} alt={val} />
-              ) : null}
               <div class="cd-label">{label}</div>
               <div
                 class="cd-val"
@@ -79,6 +76,9 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
               <div style={{ fontSize: '10px', color: 'var(--text2)' }}>
                 {score}/3
               </div>
+              {img ? (
+                <img class="cd-img" loading="lazy" src={img} alt={val} />
+              ) : null}
             </div>
           )
         })}

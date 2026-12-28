@@ -57,23 +57,31 @@ export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
   return (
     <div class={'card-cell' + (selected ? ' selected' : '')} onClick={onSelect}>
       <CardFace c={c} />
-      {stat && (stat.attempts > 0 || avgSec !== null) ? (
-        <div class="card-stat">
-          {stat.wrong > 0 ? (
-            <span class="card-stat-wrong">×{stat.wrong}</span>
-          ) : null}
-          {avgSec !== null ? (
-            <span class="card-stat-time">{avgSec}s</span>
-          ) : null}
-          {avg !== null ? (
-            // 長さは 10 秒 (ハズレ値の境) で満杯。遅い札は赤
-            <span
-              class={'card-stat-bar' + (avg > SLOW_MS ? ' slow' : '')}
-              style={{ width: `${Math.min(1, avg / OUTLIER_MS) * 100}%` }}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <div class="card-info">
+        {/* 札の横は 人・物・動作の語と、テストの成績 */}
+        {[c.person, c.object, c.action].map((word, i) => (
+          <span class="card-word" key={i}>
+            {nameOf(word)}
+          </span>
+        ))}
+        {stat && (stat.attempts > 0 || avgSec !== null) ? (
+          <div class="card-stat">
+            {stat.wrong > 0 ? (
+              <span class="card-stat-wrong">×{stat.wrong}</span>
+            ) : null}
+            {avgSec !== null ? (
+              <span class="card-stat-time">{avgSec}s</span>
+            ) : null}
+            {avg !== null ? (
+              // 長さは 10 秒 (ハズレ値の境) で満杯。遅い札は赤
+              <span
+                class={'card-stat-bar' + (avg > SLOW_MS ? ' slow' : '')}
+                style={{ width: `${Math.min(1, avg / OUTLIER_MS) * 100}%` }}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }
