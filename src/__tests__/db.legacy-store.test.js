@@ -1,6 +1,6 @@
 // 今のコードの読み書きが、そのまま合意した ER の表を通ること
 import { describe, expect, it } from 'vitest'
-import { saveCard } from '../db4/cards.js'
+import { readCardWords, saveCardWords } from '../db4/cards.js'
 import { createDb4Reader } from '../db4/reader.js'
 import { checkTables } from '../db/check.js'
 import { convert } from '../db/convert.js'
@@ -157,19 +157,92 @@ describe('カード', () => {
           remove: (name, id) => tx.delete(col(name).doc(id)),
         })
       })
-    return { db, runDb4Transaction }
+    return { db, store, runDb4Transaction }
   }
 
-  it('人の欄だけを直しても、行動の語は変わらない', async () => {
-    const { db, runDb4Transaction } = await open()
-    const result = await saveCard(runDb4Transaction, 'C3', { personScore: 3 })
+  const w = (word, kana = '', rating = null) => ({ word, kana, rating })
+  const save = async (run, store, words, picks = []) => {
+    const { card } = await readCardWords(store, 'C3')
+    return saveCardWords(run, 'C3', {
+      words,
+      picks,
+      expected: card.updatedAt,
+    })
+  }
+  const read = async (store) => (await readCardWords(store, 'C3')).card
+  const texts = (card, role) => card.words[role].map((x) => x.word)
+
+  it('区分ごとに複数の語を足した順で保存し、よみと評価も残る', async () => {
+    const { store, runDb4Transaction } = await open()
+    const result = await save(runDb4Transaction, store, {
+      person: [w('ドク'), w('王', 'おう', 2), w('姫')],
+      thing: [w('斧'), w('盾')],
+      action: [w('咲く', 'さく', 1)],
+    })
     expect(result.problems ?? result.error).toBeUndefined()
-    expect(actionsOf(db)).toEqual(['咲く', '振る'])
+    const card = await read(store)
+    expect(texts(card, 'person')).toEqual(['ドク', '王', '姫'])
+    expect(texts(card, 'thing')).toEqual(['斧', '盾'])
+    expect(card.words.person[1]).toMatchObject({ kana: 'おう', rating: 2 })
+    expect(card.words.action).toMatchObject([{ kana: 'さく', rating: 1 }])
   })
-  it('行動の欄を書き換えると、その 1 語になる', async () => {
-    const { db, runDb4Transaction } = await open()
-    await saveCard(runDb4Transaction, 'C3', { action: '踊る' })
-    expect(actionsOf(db)).toEqual(['踊る'])
+
+  it('代表は順位のまま残り、各区分で一番上の語を出す', async () => {
+    const { store, runDb4Transaction } = await open()
+    const picks = [
+      { k: '', w: '姫' },
+      { k: '', w: '盾' },
+    ]
+    const result = await save(
+      runDb4Transaction,
+      store,
+      {
+        person: [w('ドク'), w('姫')],
+        thing: [w('斧'), w('盾')],
+        action: [],
+      },
+      picks
+    )
+    expect((await read(store)).picks).toEqual(picks)
+    expect(result.entry).toMatchObject({
+      person: '姫',
+      object: '盾',
+      action: '',
+    })
+  })
+
+  it('タグと印は語の表記に残り、保存し直しても語が増えない', async () => {
+    const { db, store, runDb4Transaction } = await open()
+    const words = {
+      person: [w('王#i -j -u -f -r')],
+      thing: [],
+      action: [],
+    }
+    await save(runDb4Transaction, store, words)
+    const first = await read(store)
+    const count = db.data.get('words').size
+    await save(runDb4Transaction, store, {
+      ...words,
+      person: first.words.person.map(({ word, kana, rating }) =>
+        w(word, kana, rating)
+      ),
+    })
+    expect(texts(await read(store), 'person')).toEqual(['王#i -j -u -f -r'])
+    expect(db.data.get('words').size).toBe(count)
+  })
+
+  it('消した語は消え、古い内容からの保存は書かない', async () => {
+    const { db, store, runDb4Transaction } = await open()
+    const words = { person: [w('ドク')], thing: [], action: [] }
+    await save(runDb4Transaction, store, words)
+    expect(actionsOf(db)).toEqual([])
+    expect(
+      await saveCardWords(runDb4Transaction, 'C3', {
+        words,
+        picks: [],
+        expected: null,
+      })
+    ).toEqual({ error: 'conflict' })
   })
 })
 

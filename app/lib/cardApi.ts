@@ -1,30 +1,70 @@
-// カードを直す口 (正本は DB の card:*。D-0174)。保存できたら画面の一覧へ知らせる
+// カードの語の一覧と代表を読み書きする口 (正本は DB の card:*。D-0174)
 import type { CardEntry } from '../data/schema'
 
-export type CardPatch = Partial<
-  Pick<CardEntry, 'person' | 'actionP' | 'object' | 'actionO' | 'action'>
->
+export type CardRole = 'person' | 'thing' | 'action'
+
+export type CardWord = {
+  word: string
+  kana: string
+  rating: number | null
+  /** 表示だけ (保存では送らない) */
+  imageUrl?: string
+}
+
+export type CardWords = {
+  words: Record<CardRole, CardWord[]>
+  /** 代表。順位の順 */
+  picks: { k: string; w: string }[]
+  updatedAt: string | null
+}
 
 /** App が受け取って配信データのカードを差し替える (保存の後に読み直さないで済む) */
 export const CARD_SAVED_EVENT = 'card:saved'
 
-export async function patchCard(
-  cardId: string,
-  patch: CardPatch,
-  token: string
-): Promise<CardEntry> {
+const ERRORS: Record<string, string> = {
+  conflict: '他の画面が先に保存しました。開き直してください',
+  duplicate_word: '同じ区分に同じ語が 2 つあります',
+}
+
+async function request(cardId: string, token: string, body?: unknown) {
   const res = await fetch(`/api/cards/${cardId}`, {
-    method: 'PATCH',
+    method: body ? 'PUT' : 'GET',
     headers: {
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify(patch),
+    ...(body ? { body: JSON.stringify(body) } : {}),
   })
   const data = await res.json().catch(() => null)
   if (!res.ok || !data?.ok) {
-    throw new Error(data?.error ?? `保存に失敗しました (${res.status})`)
+    throw new Error(
+      ERRORS[data?.error] ??
+        data?.error ??
+        `通信に失敗しました (${res.status})。API が古いときは nr deploy`
+    )
   }
-  window.dispatchEvent(new CustomEvent(CARD_SAVED_EVENT, { detail: data.card }))
+  return data
+}
+
+export async function fetchCardWords(
+  cardId: string,
+  token: string
+): Promise<CardWords> {
+  return (await request(cardId, token)).card
+}
+
+export async function saveCardWords(
+  cardId: string,
+  token: string,
+  { words, picks, updatedAt }: CardWords
+): Promise<CardWords> {
+  const data = await request(cardId, token, {
+    words,
+    picks,
+    expected: updatedAt,
+  })
+  window.dispatchEvent(
+    new CustomEvent<CardEntry>(CARD_SAVED_EVENT, { detail: data.entry })
+  )
   return data.card
 }

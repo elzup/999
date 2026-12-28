@@ -9621,3 +9621,10 @@ img[data-concept] {
   color: var(--accent);
   font-weight: bold;
 }
+
+/* カードの語の編集 */
+.card-editor-status {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text2);
+}

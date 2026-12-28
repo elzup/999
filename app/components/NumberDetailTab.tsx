@@ -1197,7 +1197,7 @@ function MovePanel({
  * ここで付け外ししても同じ語の文字列を書き換える (保存は他の編集と同じ «保存»)。
  * 行は常に出す。タグの有無で出し入れするとカードの高さが変わって画面が揺れる
  */
-function TagRow({
+export function TagRow({
   word,
   lockedTag,
   knownTags,

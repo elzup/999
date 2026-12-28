@@ -2,8 +2,10 @@ import type { CardEntry } from '../data/schema'
 import { cardValues } from '../data/cards'
 import { CardFace } from './CardFace'
 import { useState } from 'preact/hooks'
+import { createPortal } from 'preact/compat'
+import { useNumberContext } from '../lib/numberContext'
 import { BookmarkButton } from './Screen'
-import CardEditForm from './CardEditForm'
+import CardEditor from './CardEditor'
 
 type Props = {
   c: CardEntry
@@ -22,6 +24,7 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
   const bmKey = 'c:' + c.suit + c.rank
   const isBm = bookmarks.has(bmKey)
   const [editing, setEditing] = useState(false)
+  const token = useNumberContext()?.token
 
   const items: CardValueItem[] = cardValues(c)
   const maxScore = items.length > 0 ? Math.max(...items.map(([, , s]) => s)) : 0
@@ -33,8 +36,19 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
           <CardFace c={c} />
         </span>
       </div>
-      {editing ? <CardEditForm c={c} onDone={() => setEditing(false)} /> : null}
-      <div class="card-detail-body" hidden={editing}>
+      {editing && token
+        ? createPortal(
+            <div class="edit-overlay">
+              <CardEditor
+                c={c}
+                token={token}
+                onClose={() => setEditing(false)}
+              />
+            </div>,
+            document.body
+          )
+        : null}
+      <div class="card-detail-body">
         {items.map(([label, val, score, img]) => {
           const isBest = score === maxScore
           const scoreWidth = `${(Math.max(0, Math.min(3, score)) / 3) * 100}%`
@@ -66,11 +80,11 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
       </div>
       {/* カードの操作は ★ だけ (NumDetailPanel と同じ)。閉じる・前後は DetailSheet */}
       <div class="detail-foot-actions">
-        {editing ? null : (
+        {token ? (
           <button class="card-edit-open" onClick={() => setEditing(true)}>
             編集
           </button>
-        )}
+        ) : null}
         <BookmarkButton on={isBm} onToggle={() => onToggleBm(bmKey)} />
       </div>
     </div>

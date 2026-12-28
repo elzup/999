@@ -107,7 +107,39 @@ function numberDraft(doc) {
   }
 }
 
+/** 語の一覧で直すカード (card.lists): 区分ごとに何語でも持てる。代表は番号と同じ {k, w} の並び */
+function cardListDraft(card) {
+  const { suit, rank, lists, rep, updatedAt, ...rest } = card
+  const fieldKeys = new Set(
+    CARD_FIELDS.flatMap((f) => [f.word, f.act, f.score])
+  )
+  const links = CARD_FIELDS.flatMap((f) =>
+    (lists[f.role] ?? []).flatMap((item, order) =>
+      draftLinks(item.word, f.role, order, {
+        kana: text(item.kana),
+        ...(f.act && item.act ? { act: item.act } : {}),
+        ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+        ...(item.rating === null || item.rating === undefined
+          ? {}
+          : { rating: item.rating }),
+      })
+    )
+  )
+  return {
+    id: symbolIdOf.card(suit, rank),
+    kind: 'card',
+    links,
+    kanaOnly: [],
+    ...(rep ? { legacyRefs: { rep } } : {}),
+    extras: Object.fromEntries(
+      Object.entries(rest).filter(([key]) => !fieldKeys.has(key))
+    ),
+    ...(updatedAt ? { updatedAt } : {}),
+  }
+}
+
 function cardDraft(card) {
+  if (card.lists) return cardListDraft(card)
   const used = CARD_FIELDS.filter((f) => text(card[f.word]) !== '')
   const links = used.flatMap((f) =>
     draftLinks(card[f.word], f.role, 0, {

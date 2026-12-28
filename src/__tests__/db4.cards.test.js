@@ -1,6 +1,6 @@
 // カードを DB で直す (D-0174)
 import { describe, expect, it } from 'vitest'
-import { saveCard } from '../db4/cards.js'
+import { saveCardWords } from '../db4/cards.js'
 import { fromLegacy } from '../db4/from-legacy.js'
 import { decodeWords } from '../db4/tag-codec.js'
 import { toCard } from '../db4/to-legacy.js'
@@ -58,26 +58,67 @@ function memory() {
   return { run, read, cols }
 }
 
-describe('saveCard', () => {
-  it('直した欄だけ変わり、他の欄は残る。消えた語は消える', async () => {
+const word = (w, extra = {}) => ({
+  word: w,
+  kana: '',
+  rating: null,
+  ...extra,
+})
+const body = (over = {}) => ({
+  words: {
+    person: [word('エース', { rating: 2 }), word('王', { kana: 'おう' })],
+    thing: [word('槍')],
+    action: [word('投げる')],
+  },
+  picks: [],
+  expected: null,
+  ...over,
+})
+
+describe('saveCardWords', () => {
+  it('区分ごとに複数の語を持て、代表が無ければ先頭を出す', async () => {
     const m = memory()
-    const r = await saveCard(m.run, 'SA', { object: '盾', objectScore: 3 })
+    const r = await saveCardWords(m.run, 'SA', body(), 't1')
     expect(r.ok).toBe(true)
-    expect(m.read()).toEqual({ ...card, object: '盾', objectScore: 3 })
-    expect([...m.cols[WORDS].values()].map((w) => w.text).sort()).toEqual(
-      ['エース', '投げる', '盾'].sort()
-    )
+    expect(r.card.words.person.map((w) => w.word)).toEqual(['エース', '王'])
+    expect(m.read()).toMatchObject({ person: 'エース', personScore: 2 })
   })
 
-  it('知らない欄・形の違う値・知らないカードは書かない', async () => {
+  it('代表にした語を出し、読み直しても代表が残る', async () => {
     const m = memory()
-    expect(await saveCard(m.run, 'SA', { foo: 'x' })).toEqual({
-      error: 'invalid_patch',
+    const r = await saveCardWords(
+      m.run,
+      'SA',
+      body({ picks: [{ k: 'おう', w: '王' }] }),
+      't1'
+    )
+    expect(r.card.picks).toEqual([{ k: 'おう', w: '王' }])
+    expect(r.entry.person).toBe('王')
+    expect(m.read().person).toBe('王')
+  })
+
+  it('消した語は消え、空の区分は空で返る', async () => {
+    const m = memory()
+    const r = await saveCardWords(
+      m.run,
+      'SA',
+      body({ words: { person: [], thing: [word('盾')], action: [] } }),
+      't1'
+    )
+    expect(r.entry).toMatchObject({ person: '', object: '盾', action: '' })
+    expect([...m.cols[WORDS].values()].map((w) => w.text)).toEqual(['盾'])
+  })
+
+  it('古い内容からの保存・重複・知らないカードは書かない', async () => {
+    const m = memory()
+    expect(
+      await saveCardWords(m.run, 'SA', body({ expected: 'old' }), 't1')
+    ).toEqual({ error: 'conflict' })
+    const twice = { person: [word('a'), word('a')], thing: [], action: [] }
+    expect(await saveCardWords(m.run, 'SA', body({ words: twice }))).toEqual({
+      error: 'duplicate_word',
     })
-    expect(await saveCard(m.run, 'SA', { personScore: 9 })).toEqual({
-      error: 'invalid_patch',
-    })
-    expect(await saveCard(m.run, 'X1', { person: 'a' })).toEqual({
+    expect(await saveCardWords(m.run, 'X1', body())).toEqual({
       error: 'invalid_card',
     })
     expect(m.read()).toEqual(card)
