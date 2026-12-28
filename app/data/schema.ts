@@ -163,6 +163,10 @@ export const CardStatSchema = z.object({
   attempts: z.number().default(0),
   wrong: z.number().default(0),
   totalTime: z.number().default(0),
+  /** totalTime に入れた回数 (ハズレ値を除く) */
+  timed: z.number().optional(),
+  trainTime: z.number().optional(),
+  trainCount: z.number().optional(),
 })
 
 export type CardStat = z.infer<typeof CardStatSchema>

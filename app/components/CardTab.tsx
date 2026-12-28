@@ -13,6 +13,7 @@ import {
 } from '../data/storage'
 import { formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
+import { addAnswer, addRecall } from '../lib/cardStats'
 import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
@@ -136,6 +137,10 @@ function CardTab({
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set())
   const timerRef = useRef<number | null>(null)
   const questionStartRef = useRef<number>(0)
+  // 連想テスト: 今のグループを出した時刻、時間を取り終えたグループ、答えを見た札
+  const groupShownRef = useRef(0)
+  const timedGroupsRef = useRef(new Set<number>())
+  const peekedRef = useRef(new Set<string>())
   // 全問答えた時刻 (0 は回答中)。結果の時間はここまで
   const finishedAtRef = useRef(0)
 
@@ -237,6 +242,9 @@ function CardTab({
       trainSettings.direction === 'right' ? groups.length - 1 : 0
     )
     setStartTime(Date.now())
+    groupShownRef.current = Date.now()
+    timedGroupsRef.current = new Set()
+    peekedRef.current = new Set()
     setElapsed(0)
     setTrainStopped(false)
     setRevealedKeys(new Set())
@@ -248,6 +256,7 @@ function CardTab({
   const toggleReveal = useCallback(
     (key: string, bmKey: string, currentlyRevealed: boolean, isBm: boolean) => {
       vibrate()
+      peekedRef.current.add(key)
       setRevealedKeys((prev) => {
         const next = new Set(prev)
         if (next.has(key)) next.delete(key)
@@ -280,16 +289,7 @@ function CardTab({
       // Aggregate per-card stats
       const newStats: CardStats = { ...stats }
       for (const r of used) {
-        const prev = newStats[r.key] ?? {
-          attempts: 0,
-          wrong: 0,
-          totalTime: 0,
-        }
-        newStats[r.key] = {
-          attempts: prev.attempts + 1,
-          wrong: prev.wrong + (r.correct ? 0 : 1),
-          totalTime: prev.totalTime + r.time,
-        }
+        newStats[r.key] = addAnswer(newStats[r.key], r)
       }
       setStats(newStats)
       saveCardStats(newStats)
@@ -388,7 +388,36 @@ function CardTab({
     setMode('view')
   }, [])
 
+  // 今のグループを離れる。時間を記録するのは、最初の 1 回を先へ進むか停止で終えたときだけ
+  // (戻って見直した分は、見たばかりで短く出る)
+  const leaveGroup = useCallback(
+    (isForward: boolean) => {
+      const now = Date.now()
+      const group = trainGroups[trainGroupIdx]
+      if (
+        group &&
+        !trainStopped &&
+        !timedGroupsRef.current.has(trainGroupIdx)
+      ) {
+        timedGroupsRef.current.add(trainGroupIdx)
+        if (isForward) {
+          const next = addRecall(
+            stats,
+            group.map((c) => c.suit + c.rank),
+            now - groupShownRef.current,
+            peekedRef.current
+          )
+          setStats(next)
+          saveCardStats(next)
+        }
+      }
+      groupShownRef.current = now
+    },
+    [trainGroups, trainGroupIdx, trainStopped, stats]
+  )
+
   const stopTrainTimer = useCallback(() => {
+    leaveGroup(true)
     setTrainStopped((prev) => {
       if (prev) return prev
       const elapsedTime = startTime
@@ -407,15 +436,17 @@ function CardTab({
       saveCardRecords(newRecords)
       return true
     })
-  }, [startTime, trainGroups, records])
+  }, [startTime, trainGroups, records, leaveGroup])
 
   const flipLeft = useCallback(() => {
+    leaveGroup(trainSettings.direction === 'left')
     setTrainGroupIdx((idx) => Math.min(trainGroups.length - 1, idx + 1))
-  }, [trainGroups.length])
+  }, [trainGroups.length, trainSettings.direction, leaveGroup])
 
   const flipRight = useCallback(() => {
+    leaveGroup(trainSettings.direction === 'right')
     setTrainGroupIdx((idx) => Math.max(0, idx - 1))
-  }, [])
+  }, [trainSettings.direction, leaveGroup])
 
   const correctCount = results.filter((r) => r.correct).length
   const lastRecord = records.length > 0 ? records[0] : null

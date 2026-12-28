@@ -4,6 +4,7 @@ import { CardFace } from './CardFace'
 // (2〜3 番手だけ語がある番号が、ブックマークでだけ空に見えた)。
 import { h } from 'preact'
 import type { CardEntry, CardStats, NumberEntry } from '../data/schema'
+import { averageMs } from '../lib/cardStats'
 import { candidatesOf, type Candidate } from '../lib/choice'
 import { nameOf } from '../lib/numberDetail'
 import { wordImage } from '../lib/wordImage'
@@ -51,14 +52,12 @@ type CardCellProps = {
 }
 
 export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
-  const avgSec =
-    stat && stat.attempts > 0
-      ? (stat.totalTime / stat.attempts / 1000).toFixed(1)
-      : null
+  const avg = stat ? averageMs(stat) : null
+  const avgSec = avg === null ? null : (avg / 1000).toFixed(1)
   return (
     <div class={'card-cell' + (selected ? ' selected' : '')} onClick={onSelect}>
       <CardFace c={c} />
-      {stat && stat.attempts > 0 ? (
+      {stat && (stat.attempts > 0 || avgSec !== null) ? (
         <div class="card-stat">
           {stat.wrong > 0 ? (
             <span class="card-stat-wrong">×{stat.wrong}</span>
