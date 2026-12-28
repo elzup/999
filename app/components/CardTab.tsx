@@ -115,6 +115,12 @@ function CardTab({
   const [startTime, setStartTime] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [finished, setFinished] = useState(false)
+  // 選んだ直後の ○/× を見せている間の回答。見せ終わったら results に入れて次へ
+  const [picked, setPicked] = useState<{
+    choice: string
+    at: number
+    result: MatchResult
+  } | null>(null)
   const [records, setRecords] = useState<TestRecord[]>(loadCardRecords)
   const [stats, setStats] = useState<CardStats>(loadCardStats)
   const [showRecords, setShowRecords] = useState(false)
@@ -212,6 +218,7 @@ function CardTab({
     setAllItems(shuffle(items))
     setCheckIdx(0)
     setResults([])
+    setPicked(null)
     finishedAtRef.current = 0
     questionStartRef.current = Date.now()
     setStartTime(Date.now())
@@ -312,33 +319,51 @@ function CardTab({
 
   const tapChoice = useCallback(
     (choiceKey: string) => {
-      if (!currentItem || finished) return
-      const isCorrect = choiceKey === currentItem.key
+      if (!currentItem || finished || picked) return
+      vibrate()
       const now = Date.now()
-      const time = now - questionStartRef.current
-      const newResults = [
-        ...results,
-        { key: currentItem.key, correct: isCorrect, time },
-      ]
-      setResults(newResults)
-      const nextIdx = checkIdx + 1
-      // 最後の問題は結果へ飛ばず、答えた画面のまま «結果を見る» を待つ
-      if (nextIdx >= allItems.length) {
-        finishedAtRef.current = now
-        setElapsed(startTime ? Math.round((now - startTime) / 1000) : 0)
-        setCheckIdx(nextIdx)
-        return
-      }
-      questionStartRef.current = now
-      setCheckIdx(nextIdx)
+      // 最後の問題の時間はここまで (○/× を見せる間は数えない)
+      if (checkIdx + 1 >= allItems.length) finishedAtRef.current = now
+      setPicked({
+        choice: choiceKey,
+        at: now,
+        result: {
+          key: currentItem.key,
+          correct: choiceKey === currentItem.key,
+          time: now - questionStartRef.current,
+        },
+      })
     },
-    [currentItem, finished, results, checkIdx, allItems.length, startTime]
+    [currentItem, finished, picked, checkIdx, allItems.length]
   )
+
+  useEffect(() => {
+    if (!picked) return
+    const id = window.setTimeout(
+      () => {
+        const nextIdx = checkIdx + 1
+        setResults([...results, picked.result])
+        setPicked(null)
+        setCheckIdx(nextIdx)
+        // 最後の問題は結果へ飛ばず «結果を見る» を待つ
+        if (nextIdx >= allItems.length) {
+          setElapsed(startTime ? Math.round((picked.at - startTime) / 1000) : 0)
+          return
+        }
+        // ○/× を見せた時間はタイムから除く (過去の記録と比べられるように)
+        questionStartRef.current = Date.now()
+        setStartTime((s) => (s ? s + (Date.now() - picked.at) : s))
+      },
+      picked.result.correct ? 350 : 900
+    )
+    return () => clearTimeout(id)
+  }, [picked])
 
   // 直前の回答を取り消して1問前に戻る（選択ミスの救済）
   const prevQuestion = useCallback(() => {
     if (results.length === 0) return
     vibrate()
+    setPicked(null)
     finishedAtRef.current = 0
     questionStartRef.current = Date.now()
     setCheckIdx(results.length - 1)
@@ -573,7 +598,12 @@ function CardTab({
               onToggle={() => marks.toggle(formatCardId(currentItem.card))}
             />
           ) : null}
-          <QuitButton onClick={() => endCheck()} />
+          <QuitButton
+            onClick={() => {
+              setPicked(null)
+              endCheck(picked ? [...results, picked.result] : undefined)
+            }}
+          />
         </DockBar>
         {/* 1問戻る */}
         <TestNavBar onPrev={prevQuestion} prevDisabled={results.length === 0} />
@@ -588,8 +618,16 @@ function CardTab({
           <div class="cm-choice-list">
             {currentOptions.map((item, idx) => (
               <button
-                key={'v-' + item.key}
-                class="cm-choice-btn"
+                // 問題ごとに作り直す。使い回すと押した光が次の問題の別の選択肢に残る
+                key={checkIdx + '-' + item.key}
+                class={
+                  'cm-choice-btn' +
+                  (picked && item.key === currentItem.key
+                    ? ' is-correct'
+                    : picked?.choice === item.key
+                      ? ' is-wrong'
+                      : '')
+                }
                 onClick={() => tapChoice(item.key)}
               >
                 <span class="cm-choice-index">
