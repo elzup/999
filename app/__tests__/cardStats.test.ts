@@ -9,6 +9,12 @@ describe('addAnswer', () => {
     expect(averageMs(b)).toBe(2000)
   })
 
+  it('以前の記録の平均が 10 秒以上なら、時間は取り直す', () => {
+    const old = { attempts: 1, wrong: 0, totalTime: 37_600 }
+    expect(averageMs(old)).toBeNull()
+    expect(averageMs(addAnswer(old, { correct: true, time: 3000 }))).toBe(3000)
+  })
+
   it('以前の記録の平均を引き継ぐ', () => {
     const old = { attempts: 2, wrong: 0, totalTime: 6000 }
     expect(averageMs(addAnswer(old, { correct: true, time: 3000 }))).toBe(3000)

@@ -9,8 +9,16 @@ export const SLOW_MS = 5_000
 
 const EMPTY: CardStat = { attempts: 0, wrong: 0, totalTime: 0 }
 
-/** 平均の分母。以前の記録は timed を持たないので、答えた回数ぶん時間を足してある */
-const timedOf = (s: CardStat) => s.timed ?? s.attempts
+/**
+ * 選択テストの時間の合計と回数。以前の記録は timed を持たず、ハズレ値も足してある。
+ * その平均がハズレ値の域なら、時間は捨てて取り直す
+ */
+function choiceTime(s: CardStat) {
+  if (s.timed !== undefined) return { total: s.totalTime, count: s.timed }
+  return s.totalTime < OUTLIER_MS * s.attempts
+    ? { total: s.totalTime, count: s.attempts }
+    : { total: 0, count: 0 }
+}
 
 /** 選択テストの 1 回答。ハズレ値でも回数と誤答は数える */
 export function addAnswer(
@@ -18,12 +26,13 @@ export function addAnswer(
   { correct, time }: { correct: boolean; time: number }
 ): CardStat {
   const isCounted = time < OUTLIER_MS
+  const { total, count } = choiceTime(prev)
   return {
     ...prev,
     attempts: prev.attempts + 1,
     wrong: prev.wrong + (correct ? 0 : 1),
-    totalTime: prev.totalTime + (isCounted ? time : 0),
-    timed: timedOf(prev) + (isCounted ? 1 : 0),
+    totalTime: total + (isCounted ? time : 0),
+    timed: count + (isCounted ? 1 : 0),
   }
 }
 
@@ -74,6 +83,7 @@ export function addRecall(
 }
 
 export function averageMs(stat: CardStat): number | null {
-  const count = timedOf(stat) + (stat.trainCount ?? 0)
-  return count ? (stat.totalTime + (stat.trainTime ?? 0)) / count : null
+  const choice = choiceTime(stat)
+  const count = choice.count + (stat.trainCount ?? 0)
+  return count ? (choice.total + (stat.trainTime ?? 0)) / count : null
 }

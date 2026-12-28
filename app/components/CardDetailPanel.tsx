@@ -20,13 +20,18 @@ type CardValueItem = [
   img: string | undefined,
 ]
 
+const ROLE_ORDER = ['人', '物', '動作']
+
 function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
   const bmKey = 'c:' + c.suit + c.rank
   const isBm = bookmarks.has(bmKey)
   const [editing, setEditing] = useState(false)
   const token = useNumberContext()?.token
 
-  const items: CardValueItem[] = cardValues(c)
+  // 編集画面と同じ 人 → 物 → 動作 の順
+  const items: CardValueItem[] = cardValues(c).sort(
+    (a, b) => ROLE_ORDER.indexOf(a[0]) - ROLE_ORDER.indexOf(b[0])
+  )
   const maxScore = items.length > 0 ? Math.max(...items.map(([, , s]) => s)) : 0
 
   return (
