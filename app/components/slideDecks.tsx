@@ -9,6 +9,7 @@ import { candidateAt } from '../lib/choice'
 import { ETYMOLOGY_DATA } from '../data/etymology'
 import { getFfRows, isValidFfRow } from '../lib/ffQuiz'
 import { exprLeft, getKukuItems } from '../lib/kukuQuiz'
+import { bakedLower, kukuParts } from '../lib/kukuRep'
 import type { SlideDeck } from '../lib/slideDeck'
 import { spellOut, wordSpeech } from '../lib/slideSpeech'
 import { parseWord } from '../lib/wordTags'
@@ -262,10 +263,14 @@ export function kukuDeck(): SlideDeck {
     items: getKukuItems().map((item) => ({
       id: item.expr,
       prompt: codeFace(exprLeft(item.expr)),
-      answer: textFace(item.prob, item.yomi),
+      // 答えは積まで: 上の句 (左辺の読み) + 下の句 (積の読み)
+      answer: textFace(
+        item.yomi,
+        `${exprLeft(item.expr)}=${kukuParts(item).prod}`
+      ),
       speech: {
         prompt: exprLeft(item.expr).replace('×', 'かける'),
-        answer: item.prob,
+        answer: `${item.prob}、${bakedLower(item)}`,
       },
     })),
   }
