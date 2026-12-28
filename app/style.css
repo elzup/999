@@ -9521,10 +9521,12 @@ img[data-concept] {
 .card-cell {
   background: #ffffff;
   border-color: #111111;
-  min-height: 0;
+  /* 成績の有無で数字の高さや行の高さがずれないように、上ぞろえで 2 行分を確保する */
+  min-height: 62px;
   padding: 2px 0;
   border-radius: 0;
   flex-direction: column;
+  justify-content: flex-start;
 }
 .card-cell.selected {
   background: #ffffff;
