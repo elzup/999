@@ -29,6 +29,7 @@ import {
 } from '../lib/imagePicker'
 import ImagePickerSheet from './ImagePickerSheet'
 import TierCover from './TierCover'
+import { WordLine, type Kind } from './WordLine'
 import { headingOf, type ReadAs } from '../lib/dateKeys'
 
 type Props = {
@@ -190,14 +191,8 @@ function RowImage({ num, row }: { num: string; row: WordRow }) {
   )
 }
 
-type Kind = 'kind-h' | 'kind-m' | 'kind-g'
 const kindOf = (slot: string): Kind =>
   slot.startsWith('wm') ? 'kind-m' : 'kind-h'
-const KIND_LABEL: Record<Kind, string> = {
-  'kind-h': '人',
-  'kind-m': '物',
-  'kind-g': '念',
-}
 const KIND_OF_LABEL: Record<string, Kind> = {
   人: 'kind-h',
   物: 'kind-m',
@@ -300,31 +295,21 @@ function NumDetailPanel(props: Props) {
 
         <div class="word-list">
           {rows.map((row) => (
-            <div
+            <WordLine
               key={row.slot}
-              class={
-                'word-line ' +
-                kindOf(row.slot) +
-                (open.has(row.slot) ? ' open' : '')
-              }
+              kind={kindOf(row.slot)}
+              dim={row.dim}
+              open={open.has(row.slot)}
               onClick={() => toggle(row.slot)}
-            >
-              {/* 人 (wh) か 物 (wm) かは画像の形 (人 = 丸 / 物 = 角丸) と左上の色丸で示す。
-                  色はチップの 人 / 物 と同じ。札の列を無くして語の幅を取る */}
-              <span class="wl-img-wrap">
-                <RowImage num={d.num} row={row} />
-                <span class="wl-kind-badge">
-                  {KIND_LABEL[kindOf(row.slot)]}
-                </span>
-              </span>
-              {/* ヨミはフリガナの位置。普段は見せずに場所だけ取っておき、
-                  タップで出す (出し入れで行の高さ・幅が変わらない) */}
-              <span class={'detail-main-word' + (row.dim ? ' dim' : '')}>
+              image={<RowImage num={d.num} row={row} />}
+              // ヨミはフリガナの位置。普段は見せずに場所だけ取っておき、タップで出す
+              word={
                 <span class="yomi-host">
                   <TaggedWord word={row.word} showNames />
                   <Yomi class="yomi" kana={row.kana ?? ''} />
                 </span>
-              </span>
+              }
+            >
               {repRankOf(rep, row.word) ? (
                 <span
                   class={'wl-rep ' + (rep?.status ?? '')}
@@ -333,14 +318,13 @@ function NumDetailPanel(props: Props) {
                   {repRankOf(rep, row.word) === 1 ? '①' : '②'}
                 </span>
               ) : null}
-              {/* 出すのは rankey だけ。スコアのチップ (min-width 120px) を
-                  行に置くと縮む余地が無くなり、横スクロールが出ていた */}
+              {/* 出すのは rankey だけ。スコアのチップを行に置くと横スクロールが出ていた */}
               {row.rk ? (
                 <span class="wl-meta">
                   <Rankey value={row.rk} />
                 </span>
               ) : null}
-            </div>
+            </WordLine>
           ))}
         </div>
       </div>

@@ -32,6 +32,7 @@
   --kind-h: #7cc4ff;
   --kind-m: #f5b65b;
   --kind-g: #c4b5fd;
+  --kind-a: #7ee2a8;
   /* ラベル (-n 等) の右肩の文字・点線 */
   --label: #f0a8c8;
   /* 重なり図 (設定 › 重なり) の範囲と印の色。元の artifact の 3 色 + 保管・HEX・カード */
@@ -363,6 +364,12 @@ body {
 }
 .word-line.kind-m .wl-kind-badge {
   background: var(--kind-m);
+}
+.word-line.kind-a .wl-img {
+  box-shadow: 0 0 0 1.5px var(--kind-a);
+}
+.word-line.kind-a .wl-kind-badge {
+  background: var(--kind-a);
 }
 .wl-meta {
   margin-left: auto;
@@ -896,69 +903,6 @@ body {
 .card-stat-time {
   color: var(--text2);
   margin-left: auto;
-}
-
-.card-detail-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
-}
-/* 1 区分 1 行: 区分 | 語 | 評価 | 画像。横並びの 3 枠は語が折り返す */
-.card-detail-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 8px;
-}
-/* 番号の語の画像 (.wl-img) と同じ寸法・地色。画像が無い行も語の位置はそろう */
-.card-detail-item .cd-img {
-  order: 1;
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 6px;
-  background: var(--img-bg);
-}
-.card-detail-item .cd-label {
-  flex: 0 0 28px;
-}
-.card-detail-item .cd-val {
-  flex: 1;
-  min-width: 0;
-}
-.card-detail-item .cd-scorebar {
-  flex: 0 0 36px;
-}
-.card-detail-item .cd-label {
-  font-size: 10px;
-  color: var(--text2);
-}
-.card-detail-item .cd-val {
-  font-size: 14px;
-  font-weight: bold;
-  color: var(--text);
-}
-.card-detail-item .cd-yomi {
-  font-size: 11px;
-  color: var(--accent);
-}
-.card-detail-item .cd-scorebar {
-  margin-top: 6px;
-  width: 72px;
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.card-detail-item .cd-scorefill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 999px;
 }
 
 /* 2桁タブ */
