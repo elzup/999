@@ -63,9 +63,9 @@ function formatPaoWord(item: PaoItem): string {
 }
 
 const PAO_LABEL: Record<string, string> = {
-  P: 'Person',
-  A: 'Action',
-  O: 'Object',
+  P: '人',
+  A: '動作',
+  O: '物',
 }
 
 export function cardValues(
