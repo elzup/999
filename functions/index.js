@@ -238,24 +238,20 @@ export const api = onRequest(
         return
       }
 
-      // カード 1 枚の語の一覧と代表 (正本は DB の card:*。D-0174)。本文は一覧の最終形
+      // カード 1 枚を直す (正本は DB の card:*。D-0174)。本文は直す欄だけ
       const cardMatch = path.match(/^\/cards\/([SHCD](?:A|[2-9]|10|J|Q|K))$/)
-      if (cardMatch && (req.method === 'GET' || req.method === 'PUT')) {
+      if (cardMatch && req.method === 'PATCH') {
         const [{ db }, cards] = await Promise.all([
           loadFirestoreLib(),
           loadCardsLib(),
         ])
-        const result =
-          req.method === 'GET'
-            ? await cards.readCardWords(db.raw, cardMatch[1])
-            : await cards.saveCardWords(
-                db.runDb4Transaction,
-                cardMatch[1],
-                req.body || {}
-              )
-        if (req.method === 'PUT') liveCards = null
-        const status = result.ok ? 200 : result.error === 'conflict' ? 409 : 400
-        res.status(status).json(result)
+        const result = await cards.saveCard(
+          db.runDb4Transaction,
+          cardMatch[1],
+          req.body || {}
+        )
+        liveCards = null
+        res.status(result.ok ? 200 : 400).json(result)
         return
       }
 
@@ -584,10 +580,10 @@ async function withLiveCards(data) {
       ? Object.values(snap.data().docs ?? {})
       : await lib.readCards(db.raw)
     const byId = new Map(liveCards.map((c) => [c.suit + c.rank, c]))
-    const cards = (data.cards ?? []).map((card) => {
-      const live = byId.get(card.suit + card.rank)
-      return live ? lib.mergeLiveCard(card, live) : card
-    })
+    const cards = (data.cards ?? []).map((card) => ({
+      ...card,
+      ...(byId.get(card.suit + card.rank) ?? {}),
+    }))
     return { ...data, cards }
   } catch (error) {
     console.error('app/data(cards)', error)

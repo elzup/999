@@ -110,81 +110,29 @@ export function toNumberDoc(symbol, wordsById) {
 }
 
 const CARD_FIELDS = [
-  {
-    role: 'person',
-    img: 'personImg',
-    word: 'person',
-    act: 'actionP',
-    score: 'personScore',
-  },
-  {
-    role: 'thing',
-    img: 'objectImg',
-    word: 'object',
-    act: 'actionO',
-    score: 'objectScore',
-  },
-  { role: 'action', img: 'actionImg', word: 'action', score: 'actionScore' },
+  { role: 'person', word: 'person', act: 'actionP', score: 'personScore' },
+  { role: 'thing', word: 'object', act: 'actionO', score: 'objectScore' },
+  { role: 'action', word: 'action', score: 'actionScore' },
 ]
-
-/** 区分の中で代表の順位が一番高い項目。代表が無ければ undefined */
-function pickedItem(symbol, own) {
-  return (symbol.rep?.picks ?? [])
-    .map((p) =>
-      own.find((i) =>
-        p.wordId
-          ? i.links.some((l) => l.wordId === p.wordId)
-          : i.notation === p.w && (i.kana ?? '') === p.k
-      )
-    )
-    .find(Boolean)
-}
 
 export function toCard(symbol, wordsById) {
   const items = itemsOfSymbol(symbol, wordsById)
   const [, suit, rank] = symbol.id.match(/^card:([SHCD])(.+)$/)
   const fields = CARD_FIELDS.flatMap((f) => {
     const own = items.filter((i) => i.role === f.role)
-    const picked = pickedItem(symbol, own)
-    const item = picked ?? own[0]
+    const [item] = own
     if (!item) return []
     const first = item.links[0]
-    // 行動の語は 2 つ以上あり得る (新しい表)。代表が無ければ 1 つの欄につないで出す
+    // 行動の語は 2 つ以上あり得る (新しい表)。1 つの欄につないで出す
     const notation =
-      f.role === 'action' && !picked
-        ? own.map((i) => i.notation).join(',')
-        : item.notation
+      f.role === 'action' ? own.map((i) => i.notation).join(',') : item.notation
     return [
       [f.word, notation],
       ...(f.act ? [[f.act, first.act ?? '']] : []),
       [f.score, first.rating ?? null],
-      ...(first.imageUrl ? [[f.img, first.imageUrl]] : []),
     ]
   })
   return { suit, rank, ...symbol.extras, ...Object.fromEntries(fields) }
-}
-
-/** 語の一覧の編集画面の形 (区分ごとの語と、代表の {k, w}) */
-export function toCardWords(symbol, wordsById) {
-  const items = itemsOfSymbol(symbol, wordsById)
-  const words = Object.fromEntries(
-    CARD_FIELDS.map((f) => [
-      f.role,
-      items
-        .filter((i) => i.role === f.role)
-        .sort((a, b) => a.order - b.order)
-        .map((i) => ({
-          word: i.notation,
-          kana: i.kana ?? '',
-          rating: i.links[0].rating ?? null,
-          imageUrl: i.links[0].imageUrl ?? '',
-        })),
-    ])
-  )
-  const picks = (symbol.rep?.picks ?? [])
-    .map((p) => (p.wordId ? refOf(items, p.wordId, wordsById) : p))
-    .filter(Boolean)
-  return { words, picks, updatedAt: symbol.updatedAt ?? null }
 }
 
 export function toFf(symbol, wordsById) {

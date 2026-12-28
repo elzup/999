@@ -66,7 +66,7 @@ function resolveWord(t, link, legacyWords) {
   return { id, row: wordRow(t, legacyWord, id, role), legacyWord }
 }
 
-function assignmentRow({ target, link, wordId, rank, previous, now }) {
+function assignmentRow({ t, target, link, wordId, rank, previous, now }) {
   const old = previous.find((a) => a.word_id === wordId)
   return {
     id: old?.id ?? `a_${sha(`${target.pegId}|${target.category}|${wordId}`)}`,
@@ -102,9 +102,7 @@ export function writeBack(t, { symbol, words, now }) {
     target.category === 'card'
       ? cardActions(t, previous, symbol, words)
       : { links: symbol.links, words }
-  // 並びは登録順で決まるので、1 回の保存で足した語も渡された順に時刻をずらす
-  const addedAt = (i) => new Date(Date.parse(now) + i).toISOString()
-  const resolved = actions.links.map((link, i) => {
+  const resolved = actions.links.map((link) => {
     const word = resolveWord(t, link, actions.words)
     const row = assignmentRow({
       t,
@@ -113,7 +111,7 @@ export function writeBack(t, { symbol, words, now }) {
       wordId: word.id,
       rank: ranks.get(link.wordId) ?? null,
       previous,
-      now: addedAt(i),
+      now,
     })
     return { link, ...word, assignment: row }
   })
@@ -186,11 +184,8 @@ function cardActions(t, previous, symbol, words) {
   )
   const old = previous.filter((a) => actionWords.has(a.word_id)).sort(byOrder)
   const joined = old.map((a) => actionWords.get(a.word_id).text).join(',')
-  // 語が 1 つならその結び付きをそのまま使う (よみ・評価を落とさない)
   const isUntouched = (link) =>
-    old.length > 1 &&
-    link.role === 'action' &&
-    words[link.wordId]?.text === joined
+    link.role === 'action' && words[link.wordId]?.text === joined
   const links = symbol.links.flatMap((link) =>
     isUntouched(link)
       ? old.map((a) => ({ wordId: a.word_id, role: 'action' }))

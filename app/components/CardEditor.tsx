@@ -1,28 +1,21 @@
 // カードの語の一覧の編集。数字の編集画面 (NumberDetailTab) と同じ見た目と操作
 import { h } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { CardEntry } from '../data/schema'
-import {
-  fetchCardWords,
-  saveCardWords,
-  type CardRole,
-  type CardWords,
-} from '../lib/cardApi'
+import { cardPegId, fetchPeg, saveCard } from '../lib/cardApi'
 import {
   CARD_ROLES,
-  fromDraft,
+  numberOfCard,
   pickRank,
   toDraft,
   type CardDraft,
+  type CardRole,
   type CardRow,
+  type PegItem,
 } from '../lib/cardWords'
-import { useNumberContext } from '../lib/numberContext'
 import { repMark } from '../lib/repMark'
-import { collectNumberTags } from '../lib/tags'
 import { useBackGuard } from '../lib/useBackGuard'
-import { baseText, setBase } from '../lib/wordTags'
 import { CardFace } from './CardFace'
-import { TagRow } from './NumberDetailTab'
 import Screen, { DockBar, QuitButton } from './Screen'
 
 const RATINGS = [-1, 0, 1, 2, 3]
@@ -30,38 +23,32 @@ const RATINGS = [-1, 0, 1, 2, 3]
 type Props = { c: CardEntry; token: string; onClose: () => void }
 
 export default function CardEditor({ c, token, onClose }: Props) {
-  const cardId = c.suit + c.rank
-  const [doc, setDoc] = useState<CardWords | null>(null)
+  const number = numberOfCard(c)
+  const [items, setItems] = useState<PegItem[] | null>(null)
+  const [shared, setShared] = useState<PegItem[]>([])
   const [draft, setDraft] = useState<CardDraft>({ rows: [], picks: [] })
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState('読み込み中…')
   const [saving, setSaving] = useState(false)
   const added = useRef(0)
-  const ctx = useNumberContext()
-  const knownTags = useMemo(
-    () =>
-      collectNumberTags(ctx?.numbers ?? []).map(({ tag, count }) => ({
-        tag,
-        count,
-        name: ctx?.tagNames?.[tag],
-      })),
-    [ctx?.numbers, ctx?.tagNames]
-  )
 
-  const open = (next: CardWords) => {
-    setDoc(next)
+  const open = (next: PegItem[]) => {
+    setItems(next)
     setDraft(toDraft(next))
     setDirty(false)
   }
 
   useEffect(() => {
-    fetchCardWords(cardId, token)
+    const fail = (error: Error) => setStatus(error.message)
+    fetchPeg(cardPegId(c), 'card', token)
       .then((next) => {
         open(next)
         setStatus('')
       })
-      .catch((error) => setStatus(String(error.message)))
-  }, [cardId, token])
+      .catch(fail)
+    if (number)
+      fetchPeg(`dec:${number}`, 'number', token).then(setShared).catch(fail)
+  }, [cardPegId(c), token])
 
   const change = (next: Partial<CardDraft>) => {
     setDraft((prev) => ({ ...prev, ...next }))
@@ -72,29 +59,33 @@ export default function CardEditor({ c, token, onClose }: Props) {
     change({
       rows: draft.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     })
-  const add = (role: CardRole) => {
+  const add = (role: CardRole, from?: PegItem) => {
     added.current += 1
-    const row = {
+    const row: CardRow = {
       key: `new-${added.current}`,
       role,
-      word: '',
-      kana: '',
+      wordId: from?.word.id,
+      text: from?.word.text ?? '',
+      kana: from?.kana ?? '',
       rating: null,
     }
     change({ rows: [...draft.rows, row] })
   }
 
   const save = async () => {
-    if (!doc || saving) return false
+    if (!items || saving) return false
     setSaving(true)
     setStatus('保存中…')
     try {
-      const body = { ...fromDraft(draft, baseText), updatedAt: doc.updatedAt }
-      open(await saveCardWords(cardId, token, body))
+      open(await saveCard(c, token, items, draft))
       setStatus('保存しました')
       return true
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error))
+      // 途中まで保存されていることがあるので読み直す
+      fetchPeg(cardPegId(c), 'card', token)
+        .then(open)
+        .catch(() => {})
       return false
     } finally {
       setSaving(false)
@@ -119,20 +110,16 @@ export default function CardEditor({ c, token, onClose }: Props) {
             {CARD_ROLES.find(([role]) => role === row.role)?.[1]}
           </span>
           {row.imageUrl ? (
-            <img class="nd-img" src={row.imageUrl} alt={row.word} />
+            <img class="nd-img" src={row.imageUrl} alt={row.text} />
           ) : (
             <span class="nd-img empty" />
           )}
           <div class="nd-fields">
             <input
               class="nd-input"
-              value={baseText(row.word)}
+              value={row.text}
               placeholder="語"
-              onInput={(e) =>
-                edit(row.key, {
-                  word: setBase(row.word, e.currentTarget.value),
-                })
-              }
+              onInput={(e) => edit(row.key, { text: e.currentTarget.value })}
             />
             <input
               class="nd-input kana"
@@ -144,7 +131,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
           <button
             type="button"
             class="nd-del"
-            aria-label={`${row.word} を削除`}
+            aria-label={`${row.text} を削除`}
             onClick={() =>
               change({
                 rows: draft.rows.filter((r) => r.key !== row.key),
@@ -155,11 +142,6 @@ export default function CardEditor({ c, token, onClose }: Props) {
             ×
           </button>
         </div>
-        <TagRow
-          word={row.word}
-          knownTags={knownTags}
-          onApply={(apply) => edit(row.key, { word: apply(row.word) })}
-        />
         <div class="nd-card-foot">
           <div class="nd-rank-group" role="group" aria-label="代表">
             {Array.from({ length: ranks }, (_, i) => i + 1).map((n) => (
@@ -167,7 +149,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
                 key={n}
                 class={'nd-rank' + (rank === n ? ' on' : '')}
                 aria-pressed={rank === n}
-                disabled={!row.word}
+                disabled={!row.text}
                 onClick={() =>
                   change({ picks: pickRank(draft.picks, row.key, n) })
                 }
@@ -195,7 +177,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
   }
 
   // 一覧は下から上へ (人の先頭が親指側)
-  const main = doc ? (
+  const main = items ? (
     <ul class="nd-cards stack-up" style={{ '--stack-gap': '8px' }}>
       {CARD_ROLES.flatMap(([role]) =>
         draft.rows.filter((r) => r.role === role).map(card)
@@ -214,7 +196,23 @@ export default function CardEditor({ c, token, onClose }: Props) {
         </span>
         <QuitButton label="閉じる" onClick={close} />
       </DockBar>
-      {doc ? (
+      {items && shared.length ? (
+        <div class="card-shared">
+          <span>{number} の語</span>
+          {shared
+            .filter((s) => !draft.rows.some((r) => r.wordId === s.word.id))
+            .map((s) => (
+              <button
+                key={s.id}
+                class="nd-add"
+                onClick={() => add(s.word.role, s)}
+              >
+                ＋{s.word.text}
+              </button>
+            ))}
+        </div>
+      ) : null}
+      {items ? (
         <div class="nd-editrow">
           {CARD_ROLES.map(([role, label]) => (
             <button key={role} class="nd-add" onClick={() => add(role)}>

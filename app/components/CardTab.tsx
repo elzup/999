@@ -13,6 +13,8 @@ import {
 } from '../data/storage'
 import { formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
+import { refreshEditedCards } from '../lib/cardApi'
+import { useNumberContext } from '../lib/numberContext'
 import { addAnswer, addRecall, recallTimes } from '../lib/cardStats'
 import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
@@ -124,6 +126,12 @@ function CardTab({
   } | null>(null)
   const [records, setRecords] = useState<TestRecord[]>(loadCardRecords)
   const [stats, setStats] = useState<CardStats>(loadCardStats)
+  const token = useNumberContext()?.token
+
+  // この端末で編集したカードは、語を読み直して重ねる
+  useEffect(() => {
+    if (token) refreshEditedCards(cards, token).catch(() => {})
+  }, [token])
   const [showRecords, setShowRecords] = useState(false)
   const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
   const [reviewMeta, setReviewMeta] = useState({ score: 0, total: 0, time: 0 })

@@ -9670,6 +9670,16 @@ img[data-concept] {
 }
 
 /* カードの語の編集 */
+.card-shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-height: 96px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: var(--text2);
+}
 .card-editor-status {
   flex: 1;
   font-size: 12px;
