@@ -23,9 +23,14 @@ const source = {
   imageSlots: [],
 }
 
-async function setup() {
+async function setup({ noAction = false } = {}) {
   const db = fakeDb()
-  await store.writeAll(db, convert(source).tables)
+  const { tables } = convert(source)
+  // 行動はどのカテゴリにも置けるので、区分の検査は行動を置けない表で確かめる
+  const category_roles = noAction
+    ? tables.category_roles.filter((r) => r.role !== 'action')
+    : tables.category_roles
+  await store.writeAll(db, { ...tables, category_roles })
   const call = (method, path, extra = {}) =>
     handleDbRequest({
       method,
@@ -80,7 +85,7 @@ describe('/db', () => {
   })
 
   it('人 / 物の切り替えは、その語を使う他の peg の区分も検査する', async () => {
-    const { post, get } = await setup()
+    const { post, get } = await setup({ noAction: true })
     expect(
       (
         await post({

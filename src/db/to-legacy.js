@@ -68,8 +68,16 @@ export function toLegacyWords(t) {
 function linksOf(rows, symbolId, words, roles, marks) {
   const counts = new Map()
   const isHex = symbolId.startsWith('hex:')
+  const isTwoSided = !isHex && !symbolId.startsWith('card:')
   return [...rows].sort(byCreated).map((a) => {
-    const role = isHex ? 'hex' : LEGACY_ROLE[roles.get(a.word_id)]
+    const legacy = LEGACY_ROLE[roles.get(a.word_id)]
+    // 番号・日付の画面は人 (wh) と物 (wm) の 2 つの側しか無い。行動の word (カードと共有する動詞) は物の側に並べる。
+    // 行動のまま渡すと画面と配信データから落ち、その画面で保存すると割り当てが消える (write-back の diffRows)
+    const role = isHex
+      ? 'hex'
+      : isTwoSided && legacy === 'action'
+        ? 'thing'
+        : legacy
     const word = words[a.word_id]
     const order = counts.get(role) ?? 0
     counts.set(role, order + 1)

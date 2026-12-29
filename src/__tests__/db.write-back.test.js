@@ -5,6 +5,7 @@ import { convert } from '../db/convert.js'
 import { applyChanges } from '../db/tables.js'
 import { toLegacySymbols } from '../db/to-legacy.js'
 import { targetOf, writeBack } from '../db/write-back.js'
+import { toNumberDoc } from '../db4/to-legacy.js'
 
 const word = (docId, text, extra = {}) => ({
   docId,
@@ -111,5 +112,53 @@ describe('writeBack', () => {
     const { symbol, words } = current()
     const changed = { ...words, w_ki: { ...words.w_ki, source: 'zzz' } }
     expect(() => save(symbol, changed)).toThrow('works に無い出典')
+  })
+})
+
+// 数字の動詞 (乗る など) はカードと同じ word を使い、役は行動 (D-0327 / QA-0208 の b)。
+// 数字の画面は人と物の 2 つの側しか無いので、行動の word は物の側に出して、保存しても行動のまま残す
+describe('数字の行動の word', () => {
+  const withAction = {
+    ...tables,
+    words: tables.words.map((w) =>
+      w.id === 'w_ki' ? { ...w, role: 'action' } : w
+    ),
+    category_roles: [
+      ...tables.category_roles,
+      { category: 'number', role: 'action' },
+    ],
+  }
+  const read = () => {
+    const { symbols, words } = toLegacySymbols(withAction)
+    return { symbol: symbols.find((s) => s.id === 'num:009'), words }
+  }
+
+  it('物の側に並ぶ (画面と配信データから落ちない)', () => {
+    const { symbol, words } = read()
+    expect(symbol.links.find((l) => l.wordId === 'w_ki')).toMatchObject({
+      role: 'thing',
+      order: 0,
+    })
+    expect(String(toNumberDoc(symbol, words).mono)).toContain('木')
+  })
+  it('そのまま保存しても、割り当ても word も変えない', () => {
+    const { symbol, words } = read()
+    expect(writeBack(withAction, { symbol, words, now })).toEqual([])
+  })
+  it('かなを変えて保存しても、物の別 word を作らず行動の word のまま', () => {
+    const { symbol, words } = read()
+    const links = symbol.links.map((l) =>
+      l.wordId === 'w_ki' ? { ...l, kana: 'もく' } : l
+    )
+    const changes = writeBack(withAction, {
+      symbol: { ...symbol, links },
+      words,
+      now,
+    })
+    const next = applyChanges(withAction, changes)
+    expect(next.words.find((w) => w.id === 'w_ki').role).toBe('action')
+    expect(next.words.filter((w) => w.text === '木')).toHaveLength(1)
+    expect(next.assignments.find((a) => a.word_id === 'w_ki').kana).toBe('もく')
+    expect(checkTables(next)).toEqual([])
   })
 })

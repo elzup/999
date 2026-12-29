@@ -53,9 +53,18 @@ function wordRow(t, legacyWord, id, role) {
  * 結び付きごとの語の ID と区分。新しい表の語は区分が 1 つなので、
  * 人の語を物の欄にも置いたときは、区分ごとの別の語にする
  */
-function resolveWord(t, link, legacyWords) {
+function resolveWord(t, link, legacyWords, category) {
   const known = t.words.find((w) => w.id === link.wordId)
-  const role = link.role === 'hex' ? known?.role : TABLE_ROLE[link.role]
+  // 番号・日付の物の側には行動の word も並ぶ (to-legacy.js の linksOf)。そこから戻ってきた行動の word は、
+  // 物の別 word に分けずに行動のまま残す (分けるとカードと共有している word が 2 つに割れる)
+  const keepsAction =
+    category !== 'card' && link.role === 'thing' && known?.role === 'action'
+  const role =
+    link.role === 'hex'
+      ? known?.role
+      : keepsAction
+        ? 'action'
+        : TABLE_ROLE[link.role]
   if (!role) throw new Error(`区分が決まらない: ${link.wordId}`)
   const id =
     known && known.role !== role
@@ -103,7 +112,7 @@ export function writeBack(t, { symbol, words, now }) {
       ? cardActions(t, previous, symbol, words)
       : { links: symbol.links, words }
   const resolved = actions.links.map((link) => {
-    const word = resolveWord(t, link, actions.words)
+    const word = resolveWord(t, link, actions.words, target.category)
     const row = assignmentRow({
       t,
       target,

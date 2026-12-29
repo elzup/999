@@ -38,9 +38,9 @@ describe('表の store', () => {
     expect((await runOperation(db, ['dec:009'], toPerson)).ok).toBe(true)
     expect(db.data.get(collectionOf('words')).get('w_a').role).toBe('person')
 
-    const toAction = (t) =>
-      ops.setWordRole(t, { wordId: 'w_a', role: 'action' })
-    expect((await runOperation(db, ['dec:009'], toAction)).error).toBeTruthy()
+    const toMissing = (t) =>
+      ops.setWordRole(t, { wordId: 'w_none', role: 'object' })
+    expect((await runOperation(db, ['dec:009'], toMissing)).error).toBeTruthy()
     expect(db.data.get(collectionOf('words')).get('w_a').role).toBe('person')
   })
 })

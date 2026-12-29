@@ -115,7 +115,7 @@ describe('ops', () => {
     expect(next.words.map((w) => w.id)).toContain('w1')
     expect(next.assignment_marks).toEqual([])
   })
-  it('人 / 物は語の区分の書き換えだけで切り替わる', () => {
+  it('人 / 物 / 行動は語の区分の書き換えだけで切り替わる。カテゴリに無い区分は拒む', () => {
     const next = run(
       base,
       ops.setWordRole(base, { wordId: 'w1', role: 'object' })
@@ -123,6 +123,13 @@ describe('ops', () => {
     expect(next.words.find((w) => w.id === 'w1').role).toBe('object')
     expect(
       ops.setWordRole(base, { wordId: 'w1', role: 'action' }).error
+    ).toBeUndefined()
+    const noAction = {
+      ...base,
+      category_roles: base.category_roles.filter((r) => r.role !== 'action'),
+    }
+    expect(
+      ops.setWordRole(noAction, { wordId: 'w1', role: 'action' }).error
     ).toBeTruthy()
   })
   it('移すと よみ・評価・印 は付いて回り、元の代表は詰まる', () => {

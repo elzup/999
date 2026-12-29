@@ -69,16 +69,13 @@ export const ROLES = Object.freeze([
   { code: 'object', label: '物' },
 ])
 
-const PO = ['person', 'object']
+// 行動はどのカテゴリにも置ける。番号の動詞 (乗る など) をカードと同じ word にし、役を行動にするため (QA-0208 の b)。
+// 番号・日付の画面は人と物の 2 つの側しか無いので、行動の word は物の側に並ぶ (to-legacy.js の linksOf)
+const PAO = ['person', 'action', 'object']
 export const CATEGORY_ROLES = Object.freeze(
-  Object.entries({
-    number: PO,
-    date: PO,
-    time: PO,
-    hex: PO,
-    card: ['person', 'action', 'object'],
-    archive: PO,
-  }).flatMap(([category, roles]) => roles.map((role) => ({ category, role })))
+  CATEGORIES.flatMap(({ code }) =>
+    PAO.map((role) => ({ category: code, role }))
+  )
 )
 
 export const MARKS = Object.freeze([
