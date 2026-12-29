@@ -239,6 +239,8 @@ const SlideSettingsSchema = z.object({
   bmOnly: z.boolean().default(false),
   skipOk: z.boolean().default(false),
   speech: z.boolean().default(false),
+  /** 読み上げで問題面 (九九なら元の式 «44かける4») も読む */
+  speechPrompt: z.boolean().default(true),
 })
 
 export type SlideSettings = z.infer<typeof SlideSettingsSchema>
@@ -251,6 +253,7 @@ export function loadSlideSettings(): SlideSettings {
     bmOnly: false,
     skipOk: false,
     speech: false,
+    speechPrompt: true,
   })
 }
 

@@ -16,15 +16,20 @@ export const wordSpeech = (word: string, kana?: string) =>
 /**
  * いま読む文。答え面に入ったとき、直前に同じ 1 枚の問題面を読んでいなければ
  * (問題面の待ち 0 / 戻る で答え面から出た) 問題面から続けて読む。
+ * readPrompt が false (元式読み off) なら問題面は読まず、答え面だけ読む。
  */
 export function speechText(
   speech: SlideSpeech | undefined,
   phase: SlidePhase,
-  promptSpoken: boolean
+  promptSpoken: boolean,
+  readPrompt = true
 ): string {
   if (!speech) return ''
-  if (phase === 'prompt') return speech.prompt ?? ''
-  const parts = promptSpoken ? [speech.answer] : [speech.prompt, speech.answer]
+  if (phase === 'prompt') return readPrompt ? (speech.prompt ?? '') : ''
+  const parts =
+    promptSpoken || !readPrompt
+      ? [speech.answer]
+      : [speech.prompt, speech.answer]
   return parts.filter(Boolean).join('。')
 }
 

@@ -27,6 +27,11 @@ describe('slideSpeech', () => {
     expect(speechText(speech, 'answer', false)).toBe('1、2、3。ひふみ')
   })
 
+  it('元式読み off なら問題面は読まず、答え面は答えだけ', () => {
+    expect(speechText(speech, 'prompt', false, false)).toBe('')
+    expect(speechText(speech, 'answer', false, false)).toBe('ひふみ')
+  })
+
   it('読む文が無ければ空', () => {
     expect(speechText(undefined, 'answer', false)).toBe('')
     expect(speechText({ answer: 'x' }, 'prompt', false)).toBe('')

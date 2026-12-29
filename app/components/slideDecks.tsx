@@ -32,6 +32,14 @@ const textFace = (main: string, sub?: string) => (
   </div>
 )
 
+// 九九の答え面: 読みと、積までの式。式は問題面の続きとして読めるよう大きく出す
+const kukuAnswerFace = (yomi: string, expr: string) => (
+  <div class="slide-text">
+    <span class="slide-word-main">{yomi}</span>
+    <span class="slide-kuku-expr">{expr}</span>
+  </div>
+)
+
 const hasWord = (d: NumberEntry) => Boolean(d.wh1 || d.w1 || d.wm1 || d.w2)
 
 function WordRow({
@@ -265,7 +273,7 @@ export function kukuDeck(): SlideDeck {
       id: item.expr,
       prompt: codeFace(exprLeft(item.expr)),
       // 答えは積まで: 上の句 (左辺の読み) + 下の句 (積の読み)
-      answer: textFace(
+      answer: kukuAnswerFace(
         item.yomi,
         `${exprLeft(item.expr)}=${kukuParts(item).prod}`
       ),

@@ -5815,6 +5815,13 @@ button.activate-link {
   font-size: 13px;
   color: var(--text2);
 }
+/* 九九の答え面の式 (44×4=176)。問題面の式 (.slide-num) に次ぐ大きさ */
+.slide-kuku-expr {
+  font: 700 40px var(--font-mono);
+  letter-spacing: 2px;
+  color: var(--accent);
+  line-height: 1.1;
+}
 .slide-tags {
   display: flex;
   flex-wrap: wrap;

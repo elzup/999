@@ -153,7 +153,8 @@ function SlidePlayer({ deck, bookmarks, onToggleBm, onQuit }: Props) {
     const text = speechText(
       cur.speech,
       phase,
-      promptSpokenId.current === cur.id
+      promptSpokenId.current === cur.id,
+      settings.speechPrompt
     )
     promptSpokenId.current = phase === 'prompt' ? cur.id : null
     if (!text) {
@@ -164,7 +165,7 @@ function SlidePlayer({ deck, bookmarks, onToggleBm, onQuit }: Props) {
     return speak(text, () => setSpeaking(false))
     // cur は curId と byId から決まるので curId で見る
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [speechOn, curId, phase])
+  }, [speechOn, settings.speechPrompt, curId, phase])
 
   // 画面を閉じたら読みかけも止める。
   useEffect(() => stopSpeech, [])
@@ -272,6 +273,18 @@ function SlidePlayer({ deck, bookmarks, onToggleBm, onQuit }: Props) {
             }}
           >
             {settings.speech ? '🔊 読上' : '🔇 読上'}
+          </button>
+        ) : null}
+        {speechOn ? (
+          // 読み上げが off の間は意味が無いので出さない
+          <button
+            class={'slide-chip-btn' + (settings.speechPrompt ? ' active' : '')}
+            aria-pressed={settings.speechPrompt}
+            onClick={() =>
+              persist({ ...settings, speechPrompt: !settings.speechPrompt })
+            }
+          >
+            元式読み
           </button>
         ) : null}
         <DelaySlider
