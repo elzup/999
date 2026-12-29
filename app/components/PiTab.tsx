@@ -15,7 +15,8 @@ import ReviewPanel from './ReviewPanel'
 import type { ReviewItem } from './ReviewPanel'
 import TestFeatureList from './TestFeatureList'
 import MarkButton from './MarkButton'
-import Screen, { DockBar, QuitButton } from './Screen'
+import Screen, { DockBar, DockRow, QuitButton } from './Screen'
+import { Segmented } from './Segmented'
 import { useReviewMarks, applyMarks } from '../lib/reviewMarks'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
@@ -37,6 +38,19 @@ type Answer = { idx: number; digit: string; correct: boolean }
 type ChoiceAnswer = { idx: number; picked: string; correct: boolean }
 type Mode = 'view' | 'check' | 'choice'
 type RecordKind = 'check' | 'choice' | 'masked'
+
+// テストする桁数。記録は桁数ごとに分ける (1000 桁は従来のキーのまま)
+type Range = '100' | '1000'
+const RANGE_KEY = 'pi-test-range'
+const RANGE_OPTIONS: { id: Range; label: string }[] = [
+  { id: '100', label: '100桁' },
+  { id: '1000', label: '1000桁' },
+]
+const recordKeys = (range: Range) => ({
+  check: `pi${range}`,
+  choice: `pi${range}choice`,
+  masked: `pi${range}masked`,
+})
 
 function PiCheckGrid({
   answers,
@@ -366,9 +380,17 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
   const [checkPos, setCheckPos] = useState(1)
   const [answers, setAnswers] = useState<Answer[]>([])
   const [startTime, setStartTime] = useState<number | null>(null)
-  const storageKey = 'pi1000'
-  const choiceStorageKey = 'pi1000choice'
-  const maskedStorageKey = 'pi1000masked'
+  // 一覧 (main) は常に 1000 桁
+  const [range, setRange] = useState<Range>(() =>
+    view === 'test' && localStorage.getItem(RANGE_KEY) === '100'
+      ? '100'
+      : '1000'
+  )
+  const {
+    check: storageKey,
+    choice: choiceStorageKey,
+    masked: maskedStorageKey,
+  } = recordKeys(range)
   const [records, setRecords] = useState<Record[]>(() =>
     loadPiRecords(storageKey)
   )
@@ -378,6 +400,15 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
   const [maskedRecords, setMaskedRecords] = useState<Record[]>(() =>
     loadPiRecords(maskedStorageKey)
   )
+  const changeRange = (next: Range) => {
+    const keys = recordKeys(next)
+    setRange(next)
+    setRecords(loadPiRecords(keys.check))
+    setChoiceRecords(loadPiRecords(keys.choice))
+    setMaskedRecords(loadPiRecords(keys.masked))
+    setFinished(false)
+    localStorage.setItem(RANGE_KEY, next)
+  }
   const [finished, setFinished] = useState(false)
   const [showRecords, setShowRecords] = useState(false)
   const [recordsKind, setRecordsKind] = useState<RecordKind>('check')
@@ -392,8 +423,8 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
   const [choiceVariant, setChoiceVariant] = useState<ChoiceVariant>('full')
 
   const digits = PI_1000_DIGITS
-  const totalDigits = 1000
-  const chunkCount = Math.floor(totalDigits / 3) // 333
+  const totalDigits = Number(range)
+  const chunkCount = Math.floor(totalDigits / 3) // 33 / 333
 
   const chunkAt = useCallback(
     (i: number) => digits.slice(1 + i * 3, 1 + i * 3 + 3).join(''),
@@ -700,6 +731,7 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
     <>
       <PiDockBar
         mode={mode}
+        totalDigits={totalDigits}
         lastRecord={lastRecord}
         bestRecord={bestRecord}
         finished={finished}
@@ -736,6 +768,15 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
         />
       ) : view === 'main' ? null : (
         <>
+          <DockRow>
+            <span class="dock-row-label">桁数</span>
+            <Segmented
+              ariaLabel="πテストの桁数"
+              options={RANGE_OPTIONS}
+              value={range}
+              onChange={changeRange}
+            />
+          </DockRow>
           <TestFeatureList
             features={[
               {
@@ -799,6 +840,7 @@ function PiTab({ numbers, view = 'main', slide }: Props) {
 
 type PiDockBarProps = {
   mode: Mode
+  totalDigits: number
   lastRecord: Record | null
   bestRecord: Record | null
   finished: boolean
@@ -818,6 +860,7 @@ type PiDockBarProps = {
 // dock の 1 行目 (旧 PiHeader)。テスト中は進捗・印・終了を右端に寄せる
 function PiDockBar({
   mode,
+  totalDigits,
   lastRecord,
   bestRecord,
   finished,
@@ -838,7 +881,7 @@ function PiDockBar({
         title="π 円周率"
         sub={
           <>
-            1000桁
+            {totalDigits}桁
             {lastRecord || finished ? (
               <RecordSummary last={lastRecord} best={bestRecord} />
             ) : null}
@@ -858,7 +901,7 @@ function PiDockBar({
         }/${choiceAnswers.length}`
 
   return (
-    <DockBar title="π 円周率" sub="1000桁">
+    <DockBar title="π 円周率" sub={`${totalDigits}桁`}>
       <span class="dock-progress">{progress}</span>
       {!finished && markLabel ? (
         <MarkButton
