@@ -6794,16 +6794,27 @@ button.is-failed {
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
+/* テスト一覧が長いと画面の高さを超える (曜日 › テスト)。そのときだけ縮んでスクロールする。
+   column-reverse で初期位置を下端 (親指側) にし、中身は .screen-dock-inner に包んで並びを保つ。
+   main のような上端の薄消し (mask-image) は付けない。mask は重なり順の区切りを作り、dock の中に
+   置くテスト画面 (.test-screen、fixed 全画面) が Tab Bar の下に潜る */
 .screen-dock {
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: column-reverse;
   padding: 8px;
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
-.screen-dock:empty {
+.screen-dock-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 中身が空 (null だけの fragment など) なら枠も出さない */
+.screen-dock:has(> .screen-dock-inner:empty) {
   display: none;
 }
 

@@ -66,7 +66,12 @@ function Screen({ main, panel, dock, isTest, class: extra, onClick }: Props) {
         <div class="screen-main-inner">{main}</div>
       </div>
       {panel ? <div class="screen-panel">{panel}</div> : null}
-      {dock ? <div class="screen-dock">{dock}</div> : null}
+      {/* dock も main と同じく、画面に収まらないときは下端 (親指側) から見せて上へスクロールする */}
+      {dock ? (
+        <div class="screen-dock">
+          <div class="screen-dock-inner">{dock}</div>
+        </div>
+      ) : null}
     </div>
   )
 }
