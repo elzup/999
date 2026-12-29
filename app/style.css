@@ -2905,7 +2905,7 @@ body {
   font: 10px var(--font-mono);
 }
 .kuku-dan-num {
-  font: 700 12px/1 var(--font-mono);
+  font: 700 12px / 1 var(--font-mono);
 }
 .kuku-dan-lines {
   display: flex;
@@ -2957,7 +2957,7 @@ body {
 .kuku-dan-code {
   padding: 0 6px;
   border-radius: 4px;
-  font: 700 11px/18px var(--font-mono);
+  font: 700 11px / 18px var(--font-mono);
   color: var(--bg);
   background: var(--c);
   white-space: nowrap;
