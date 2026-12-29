@@ -25,7 +25,8 @@ const KIND_COLOR: Record<string, string> = {
   error: '#ef4444',
 }
 
-// 背景 = グループ内シェア。高シェアほど明るい緑。
+// 背景 = グループ内シェア。高シェアほど明るい緑。語の無い枠・融合も分母に入れる
+// (それらを分母から外した最多の読みのシェアが結晶度、docs/recall-research-notes.md の 5)
 function shareBg(ratio: number) {
   const L = 20 + ratio * 48
   return {

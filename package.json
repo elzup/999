@@ -24,6 +24,7 @@
     "db:rules": "firebase deploy --only firestore:rules",
     "score": "node src/score-words.js",
     "stats:goro": "node src/analyze-goro-stats.js",
+    "stats:crystal": "node scripts/goro-crystal.ts",
     "graph:alloc": "node src/generate-allocation-graph.js",
     "check:kana": "node src/check-kana.js",
     "check:digits": "node src/check-digits.js",
