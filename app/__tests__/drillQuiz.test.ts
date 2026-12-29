@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
+  MOD7_MAX,
+  MOD7_MIN,
   leapQuestionOf,
   leapReason,
+  mod7Answer,
+  mod7Formula,
+  mod7Question,
   sumAnswer,
   sumQuestion,
   trickyLeapYear,
@@ -62,5 +67,29 @@ describe('4 つの足し算 (mod 7)', () => {
       expect(sumAnswer(q)).toBe((a + b + c + d) % 7)
     }
     expect(sumAnswer({ terms: [3, 5, 2, 27] })).toBe(2)
+  })
+})
+
+describe('7 の余り', () => {
+  it('8〜31 を出し、答えは 7 で割った余り', () => {
+    const seen = new Set<number>()
+    for (let i = 0; i < 2000; i++) {
+      const q = mod7Question()
+      expect(q.n).toBeGreaterThanOrEqual(MOD7_MIN)
+      expect(q.n).toBeLessThanOrEqual(MOD7_MAX)
+      expect(mod7Answer(q)).toBe(q.n % 7)
+      seen.add(q.n)
+    }
+    expect(seen.size).toBe(MOD7_MAX - MOD7_MIN + 1)
+  })
+
+  it('乱数の端で 8 と 31', () => {
+    expect(mod7Question(seq([0])).n).toBe(8)
+    expect(mod7Question(seq([0.9999])).n).toBe(31)
+  })
+
+  it('解説の式', () => {
+    expect(mod7Formula({ n: 23 })).toBe('23 = 7 × 3 + 2')
+    expect(mod7Formula({ n: 28 })).toBe('28 = 7 × 4 + 0')
   })
 })

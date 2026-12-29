@@ -4,6 +4,11 @@ import {
   LEAP_CHOICES,
   leapQuestionOf,
   leapReason,
+  MOD7_MAX,
+  MOD7_MIN,
+  mod7Answer,
+  mod7Formula,
+  mod7Question,
   sumAnswer,
   sumOf,
   sumPrompt,
@@ -17,7 +22,7 @@ import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import type { TestFeatureAction } from './TestFeatureList'
 
-// 曜日の暗算の下ごしらえのドリル (うるう年 ○ / ×、4 つの足し算、D-0317)。
+// 曜日の暗算の下ごしらえのドリル (うるう年 ○ / ×、4 つの足し算、D-0317 / 7 の余り)。
 // 曜日テストと同じ回答画面 (ChoiceListQuiz) で、10 問かエンドレス
 
 type Drill = { question: ListQuestion; explain: h.JSX.Element }
@@ -102,6 +107,28 @@ function makeSum(): Drill {
   }
 }
 
+// 7 の倍数を下から数えて余りを出す。28 までの倍数が分かれば 31 まで届く
+const SEVENS = '7・14・21・28'
+
+function makeMod7(): Drill {
+  const q = mod7Question()
+  const answer = String(mod7Answer(q))
+  return {
+    question: singlePart({
+      prompt: String(q.n),
+      answer,
+      choices: CODE_CHOICES,
+    }),
+    explain: (
+      <Explain
+        head={String(q.n)}
+        answer={answer}
+        lines={[mod7Formula(q), `7 の倍数 ${SEVENS} のすぐ下から数える`]}
+      />
+    ),
+  }
+}
+
 export const LEAP_DRILL: DrillSpec = {
   featureId: 'leap-drill',
   title: 'うるう年 ○×',
@@ -116,6 +143,14 @@ export const SUM_DRILL: DrillSpec = {
   recordsKey: 'sumDrill999',
   screenClass: 'is-weekday',
   make: makeSum,
+}
+
+export const MOD7_DRILL: DrillSpec = {
+  featureId: 'mod7-drill',
+  title: `7 の余り (${MOD7_MIN}〜${MOD7_MAX})`,
+  recordsKey: 'mod7Drill999',
+  screenClass: 'is-weekday',
+  make: makeMod7,
 }
 
 type DrillRun = { questions: ListQuestion[] | null; id: number }

@@ -79,3 +79,22 @@ export function sumQuestion(random: Random = Math.random): SumQuestion {
 export const sumOf = (q: SumQuestion) => q.terms.reduce((a, b) => a + b, 0)
 export const sumAnswer = (q: SumQuestion) => sumOf(q) % 7
 export const sumPrompt = (q: SumQuestion) => q.terms.join(' + ')
+
+// ─── 7 の余り ───
+// 日 (1〜31) を先に 7 で割っておくと曜日の足し算が楽になる。0〜7 は見れば分かるので 8 から出す
+export const MOD7_MIN = 8
+export const MOD7_MAX = 31
+
+export type Mod7Question = { n: number }
+
+export function mod7Question(random: Random = Math.random): Mod7Question {
+  return {
+    n: MOD7_MIN + Math.floor(random() * (MOD7_MAX - MOD7_MIN + 1)),
+  }
+}
+
+export const mod7Answer = (q: Mod7Question) => q.n % 7
+
+/** 解説の 1 行目: 23 = 7 × 3 + 2 */
+export const mod7Formula = (q: Mod7Question) =>
+  `${q.n} = 7 × ${Math.floor(q.n / 7)} + ${mod7Answer(q)}`

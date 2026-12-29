@@ -7,7 +7,12 @@ import YearMapTab from './YearMapTab'
 import WeekMapTab from './WeekMapTab'
 import WeekCodeTab from './WeekCodeTab'
 import { YM_CODE_SPEC, YM_MAP_SPEC } from './weekCodeSpecs'
-import { LEAP_DRILL, SUM_DRILL, useDrillTest } from './DrillQuizTest'
+import {
+  LEAP_DRILL,
+  MOD7_DRILL,
+  SUM_DRILL,
+  useDrillTest,
+} from './DrillQuizTest'
 import { useSlideTest } from './SlideLauncher'
 import TestFeatureList, { TestFeatureSection } from './TestFeatureList'
 import { useD3CheckTest } from './D3CheckTest'
@@ -86,6 +91,7 @@ function WeekdayTestTab() {
   const parts = partsYm ? partsYmTest : partsHm
   const leap = useDrillTest(LEAP_DRILL, endless)
   const sum = useDrillTest(SUM_DRILL, endless)
+  const mod7 = useDrillTest(MOD7_DRILL, endless)
   return (
     <Screen
       main={null}
@@ -133,6 +139,7 @@ function WeekdayTestTab() {
                 weekday.feature,
                 parts.feature,
                 leap.feature,
+                mod7.feature,
                 sum.feature,
               ]}
             />
@@ -148,6 +155,7 @@ function WeekdayTestTab() {
           {partsYmTest.overlay}
           {leap.overlay}
           {sum.overlay}
+          {mod7.overlay}
         </>
       }
     />
