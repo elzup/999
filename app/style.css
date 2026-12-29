@@ -44,6 +44,10 @@
   --ov-card: #f472b6;
   --ov-week: #22d3ee;
   --ov-cell: #1f222c;
+  /* 九九の難易度 (易・中・難)。成績の緑・黄・赤と混ざらない色相にする */
+  --kuku-tier-easy: #67e8f9;
+  --kuku-tier-mid: #6366f1;
+  --kuku-tier-hard: #e879f9;
   --img-bg: #eceff1; /* 透過画像をダークテーマ上でも見やすくする白グレー地 */
   --bar-h: 56px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -2847,43 +2851,132 @@ body {
 }
 
 /* AB(ABxC の先頭2桁)ごとの練習グリッド。セルにベストスコアを表示する */
-.kuku-ab-grid {
+/* ===== 九九 › 段 (D-0322〜D-0324): 9×9 のグリッド (A-6) と選んだ段の表 (B-2) ===== */
+/* マスの上の線 = 8 問の難易度、下の線 = 1 問ずつの成績、地 (--t) = 段のまとめの成績 */
+.kuku-dan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
+  grid-template-columns: 14px repeat(9, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px 2px;
 }
-.kuku-ab-cell {
+.kuku-dan-axis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px var(--font-mono);
+  color: var(--text2);
+}
+.kuku-dan-cell {
+  aspect-ratio: 1 / 1.08;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 10px 4px;
+  justify-content: space-between;
+  padding: 3px 3px 4px;
+  font: inherit;
+  text-align: left;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--t) 24%, var(--surface));
   color: var(--text);
   cursor: pointer;
 }
-.kuku-ab-cell.ok {
-  border-color: #4ade80;
-  background: color-mix(in srgb, #4ade80 14%, var(--surface));
+.kuku-dan-cell:hover {
+  border-color: var(--text2);
+  background: color-mix(in srgb, var(--t) 34%, var(--surface));
+  color: var(--text);
 }
-.kuku-ab-cell.mid {
-  border-color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+.kuku-dan-cell.selected {
+  border-color: var(--text);
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  color: var(--text);
 }
-.kuku-ab-cell.low {
-  border-color: #f87171;
-  background: color-mix(in srgb, #f87171 14%, var(--surface));
+.kuku-dan-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
-.kuku-ab-num {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-weight: bold;
-}
-.kuku-ab-score {
-  font-size: 12px;
+/* 11 は九九の対象外 */
+.kuku-dan-cell.is-empty {
+  cursor: default;
+  background: transparent;
+  border-style: dashed;
   color: var(--text2);
+  font: 10px var(--font-mono);
+}
+.kuku-dan-num {
+  font: 700 12px/1 var(--font-mono);
+}
+.kuku-dan-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kuku-dan-line {
+  display: flex;
+  gap: 1px;
+  height: 5px;
+}
+.kuku-dan-seg {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--c);
+}
+/* 繰り上がりが無く九九の対象外の C (12 の段の ×2 など) */
+.kuku-dan-seg.off {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kuku-dan-table {
+  --stack-gap: 2px;
+}
+.kuku-dan-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.kuku-dan-row:nth-child(odd) {
+  background: var(--bg);
+}
+.kuku-dan-row.off {
+  color: var(--text2);
+}
+.kuku-dan-c,
+.kuku-dan-expr,
+.kuku-dan-sec {
+  font-family: var(--font-mono);
+}
+.kuku-dan-sec {
+  text-align: right;
+  color: var(--text2);
+}
+.kuku-dan-code {
+  padding: 0 6px;
+  border-radius: 4px;
+  font: 700 11px/18px var(--font-mono);
+  color: var(--bg);
+  background: var(--c);
+  white-space: nowrap;
+}
+.kuku-dan-code.off {
+  color: var(--text2);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-weight: 400;
+}
+.kuku-dan-dots {
+  display: flex;
+  gap: 3px;
+}
+.kuku-dan-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
 }
 
 /* 九九 読みテスト (choice) - cm-* を流用しつつ正誤フィードバックを追加 */

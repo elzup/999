@@ -26,6 +26,10 @@ export type ReviewItem = {
   num?: string
   /** 行の右端に添える一言 (年コードなら 2桁 XY の語) */
   note?: string
+  /** 1 問ずつの成績を記録するキー (ChoiceQuestion.statKey) */
+  statKey?: string
+  /** 問題を出してから答えるまでの時間 */
+  ms?: number
   /**
    * 答えが複数ある問題 (曜日の分解など) の列ごとの答え。渡すと 自分の答え→正解 の
    * 代わりに、列ごとの 正解 / スキップ / 不正解 を並べる

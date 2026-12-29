@@ -175,6 +175,34 @@ export const CardStatsSchema = z.record(z.string(), CardStatSchema)
 
 export type CardStats = z.infer<typeof CardStatsSchema>
 
+/** 九九 1 問の答え 1 回の印。正答でも遅ければ slow */
+export const KukuMarkSchema = z.enum(['ok', 'slow', 'ng'])
+
+export type KukuMark = z.infer<typeof KukuMarkSchema>
+
+// 九九 1 問 (キーは左辺 "27x4") の成績。時間の扱いはカードの選択テスト (CardStat) と同じ
+export const KukuStatSchema = z.object({
+  attempts: z.number().default(0),
+  wrong: z.number().default(0),
+  /** 回答時間の合計 (ms)。ハズレ値と時間の無い回答は入れない */
+  totalTime: z.number().default(0),
+  /** totalTime に入れた回数 */
+  timed: z.number().default(0),
+  /** 直近の答え (古い → 新しい) */
+  recent: z.array(KukuMarkSchema).default([]),
+})
+
+export type KukuStat = z.infer<typeof KukuStatSchema>
+
+export const KukuStatsSchema = z.record(z.string(), KukuStatSchema)
+
+export type KukuStats = z.infer<typeof KukuStatsSchema>
+
+/** 段のテストの出す順 */
+export const KukuDanOrderSchema = z.enum(['order', 'random'])
+
+export type KukuDanOrder = z.infer<typeof KukuDanOrderSchema>
+
 export const CardTrainSettingsSchema = z.object({
   groupSize: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(2),
   direction: z.enum(['right', 'left']).default('right'),

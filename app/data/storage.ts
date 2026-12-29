@@ -3,12 +3,16 @@ import {
   RecordSchema,
   CardStatsSchema,
   CardTrainSettingsSchema,
+  KukuDanOrderSchema,
+  KukuStatsSchema,
 } from './schema'
 import { VALID_TABS } from './constants'
 import type {
   Record as QuizRecord,
   CardStats,
   CardTrainSettings,
+  KukuDanOrder,
+  KukuStats,
 } from './schema'
 import type { TabId } from './constants'
 
@@ -206,25 +210,22 @@ export function saveWeekdayRecords(records: QuizRecord[]) {
   saveJson('weekday999', records)
 }
 
-// 九九 AB(=ABxC の AB) ごとの練習スコア。AB キーで best/last を保存する。
-export type KukuAbScore = {
-  best: number
-  last: number
-  total: number
-  date: string
+// 九九 1 問ずつの成績 (キーは左辺 "27x4")。段の画面の線と表に使う。
+// 段ごとの最高点だけを持っていた旧 kukuAbScores999 は読まない (1 問ずつに置き換え、D-0323)
+export function loadKukuStats(): KukuStats {
+  return loadJson('kukuStats999', KukuStatsSchema, {})
 }
 
-export function loadKukuAbScores(): Record<string, KukuAbScore> {
-  try {
-    const raw = localStorage.getItem('kukuAbScores999')
-    return raw ? (JSON.parse(raw) as Record<string, KukuAbScore>) : {}
-  } catch {
-    return {}
-  }
+export function saveKukuStats(stats: KukuStats) {
+  saveJson('kukuStats999', stats)
 }
 
-export function saveKukuAbScores(scores: Record<string, KukuAbScore>) {
-  localStorage.setItem('kukuAbScores999', JSON.stringify(scores))
+export function loadKukuDanOrder(): KukuDanOrder {
+  return loadJson('kukuDanOrder999', KukuDanOrderSchema, 'order')
+}
+
+export function saveKukuDanOrder(order: KukuDanOrder) {
+  saveJson('kukuDanOrder999', order)
 }
 
 // スライドショー設定 (モード / 待ち時間 / 絞り込み) を永続化する。全デッキ共通。

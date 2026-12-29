@@ -21,6 +21,8 @@ export type ChoiceQuestion = {
   choices: string[]
   /** 振り返りでブックマークする際のキー(例: 'n:573')。無ければ★を出さない。 */
   bmKey?: string
+  /** 1 問ずつの成績を記録するキー (九九なら左辺 '27x4')。振り返りの項目にそのまま渡す */
+  statKey?: string
 }
 
 export type QuizSummary = {
@@ -129,12 +131,18 @@ function ChoiceQuiz({
   const explainOpenedAt = useRef(0)
   // 最後の問題に答えた時刻。«結果を見る» を押すまでの間は時間に入れない
   const finishedAtRef = useRef(0)
+  // いまの問題を出した時刻。1 問ずつの回答時間 (振り返りの ms) に使う
+  const shownAtRef = useRef(Date.now())
+  useEffect(() => {
+    shownAtRef.current = Date.now()
+  }, [idx])
 
   const pick = useCallback(
     (choice: string) => {
       if (picked !== null) return
       vibrate()
-      if (isLast) finishedAtRef.current = Date.now()
+      const now = Date.now()
+      if (isLast) finishedAtRef.current = now
       const correct = choice === q.answer
       dispatch({
         type: 'pick',
@@ -146,6 +154,8 @@ function ChoiceQuiz({
           userAnswer: choice,
           rightAnswer: q.answer,
           bmKey: q.bmKey,
+          statKey: q.statKey,
+          ms: now - shownAtRef.current,
         },
       })
     },
@@ -187,7 +197,10 @@ function ChoiceQuiz({
   }, [])
   // 戻ったらすぐ競技に戻す: 答えを見ていた問題ならそのまま次へ送る
   const closeExplain = useCallback(() => {
-    pausedMsRef.current += Date.now() - explainOpenedAt.current
+    const pausedFor = Date.now() - explainOpenedAt.current
+    pausedMsRef.current += pausedFor
+    // まだ答えていない問題の上で解説を見ていたなら、その間はこの問題の時間に入れない
+    if (picked === null) shownAtRef.current += pausedFor
     setExplainIdx(null)
     if (picked !== null && !isLast) advance()
   }, [picked, isLast, advance])

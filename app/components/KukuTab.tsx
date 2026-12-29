@@ -1,6 +1,6 @@
 import type { TestViewProps } from './SlideTestGroup'
 import { useState, useCallback, useMemo } from 'preact/hooks'
-import type { NumberEntry } from '../data/schema'
+import type { KukuDanOrder, NumberEntry } from '../data/schema'
 import TestFeatureList from './TestFeatureList'
 import Screen, { DockBar, DockRow } from './Screen'
 import { Segmented } from './Segmented'
@@ -9,16 +9,24 @@ import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
 import DetailSheet from './DetailSheet'
 import NumDetailPanel from './NumDetailPanel'
+import {
+  KukuDanGrid,
+  KukuDanTable,
+  danAnsweredLabel,
+  type DanIndex,
+} from './KukuDan'
+import { useSlideTest } from './SlideLauncher'
+import { kukuDanDeck } from './slideDecks'
 import { useQuizRecords } from '../lib/useQuizRecords'
 import {
   buildQuiz,
-  buildQuestion,
-  shuffle,
   makeRng,
   getKukuItems,
   exprLeft,
   type KukuItem,
 } from '../lib/kukuQuiz'
+import { danItems, danList, danQuestions, kukuKey } from '../lib/kukuDan'
+import { addKukuAnswers } from '../lib/kukuStats'
 import {
   bakedLower,
   kukuHundreds,
@@ -31,7 +39,12 @@ import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
 import { nameOf } from '../lib/numberDetail'
 import { wordImage } from '../lib/wordImage'
-import { loadKukuAbScores, saveKukuAbScores } from '../data/storage'
+import {
+  loadKukuDanOrder,
+  loadKukuStats,
+  saveKukuDanOrder,
+  saveKukuStats,
+} from '../data/storage'
 
 const RECORDS_KEY = 'kuku999'
 
@@ -41,31 +54,6 @@ const QUIZ_LEN = 10
 const THUMB_PX = 44
 // テスト面は一覧を描かないので代表を読まない (useHundredsRepSlots は同じ配列を渡し続ける必要がある)
 const NO_HUNDREDS: readonly number[] = []
-
-// ABxC の AB (先頭の2桁) を取り出す。AB ごとの練習/スコアに使う。
-const abOf = (it: KukuItem) => it.expr.split('x')[0]
-
-const AB_LIST: string[] = (() => {
-  const seen = new Set<string>()
-  for (const it of getKukuItems()) seen.add(abOf(it))
-  return [...seen].sort((a, b) => Number(a) - Number(b))
-})()
-
-const AB_COUNTS: Record<string, number> = (() => {
-  const m: Record<string, number> = {}
-  for (const it of getKukuItems()) m[abOf(it)] = (m[abOf(it)] || 0) + 1
-  return m
-})()
-
-/** 指定 AB の全 C を出題。誤答は全体から採って選択肢に変化をつける。 */
-function buildAbQuestions(ab: string): ChoiceQuestion[] {
-  const pool = getKukuItems().filter((it) => abOf(it) === ab)
-  const rng = makeRng(Date.now())
-  return shuffle(pool, rng).map((item) => {
-    const q = buildQuestion(item, getKukuItems(), rng)
-    return { prompt: q.left, answer: q.answer, choices: q.choices }
-  })
-}
 
 const TIERS = [
   { key: 'easy', label: '易', desc: '足し算なし系 + JI·E0' },
@@ -98,12 +86,33 @@ function buildKukuQuestions(tier: TierKey): ChoiceQuestion[] {
     prompt: q.left,
     answer: q.answer,
     choices: q.choices,
+    statKey: q.expr.split('=')[0],
   }))
 }
 
 type QuizRun = { questions: ChoiceQuestion[]; id: number; ab?: string }
 
-type View = 'list' | 'lyrics' | 'ab'
+type View = 'list' | 'lyrics' | 'dan'
+
+const DAN_ORDERS: { id: KukuDanOrder; label: string }[] = [
+  { id: 'order', label: '順番' },
+  { id: 'random', label: 'ランダム' },
+]
+
+/** 段 → C → 問題。kuku.json は起動後に届くので、描くときに作る */
+function buildDanIndex(items: readonly KukuItem[]): DanIndex {
+  return new Map(
+    danList(items).map((ab) => [
+      ab,
+      new Map(
+        danItems(items, ab).map((item) => [
+          Number(kukuKey(item).split('x')[1]),
+          item,
+        ])
+      ),
+    ])
+  )
+}
 
 /** 式は大きく、× と = は薄く (C-3 で «数式はもっと大きく») */
 function KukuExpr({ item }: { item: KukuItem }) {
@@ -176,7 +185,7 @@ type Props = TestViewProps & {
   onToggleBm: (key: string) => void
 }
 
-// 表示の切り替え (一覧 / 歌詞 / AB別) と名前がぶつかるので、本体 / テストは part と呼ぶ
+// 表示の切り替え (一覧 / 歌詞 / 段) と名前がぶつかるので、本体 / テストは part と呼ぶ
 function KukuTab({
   view: part = 'main',
   slide,
@@ -189,7 +198,8 @@ function KukuTab({
   const [run, setRun] = useState<QuizRun | null>(null)
   const [summary, setSummary] = useState<QuizSummary | null>(null)
   const [showRecords, setShowRecords] = useState(false)
-  const [abScores, setAbScores] = useState(loadKukuAbScores)
+  const [stats, setStats] = useState(loadKukuStats)
+  const [danOrder, setDanOrder] = useState(loadKukuDanOrder)
   const rec = useQuizRecords(RECORDS_KEY)
   const items = useMemo(
     () => getKukuItems().filter((it) => it.tier === tier),
@@ -211,8 +221,34 @@ function KukuTab({
     )
   }, [items, numbers, slots, images])
 
-  const order = useMemo(() => items.map((it) => it.expr), [items])
-  const { selected, toggle, clear, nav } = useSelection<string>(order, exprLeft)
+  // kuku.json は起動後の配信で差し替わる (SWR) ので、配列が替われば作り直す
+  const allKuku = getKukuItems()
+  const danIndex = useMemo(() => buildDanIndex(allKuku), [allKuku])
+  const dans = useMemo(() => [...danIndex.keys()], [danIndex])
+
+  // 一覧は式、段のグリッドは段を選ぶ。表示を替えると選択は外す (changeView)
+  const order = useMemo(
+    () => (view === 'dan' ? dans : items.map((it) => it.expr)),
+    [view, dans, items]
+  )
+  const { selected, toggle, clear, nav } = useSelection<string>(
+    order,
+    view === 'dan' ? (ab) => `${ab}の段` : exprLeft
+  )
+  const isDanView = part === 'main' && view === 'dan'
+  const selDan = isDanView ? selected : null
+  const selDanProblems = selDan ? danIndex.get(selDan) : undefined
+  const danDeck = useMemo(
+    () => kukuDanDeck(selDan ?? ''),
+    // allKuku: 配信で問題が差し替わったらデッキも作り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selDan, allKuku]
+  )
+  const danSlide = useSlideTest({ deck: danDeck })
+  const changeDanOrder = (next: KukuDanOrder) => {
+    setDanOrder(next)
+    saveKukuDanOrder(next)
+  }
   const changeTier = (next: TierKey) => {
     setTier(next)
     clear()
@@ -230,37 +266,32 @@ function KukuTab({
     }))
   }, [tier])
 
-  const startAbQuiz = useCallback((ab: string) => {
-    setSummary(null)
-    setRun((prev) => ({
-      questions: buildAbQuestions(ab),
-      id: (prev?.id ?? 0) + 1,
-      ab,
-    }))
-  }, [])
+  const startDanQuiz = useCallback(
+    (ab: string) => {
+      setSummary(null)
+      setRun((prev) => ({
+        questions: danQuestions(ab, danOrder, makeRng(Date.now())),
+        id: (prev?.id ?? 0) + 1,
+        ab,
+      }))
+    },
+    [danOrder]
+  )
 
   const onComplete = useCallback(
     (s: QuizSummary) => {
       setSummary(s)
-      if (run?.ab) {
-        // AB 別練習は AB キーで best/last を保存する。
-        setAbScores((prev) => {
-          const before = prev[run.ab!]
-          const next = {
-            ...prev,
-            [run.ab!]: {
-              last: s.score,
-              best: Math.max(before?.best ?? 0, s.score),
-              total: s.total,
-              date: new Date().toISOString(),
-            },
-          }
-          saveKukuAbScores(next)
-          return next
-        })
-      } else {
-        rec.addRecord(s)
-      }
+      // 読みテストも段のテストも 1 問ずつの成績に足す (段のグリッドの線と表の色になる)
+      const answers = s.reviews.flatMap((r) =>
+        r.statKey ? [{ key: r.statKey, correct: r.correct, ms: r.ms }] : []
+      )
+      setStats((prev) => {
+        const next = addKukuAnswers(prev, answers)
+        saveKukuStats(next)
+        return next
+      })
+      // 前回・最高は 10 問の読みテストの記録。8 問の段のテストは混ぜない
+      if (!run?.ab) rec.addRecord(s)
     },
     [rec, run]
   )
@@ -271,7 +302,7 @@ function KukuTab({
     return (
       <ReviewPanel
         title={run.ab ? `九九 ${run.ab}の段` : '九九 読みテスト'}
-        history={rec.records}
+        history={run.ab ? undefined : rec.records}
         score={summary.score}
         total={summary.total}
         time={summary.time}
@@ -289,7 +320,9 @@ function KukuTab({
       <ChoiceQuiz
         key={run.id}
         title={
-          run.ab ? `九九 ${run.ab}の段` : `九九 読みテスト（${active.label}）`
+          run.ab
+            ? `九九 ${run.ab}の段（${danOrder === 'random' ? 'ランダム' : '順番'}）`
+            : `九九 読みテスト（${active.label}）`
         }
         questions={run.questions}
         promptClass="kuku-quiz-face"
@@ -299,7 +332,7 @@ function KukuTab({
     )
   }
 
-  // 一覧・歌詞・AB グリッドとも先頭を下端 (親指側) に置き上へ積む
+  // 一覧・歌詞・段のグリッドとも先頭を下端 (親指側) に置き上へ積む
   const main =
     view === 'list' ? (
       <div class="stack-up">
@@ -334,30 +367,13 @@ function KukuTab({
         ))}
       </div>
     ) : (
-      // セル自体が AB 別練習の開始ボタン (一覧の要素なので main に置く)
-      <div class="kuku-ab-grid grid-up" style={{ '--cols': 4, '--gap': '8px' }}>
-        {AB_LIST.map((ab) => {
-          const sc = abScores[ab]
-          const ratio = sc ? sc.best / sc.total : -1
-          const cls =
-            'kuku-ab-cell' +
-            (ratio < 0
-              ? ''
-              : ratio >= 0.9
-                ? ' ok'
-                : ratio >= 0.6
-                  ? ' mid'
-                  : ' low')
-          return (
-            <button key={ab} class={cls} onClick={() => startAbQuiz(ab)}>
-              <span class="kuku-ab-num">{ab}</span>
-              <span class="kuku-ab-score">
-                {sc ? `${sc.best}/${sc.total}` : `${AB_COUNTS[ab]}問`}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+      // マスは段を選ぶだけ。テストとスライドは選んだ段の Dock から始める (D-0323)
+      <KukuDanGrid
+        index={danIndex}
+        stats={stats}
+        selected={selDan}
+        onToggle={toggle}
+      />
     )
 
   const dock = (
@@ -365,45 +381,79 @@ function KukuTab({
       <DockBar
         title="九九"
         sub={
-          <>
-            {items.length}件
-            {rec.last ? (
-              <span class="dock-rec">
-                前回 <b>{rec.last.score}</b>/{rec.last.total}
-                {rec.best ? (
-                  <>
-                    {' '}
-                    最高 <b class="is-best">{rec.best.score}</b>/
-                    {rec.best.total}
-                  </>
-                ) : null}
-              </span>
-            ) : null}
-          </>
+          isDanView ? (
+            `${dans.length}段`
+          ) : (
+            <>
+              {items.length}件
+              {rec.last ? (
+                <span class="dock-rec">
+                  前回 <b>{rec.last.score}</b>/{rec.last.total}
+                  {rec.best ? (
+                    <>
+                      {' '}
+                      最高 <b class="is-best">{rec.best.score}</b>/
+                      {rec.best.total}
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+            </>
+          )
         }
       />
-      <DockRow>
-        <span class="dock-row-label">{active.desc}</span>
-        <Segmented
-          ariaLabel="難しさ"
-          options={TIERS.map((t) => ({ id: t.key, label: t.label }))}
-          value={tier}
-          onChange={changeTier}
-        />
-      </DockRow>
-      {part === 'main' ? (
+      {isDanView ? null : (
         <DockRow>
+          <span class="dock-row-label">{active.desc}</span>
           <Segmented
-            ariaLabel="表示"
-            options={[
-              { id: 'list', label: '一覧' },
-              { id: 'lyrics', label: '歌詞' },
-              { id: 'ab', label: 'AB別' },
-            ]}
-            value={view}
-            onChange={changeView}
+            ariaLabel="難しさ"
+            options={TIERS.map((t) => ({ id: t.key, label: t.label }))}
+            value={tier}
+            onChange={changeTier}
           />
         </DockRow>
+      )}
+      {part === 'main' ? (
+        <>
+          <DockRow>
+            <Segmented
+              ariaLabel="表示"
+              options={[
+                { id: 'list', label: '一覧' },
+                { id: 'lyrics', label: '歌詞' },
+                { id: 'dan', label: '段' },
+              ]}
+              value={view}
+              onChange={changeView}
+            />
+          </DockRow>
+          {selDan && selDanProblems ? (
+            // 段を選ぶまではテスト・スライドを出さない (usecases.md の S0)
+            <>
+              <DockRow>
+                <span class="dock-row-label">出す順</span>
+                <Segmented
+                  ariaLabel="出す順"
+                  options={DAN_ORDERS}
+                  value={danOrder}
+                  onChange={changeDanOrder}
+                />
+              </DockRow>
+              <TestFeatureList
+                features={[
+                  {
+                    id: 'kuku-dan',
+                    title: `${selDan}の段 テスト`,
+                    count: `${selDanProblems.size}問`,
+                    inputMethod: 'choice',
+                    onStart: () => startDanQuiz(selDan),
+                  },
+                  danSlide.feature,
+                ]}
+              />
+            </>
+          ) : null}
+        </>
       ) : (
         <>
           <TestFeatureList
@@ -423,6 +473,20 @@ function KukuTab({
       )}
     </>
   )
+
+  const danPanel =
+    selDan && selDanProblems ? (
+      <DetailSheet
+        head={{
+          id: `${selDan}の段`,
+          sub: danAnsweredLabel(selDanProblems, stats),
+        }}
+        nav={nav}
+        onClose={clear}
+      >
+        <KukuDanTable ab={selDan} problems={selDanProblems} stats={stats} />
+      </DetailSheet>
+    ) : null
 
   const selItem =
     view === 'list' && selected !== null
@@ -462,9 +526,10 @@ function KukuTab({
     <>
       <Screen
         main={part === 'test' ? null : main}
-        panel={part === 'test' ? null : panel}
+        panel={part === 'test' ? null : (danPanel ?? panel)}
         dock={dock}
       />
+      {danSlide.overlay}
       {showRecords ? (
         <RecordPanel
           title="九九 読みテスト"

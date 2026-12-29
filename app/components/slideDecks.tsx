@@ -8,6 +8,7 @@ import { CardFace } from './CardFace'
 import { candidateAt } from '../lib/choice'
 import { ETYMOLOGY_DATA } from '../data/etymology'
 import { getFfRows, isValidFfRow } from '../lib/ffQuiz'
+import { danItems } from '../lib/kukuDan'
 import { exprLeft, getKukuItems } from '../lib/kukuQuiz'
 import { bakedLower, kukuParts } from '../lib/kukuRep'
 import type { SlideDeck } from '../lib/slideDeck'
@@ -273,6 +274,22 @@ export function kukuDeck(): SlideDeck {
         answer: `${item.prob}、${bakedLower(item)}`,
       },
     })),
+  }
+}
+
+/**
+ * 九九の 1 つの段 (×2 → ×9) のスライド。面と読み上げは全問のデッキと同じ。
+ * id を段ごとに分け、OK の印を全問のデッキや別の段と混ぜない
+ */
+export function kukuDanDeck(ab: string): SlideDeck {
+  const inDan = new Set(danItems(getKukuItems(), ab).map((item) => item.expr))
+  const all = kukuDeck()
+  return {
+    id: `kuku-dan-${ab}`,
+    title: `${ab}の段 スライド`,
+    items: [...inDan].flatMap((expr) =>
+      all.items.filter((item) => item.id === expr)
+    ),
   }
 }
 
