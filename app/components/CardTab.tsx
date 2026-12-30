@@ -13,9 +13,10 @@ import {
 } from '../data/storage'
 import { formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
+import CardTrainTest from './CardTrainTest'
 import { refreshEditedCards } from '../lib/cardApi'
 import { useNumberContext } from '../lib/numberContext'
-import { addAnswer, addRecall, recallTimes } from '../lib/cardStats'
+import { addAnswer, addRecall } from '../lib/cardStats'
 import { CardCell } from './Cells'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
@@ -139,16 +140,8 @@ function CardTab({
   const [trainSettings, setTrainSettings] = useState<CardTrainSettings>(
     loadCardTrainSettings
   )
-  const [trainGroupIdx, setTrainGroupIdx] = useState(0)
-  const [trainStopped, setTrainStopped] = useState(false)
-  // 連想テスト中に答えを表示したカード (suit+rank)。答えを見ると自動で要復習にする。
-  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set())
   const timerRef = useRef<number | null>(null)
   const questionStartRef = useRef<number>(0)
-  // 連想テスト: 今のグループを出した時刻、時間を取り終えたグループ、めくった札と時刻
-  const groupShownRef = useRef(0)
-  const timedGroupsRef = useRef(new Set<number>())
-  const flipsRef = useRef<{ key: string; at: number }[]>([])
   // 全問答えた時刻 (0 は回答中)。結果の時間はここまで
   const finishedAtRef = useRef(0)
 
@@ -157,9 +150,7 @@ function CardTab({
     mode === 'check' && allItems.length > 0 && checkIdx >= allItems.length
 
   useEffect(() => {
-    const running =
-      (mode === 'check' && !finished && !allAnswered) ||
-      (mode === 'train' && !trainStopped)
+    const running = mode === 'check' && !finished && !allAnswered
     if (running) {
       timerRef.current = window.setInterval(() => {
         setElapsed(startTime ? Math.round((Date.now() - startTime) / 1000) : 0)
@@ -171,7 +162,7 @@ function CardTab({
         timerRef.current = null
       }
     }
-  }, [mode, finished, allAnswered, startTime, trainStopped])
+  }, [mode, finished, allAnswered, startTime])
 
   const selectedCard = useMemo(() => {
     if (selected === null) return null
@@ -188,13 +179,6 @@ function CardTab({
     const picked = shuffle(distractors).slice(0, 5)
     return shuffle([currentItem, ...picked])
   }, [allItems, currentItem])
-
-  const currentTrainGroup = useMemo(() => {
-    return trainGroups[trainGroupIdx] ?? null
-  }, [trainGroups, trainGroupIdx])
-
-  const trainAtFirst = trainGroupIdx <= 0
-  const trainAtLast = trainGroupIdx >= trainGroups.length - 1
 
   const updateTrainSettings = useCallback(
     (patch: Partial<CardTrainSettings>) => {
@@ -246,36 +230,9 @@ function CardTab({
     const groups = buildTrainGroups()
     if (groups.length === 0) return
     setTrainGroups(groups)
-    setTrainGroupIdx(
-      trainSettings.direction === 'right' ? groups.length - 1 : 0
-    )
-    setStartTime(Date.now())
-    groupShownRef.current = Date.now()
-    timedGroupsRef.current = new Set()
-    flipsRef.current = []
-    setElapsed(0)
-    setTrainStopped(false)
-    setRevealedKeys(new Set())
     setMode('train')
     setSelected(null)
-  }, [buildTrainGroups, trainSettings.direction])
-
-  // 答えの表示/非表示を切り替える。初めて表示するとき、まだ★でなければ自動で要復習に。
-  const toggleReveal = useCallback(
-    (key: string, bmKey: string, currentlyRevealed: boolean, isBm: boolean) => {
-      vibrate()
-      if (!currentlyRevealed && !flipsRef.current.some((f) => f.key === key))
-        flipsRef.current.push({ key, at: Date.now() })
-      setRevealedKeys((prev) => {
-        const next = new Set(prev)
-        if (next.has(key)) next.delete(key)
-        else next.add(key)
-        return next
-      })
-      if (!currentlyRevealed && !isBm) onToggleBm(bmKey)
-    },
-    [onToggleBm]
-  )
+  }, [buildTrainGroups])
 
   const endCheck = useCallback(
     (finalResults?: MatchResult[]) => {
@@ -397,69 +354,31 @@ function CardTab({
     setMode('view')
   }, [])
 
-  // 今のグループを離れる。時間を記録するのは、最初の 1 回を先へ進むか停止で終えたときだけ
-  // (戻って見直した分は、見たばかりで短く出る)
-  const leaveGroup = useCallback(
-    (isForward: boolean) => {
-      const now = Date.now()
-      const group = trainGroups[trainGroupIdx]
-      if (
-        group &&
-        !trainStopped &&
-        !timedGroupsRef.current.has(trainGroupIdx)
-      ) {
-        timedGroupsRef.current.add(trainGroupIdx)
-        if (isForward) {
-          const next = addRecall(
-            stats,
-            recallTimes(
-              group.map((c) => c.suit + c.rank),
-              groupShownRef.current,
-              flipsRef.current,
-              now
-            )
-          )
-          setStats(next)
-          saveCardStats(next)
-        }
-      }
-      groupShownRef.current = now
-      flipsRef.current = []
-    },
-    [trainGroups, trainGroupIdx, trainStopped, stats]
-  )
+  // 連想テストの 1 グループぶんの札ごとの時間
+  const recordRecall = useCallback((times: [string, number][]) => {
+    setStats((prev) => {
+      const next = addRecall(prev, times)
+      saveCardStats(next)
+      return next
+    })
+  }, [])
 
-  const stopTrainTimer = useCallback(() => {
-    leaveGroup(true)
-    setTrainStopped((prev) => {
-      if (prev) return prev
-      const elapsedTime = startTime
-        ? Math.round((Date.now() - startTime) / 1000)
-        : 0
-      const total = trainGroups.reduce((sum, g) => sum + g.length, 0)
+  // 連想テストを終えた記録。score は × を付けなかった枚数 (自己採点)
+  const recordTrain = useCallback(
+    (r: { total: number; score: number; time: number }) => {
       const record: TestRecord = {
         date: new Date().toISOString(),
-        score: 0,
-        total,
-        time: elapsedTime,
+        ...r,
         mode: 'train',
       }
-      const newRecords = [record, ...records].slice(0, 50)
-      setRecords(newRecords)
-      saveCardRecords(newRecords)
-      return true
-    })
-  }, [startTime, trainGroups, records, leaveGroup])
-
-  const flipLeft = useCallback(() => {
-    leaveGroup(trainSettings.direction === 'left')
-    setTrainGroupIdx((idx) => Math.min(trainGroups.length - 1, idx + 1))
-  }, [trainGroups.length, trainSettings.direction, leaveGroup])
-
-  const flipRight = useCallback(() => {
-    leaveGroup(trainSettings.direction === 'right')
-    setTrainGroupIdx((idx) => Math.max(0, idx - 1))
-  }, [trainSettings.direction, leaveGroup])
+      setRecords((prev) => {
+        const next = [record, ...prev].slice(0, 50)
+        saveCardRecords(next)
+        return next
+      })
+    },
+    []
+  )
 
   const correctCount = results.filter((r) => r.correct).length
   const lastRecord = records.length > 0 ? records[0] : null
@@ -472,121 +391,19 @@ function CardTab({
       : null
 
   if (mode === 'train') {
-    const main = (
-      <div class="cm-train-wrap">
-        <div class="cm-train-head">
-          <div class="cm-train-order">
-            グループ {trainGroupIdx + 1} / {trainGroups.length}
-          </div>
-          <div class="cm-train-note">
-            連想できたら矢印で進む。あいまいなら答えを見て確認（見ると自動で要復習に）。最後まで行ったら停止。
-          </div>
-        </div>
-
-        <div
-          class="cm-train-grid"
-          style={{
-            gridTemplateColumns: `repeat(${
-              currentTrainGroup?.length ?? trainSettings.groupSize
-            }, minmax(0, 1fr))`,
-          }}
-        >
-          {currentTrainGroup?.map((card) => {
-            const key = card.suit + card.rank
-            const bmKey = 'c:' + key
-            const isBm = bookmarks.has(bmKey)
-            const revealed = revealedKeys.has(key)
-            const prompt = pickCardValue(card)
-            return (
-              <div key={key} class="cm-train-cardwrap">
-                <div class="cm-train-card">
-                  <CardFace c={card} />
-                </div>
-                <div
-                  class={'cm-train-answer' + (revealed ? ' shown' : '')}
-                  onClick={() =>
-                    !revealed && toggleReveal(key, bmKey, revealed, isBm)
-                  }
-                >
-                  {revealed ? (prompt?.value ?? '—') : '答えを見る'}
-                </div>
-                <div class="cm-train-cardtools">
-                  <button
-                    class={'cm-train-mark' + (isBm ? ' on' : '')}
-                    onClick={() => onToggleBm(bmKey)}
-                    aria-pressed={isBm}
-                  >
-                    {isBm ? '★' : '☆'} 要復習
-                  </button>
-                  {revealed ? (
-                    <button
-                      class="cm-train-hide"
-                      onClick={() => toggleReveal(key, bmKey, revealed, isBm)}
-                    >
-                      答えを隠す
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+    return (
+      <CardTrainTest
+        groups={trainGroups}
+        direction={trainSettings.direction}
+        groupSize={trainSettings.groupSize}
+        bookmarks={bookmarks}
+        onToggleBm={onToggleBm}
+        answerOf={(c) => pickCardValue(c)?.value ?? null}
+        onRecall={recordRecall}
+        onFinish={recordTrain}
+        onQuit={stopTrain}
+      />
     )
-
-    const dock = (
-      <>
-        <DockBar
-          title="カード連想テスト"
-          sub={
-            <>
-              <span
-                style={{
-                  color: trainStopped ? 'var(--text2)' : 'var(--accent)',
-                  fontFamily: 'var(--font-mono)',
-                }}
-              >
-                {elapsed}秒{trainStopped ? ' (停止)' : ''}
-              </span>{' '}
-              {Math.min(trainGroupIdx + 1, trainGroups.length)}/
-              {trainGroups.length} {trainSettings.groupSize}枚 /{' '}
-              {trainSettings.direction === 'right'
-                ? '右から開始'
-                : '左から開始'}
-            </>
-          }
-        >
-          <QuitButton onClick={() => stopTrain()} />
-        </DockBar>
-        <div class="cm-train-nav">
-          <button
-            class="cm-train-arrow"
-            disabled={trainAtLast}
-            onClick={flipLeft}
-            aria-label="左にめくる"
-          >
-            ←
-          </button>
-          <button
-            class="cm-train-stop"
-            disabled={trainStopped}
-            onClick={stopTrainTimer}
-          >
-            {trainStopped ? '停止済' : '⏱ 停止'}
-          </button>
-          <button
-            class="cm-train-arrow"
-            disabled={trainAtFirst}
-            onClick={flipRight}
-            aria-label="右にめくる"
-          >
-            →
-          </button>
-        </div>
-      </>
-    )
-
-    return <Screen isTest main={main} dock={dock} />
   }
 
   if (mode === 'check') {

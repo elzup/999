@@ -3157,13 +3157,11 @@ body {
   font-weight: 700;
   cursor: default;
 }
-.cm-train-cardtools {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: stretch;
+.cm-train-answer.next {
+  border-color: var(--accent);
+  color: var(--accent);
 }
-.cm-train-mark {
+.cm-train-miss {
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -3173,19 +3171,69 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
-.cm-train-mark.on {
-  border-color: var(--warn, #f97316);
-  color: var(--warn, #f97316);
-  background: color-mix(in srgb, var(--warn, #f97316) 12%, transparent);
+.cm-train-miss:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
 }
-.cm-train-hide {
-  padding: 4px 8px;
+.cm-train-miss.on,
+.cm-train-miss.on:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+.cm-train-miss:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.cm-train-miss:focus-visible,
+.cm-train-flip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cm-train-misscount {
+  color: var(--bad);
+  font-weight: 700;
+}
+.cm-train-flip {
+  flex: 1;
+  max-width: 260px;
+  height: 64px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cm-train-flip:hover:not(:disabled),
+.cm-train-flip:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, #fff);
+  color: var(--bg);
+}
+.cm-train-flip:disabled {
+  background: var(--surface);
+  color: var(--text2);
+  border-color: var(--border);
+  cursor: default;
+}
+.cm-train-stop-sm {
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: transparent;
+  background: var(--surface);
   color: var(--text2);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+}
+.cm-train-stop-sm:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+.cm-train-stop-sm:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .cm-train-nav {
   display: flex;
@@ -3206,25 +3254,6 @@ body {
 .cm-train-arrow:disabled {
   opacity: 0.35;
   cursor: default;
-}
-.cm-train-stop {
-  min-width: 110px;
-  height: 64px;
-  padding: 0 16px;
-  border: 1px solid var(--warn, #f97316);
-  border-radius: 14px;
-  background: var(--warn, #f97316);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.cm-train-stop:disabled {
-  opacity: 0.45;
-  cursor: default;
-  background: var(--surface);
-  color: var(--text2);
-  border-color: var(--border);
 }
 @media (max-width: 640px) {
   .cm-train-card {
