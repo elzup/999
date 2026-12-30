@@ -1,6 +1,7 @@
 import { h } from 'preact'
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
+import { holdTestScreen } from '../lib/testScreens'
 import { IconClose, IconStar, IconStarOutline } from './Icons'
 
 // 全画面共通の枠。片手持ちで親指が画面の上半分へ伸びないことを最優先にする。
@@ -38,6 +39,10 @@ function Screen({ main, panel, dock, isTest, class: extra, onClick }: Props) {
   const cls = ['screen', isTest ? 'test-screen' : '', extra ?? '']
     .filter(Boolean)
     .join(' ')
+  // テストの画面が開いている間は、PWA の入れ替え (読み込み直し) を待たせる。
+  // useLayoutEffect なのは、テスト → 結果のように前の画面を閉じて次を開くとき、
+  // 次の画面の数え始めを同じ描画の中に収めるため (useEffect だと描いた後になり、間が空く)
+  useLayoutEffect(() => (isTest ? holdTestScreen() : undefined), [isTest])
   const mainRef = useRef<HTMLDivElement>(null)
   const lastCurrent = useRef<Element | null>(null)
 
