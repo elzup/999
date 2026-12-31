@@ -8,11 +8,9 @@ import { describe, expect, it } from 'vitest'
 
 const APP_DIR = join(__dirname, '..')
 const COMPONENTS_DIR = join(APP_DIR, 'components')
-// 呼び出されていない旧実装。載せ替えの対象外
-const DEAD_FILES = new Set(['EditorTab.tsx'])
 
 const componentFiles = readdirSync(COMPONENTS_DIR)
-  .filter((name) => name.endsWith('.tsx') && !DEAD_FILES.has(name))
+  .filter((name) => name.endsWith('.tsx'))
   .map((name) => ({
     name,
     src: readFileSync(join(COMPONENTS_DIR, name), 'utf8'),
