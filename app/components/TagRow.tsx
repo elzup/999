@@ -56,10 +56,7 @@ export default function TagRow({
     <div class="nd-tags">
       <div class="nd-tag-row">
         {word && !parsed.base ? (
-          <span
-            class="nd-tag warn"
-            title="本体の無い語。シートの «語#a,#b» の 2 つ目以降"
-          >
+          <span class="nd-tag warn" title="本体の無い語">
             本体なし
           </span>
         ) : null}

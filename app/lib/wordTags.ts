@@ -4,14 +4,10 @@ import {
   LINK_LABELS,
   WORD_LABELS,
 } from '../../src/db4/marks.js'
-// 語の文字列に埋め込まれたタグ (#xxx) とラベル (-a 等) の読み書き。
-//
-// シートでは 1 つのセルに «本体(注)#タグ#タグ -ラベル» と連結して書く
-// (例: ロッシ#enfi -a)。編集フォームでは本体・タグ・ラベルを別々に扱い、
-// 保存するときだけ連結記法に戻す。
-//
-// 付け外しは文字列の該当部分だけを書き換える。全体を組み立て直すと、
-// 人が書いた並び (ラベルとタグの順や空白) まで変わり、シートの差分が膨らむ。
+// 語の文字列 «本体#タグ -ラベル» (例: ロッシ#enfi -a) に埋め込まれたタグとラベルの読み書き。
+// この連結の形は廃止したシート (D-0174) の名残で、今は番号の旧 API (PATCH /api/numbers の slots) と
+// 配信データの numbers だけがこの形。DB の正本はタグを words.work_id、ラベルを word_marks /
+// assignment_marks の行で持ち、src/db/write-back.js がこの文字列から変換している。
 
 /** タグの文字。tags.ts の TAG_RE と同じ (区切りは空白・#・カンマ) */
 const TAG_RE = /#([^\s#,]+)/g
@@ -121,7 +117,7 @@ export const LABELS: Array<{ id: string; meaning: string; retired?: boolean }> =
     })),
   ]
 
-/** name はシートの tags タブの表示名 (res → アトリエ)。無いタグもある */
+/** name はタグの表示名 (res → アトリエ)。無いタグもある */
 export type TagSuggestion = { tag: string; count: number; name?: string }
 
 // 半角カナ・全角英数・大文字小文字の違いで当たらないことが無いようにそろえる
