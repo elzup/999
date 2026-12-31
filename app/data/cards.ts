@@ -44,9 +44,16 @@ export function cardPao(card: CardEntry): PaoItem[] {
 }
 
 /** PAO のうちスコア最大のものを返す。同率なら全部返す */
-export function pickCardPrompt(
-  card: CardEntry
-): { label: string; value: string } | null {
+/** 答えに出す word の画像 (代表の word の画像。無い word は入れない) */
+export type CardAnswerImage = { url: string; word: string }
+
+export type CardPrompt = {
+  label: string
+  value: string
+  images: CardAnswerImage[]
+}
+
+export function pickCardPrompt(card: CardEntry): CardPrompt | null {
   const items = cardPao(card)
   if (items.length === 0) return null
   const maxScore = Math.max(...items.map((i) => i.score))
@@ -54,6 +61,7 @@ export function pickCardPrompt(
   return {
     label: best.map((i) => i.type).join(''),
     value: best.map((i) => formatPaoWord(i)).join(', '),
+    images: best.flatMap((i) => (i.img ? [{ url: i.img, word: i.word }] : [])),
   }
 }
 

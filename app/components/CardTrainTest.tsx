@@ -1,8 +1,10 @@
 import { h } from 'preact'
 import { useState, useMemo, useCallback, useEffect, useRef } from 'preact/hooks'
+import type { CardPrompt } from '../data/cards'
 import type { CardEntry, CardTrainSettings } from '../data/schema'
 import { recallTimes } from '../lib/cardStats'
 import { vibrate } from '../lib/haptics'
+import { wordImage } from '../lib/wordImage'
 import { CardFace } from './CardFace'
 import Screen, { DockBar, QuitButton } from './Screen'
 
@@ -16,7 +18,7 @@ type Props = {
   groupSize: number
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
-  answerOf: (card: CardEntry) => string | null
+  answerOf: (card: CardEntry) => CardPrompt | null
   /** 1 グループを初めて先へ抜けたときの札ごとの時間 */
   onRecall: (times: [string, number][]) => void
   onFinish: (result: { total: number; score: number; time: number }) => void
@@ -24,6 +26,8 @@ type Props = {
 }
 
 const keyOf = (c: CardEntry) => c.suit + c.rank
+// 答えの画像の表示幅 (style.css の .cm-train-answer-imgs の上限と同じ)。縮小版を選ぶのに使う
+const ANSWER_IMG_PX = 120
 const bmKeyOf = (c: CardEntry) => 'c:' + keyOf(c)
 
 export default function CardTrainTest({
@@ -171,6 +175,7 @@ export default function CardTrainTest({
           const key = keyOf(card)
           const isShown = revealed.has(key)
           const isMissed = missed.has(key)
+          const answer = answerOf(card)
           return (
             <div key={key} class="cm-train-cardwrap">
               <div class="cm-train-card">
@@ -183,7 +188,21 @@ export default function CardTrainTest({
                   (nextHidden && keyOf(nextHidden) === key ? ' next' : '')
                 }
               >
-                {isShown ? (answerOf(card) ?? '—') : '?'}
+                {/* 画像はめくる前から置いて読み込んでおき、見せるのはめくってから
+                    (めくった瞬間に出て、欄の高さも変わらない) */}
+                {answer?.images.length ? (
+                  <div class="cm-train-answer-imgs">
+                    {answer.images.map((img) => (
+                      <img
+                        key={img.url}
+                        class="cm-train-answer-img"
+                        {...wordImage(img.url, ANSWER_IMG_PX, img.word)}
+                        alt={isShown ? img.word : ''}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                <span>{isShown ? (answer?.value ?? '—') : '?'}</span>
               </div>
               <button
                 class={'cm-train-miss' + (isMissed ? ' on' : '')}

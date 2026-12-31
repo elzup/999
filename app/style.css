@@ -3138,6 +3138,8 @@ body {
 .cm-train-answer {
   min-height: 40px;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -3160,6 +3162,30 @@ body {
 .cm-train-answer.next {
   border-color: var(--accent);
   color: var(--accent);
+}
+/* 代表の word の画像。めくる前は枠だけ見せて中身を隠す (読み込みは先に済ませる) */
+.cm-train-answer-imgs {
+  width: min(100%, 120px);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.cm-train-answer-img {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  visibility: hidden;
+}
+.cm-train-answer.shown .cm-train-answer-img {
+  visibility: visible;
 }
 .cm-train-miss {
   padding: 6px 8px;

@@ -11,7 +11,7 @@ import {
   loadCardTrainSettings,
   saveCardTrainSettings,
 } from '../data/storage'
-import { formatCardId, pickCardPrompt } from '../data/cards'
+import { type CardPrompt, formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
 import CardTrainTest from './CardTrainTest'
 import { refreshEditedCards } from '../lib/cardApi'
@@ -87,7 +87,7 @@ function groupCards(
   return out
 }
 
-function pickCardValue(c: CardEntry): { value: string; label: string } | null {
+function pickCardValue(c: CardEntry): CardPrompt | null {
   return pickCardPrompt(c)
 }
 
@@ -398,7 +398,7 @@ function CardTab({
         groupSize={trainSettings.groupSize}
         bookmarks={bookmarks}
         onToggleBm={onToggleBm}
-        answerOf={(c) => pickCardValue(c)?.value ?? null}
+        answerOf={pickCardValue}
         onRecall={recordRecall}
         onFinish={recordTrain}
         onQuit={stopTrain}
