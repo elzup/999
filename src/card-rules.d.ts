@@ -33,5 +33,7 @@ export type CardGrade = {
 }
 /** ひらがなの読みから札と型を出す。ランクかスートに読めなければ null */
 export function cardOf(kana: string): CardGrade | null
+/** カードの rankey «ランク スート|余り» (D-0365)。札に読めなければ null */
+export function cardRankey(kana: string): string | null
 /** 良い方が負。一番悪い型 → 余りの拍数 → 読みの長さ */
 export function cardBetter(a: CardGrade, b: CardGrade): number

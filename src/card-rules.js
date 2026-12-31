@@ -235,6 +235,33 @@ export function cardOf(kana) {
   }
 }
 
+const tierMark = (/** @type {Reading} */ r, /** @type {string} */ m) =>
+  (r.main.includes(m) ? 'A' : r.sub.includes(m) ? 'B' : 'C') +
+  (m.length > 1 ? 'x' : '')
+const restMark = (/** @type {string[]} */ rest) => {
+  if (rest.length === 0) return ''
+  if (rest.length >= 2) return '..'
+  return rest[0] === 'ん' ? 'n' : rest[0] === 'ー' ? '-' : '.'
+}
+
+/**
+ * カードの rankey «ランク スート|余り» を 999 の記号だけで書く (D-0365)。主 A・副 B・bad C、
+ * 拗音は後ろに x、間の ー・っ を読まなければ !、余りは ん n・ー -・1 拍 .・2 拍以上 ..。
+ * 999 と同じく、抜 と 抜促 は ! で書いて格で見分ける。濁 も書かず格のバッジで見る
+ * @param {string} kana ひらがなの読み
+ * @returns {string | null} 札に読めなければ null
+ */
+export function cardRankey(kana) {
+  if (!cardOf(kana)) return null
+  const ms = moraList(kana)
+  const i1 = ms.findIndex((m) => !SKIPPABLE.has(m))
+  const i2 = ms.findIndex((m, i) => i > i1 && !SKIPPABLE.has(m))
+  const rank = /** @type {[string, Reading]} */ (readsAs(RANK_READ, ms[i1]))
+  const suit = /** @type {[string, Reading]} */ (readsAs(SUIT_READ, ms[i2]))
+  const omit = i2 - i1 > 1 ? '!' : ''
+  return `${tierMark(rank[1], ms[i1])}${omit}${tierMark(suit[1], ms[i2])}|${restMark(ms.slice(i2 + 1))}`
+}
+
 /**
  * 良い方が負。一番悪い型 → 余りの拍数 → 読みの長さ
  * @param {CardGrade} a

@@ -8,6 +8,7 @@ import { cardPegId, fetchPeg, saveCard, setCardWordRole } from '../lib/cardApi'
 import {
   CARD_ROLES,
   cardGradeOf,
+  cardRankeyOf,
   isChangedRow,
   numberOfCard,
   pickRank,
@@ -22,6 +23,7 @@ import { useBackGuard } from '../lib/useBackGuard'
 import { wordImage } from '../lib/wordImage'
 import { CardFace } from './CardFace'
 import { CardGradeBadge } from './GradeBadge'
+import Rankey from './Rankey'
 import Screen, { DockBar, QuitButton } from './Screen'
 import TagRow from './TagRow'
 import WordCardMenu from './WordCardMenu'
@@ -231,7 +233,13 @@ export default function CardEditor({ c, token, onClose }: Props) {
         }
         foot={
           <>
-            {grade && isOwn ? <CardGradeBadge grade={grade} /> : null}
+            {/* 番号の欄と同じく rankey と格のバッジを並べる。rankey は 999 の記号だけで、濁・抜促 は格で見る (D-0365) */}
+            {grade && isOwn ? (
+              <>
+                <Rankey value={cardRankeyOf(row.kana) ?? ''} />
+                <CardGradeBadge grade={grade} />
+              </>
+            ) : null}
             <RepRankGroup
               ranks={repRanksFor(draft.picks.length)}
               value={rank || null}

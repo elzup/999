@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_PATTERNS, cardOf, cardShort } from '../../src/card-rules.js'
+import {
+  CARD_PATTERNS,
+  cardOf,
+  cardRankey,
+  cardShort,
+} from '../../src/card-rules.js'
 import { PATTERN_ORDER, PATTERN_SHORT, type PatternId } from '../lib/worstRank'
 
 const ORDER_IDS = PATTERN_ORDER.map(([id]) => id as string)
@@ -21,5 +26,18 @@ describe('カードの規則 (src/card-rules.js)', () => {
     expect(cardOf('きき')).toBeNull()
     expect(cardOf('ろだ')?.key).toBe('D6')
     expect(cardOf('ろだん')?.ids.map(cardShort)).toEqual(['直', '濁', '余ン'])
+  })
+
+  it('rankey は 999 の記号だけ。濁 と 抜促 は書かず格で見る (D-0365)', () => {
+    expect(cardRankey('ろだ')).toBe('AA|')
+    expect(cardRankey('えだ')).toBe('BA|')
+    expect(cardRankey('けき')).toBe('AC|')
+    expect(cardRankey('よぶん')).toBe('AB|n')
+    expect(cardRankey('ぶーばー')).toBe('A!A|-')
+    expect(cardRankey('ろっく')).toBe('A!A|')
+    expect(cardRankey('こすぷれ')).toBe('AA|..')
+    expect(cardRankey('らくば')).toBe('AA|.')
+    expect(cardRankey('てぃす')).toBe('AxA|')
+    expect(cardRankey('きき')).toBeNull()
   })
 })

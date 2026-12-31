@@ -1,5 +1,5 @@
 // カードの語の編集の状態と、汎用の /db の口 (peg と word) に送る操作。純粋関数
-import { cardOf, type CardGrade } from '../../src/card-rules.js'
+import { cardOf, cardRankey, type CardGrade } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
 
 export type CardRole = 'person' | 'object' | 'action'
@@ -63,11 +63,19 @@ export const taggedOf = (item: PegItem) =>
  * よみをカードの規則で読む。+ と半角カナ (読まない字) は外す。
  * «表記(かな)» はかっこの中を読む (rules.ts の effectiveYomi と同じ)
  */
-export function cardGradeOf(kana: string): CardGrade | null {
+const cardYomiOf = (kana: string) => {
   const inner = kana.match(/[(（]([ぁ-ゖァ-ヺー]+)[)）]/)?.[1]
   const head = inner ?? kana.replace(/[(（].*?[)）]/g, '')
-  const yomi = head.replace(/[+\s\uff61-\uff9f]/g, '')
+  return head.replace(/[+\s\uff61-\uff9f]/g, '')
+}
+export function cardGradeOf(kana: string): CardGrade | null {
+  const yomi = cardYomiOf(kana)
   return yomi ? cardOf(yomi) : null
+}
+/** よみの rankey (格と同じ読み方で読む)。札に読めなければ null */
+export function cardRankeyOf(kana: string): string | null {
+  const yomi = cardYomiOf(kana)
+  return yomi ? cardRankey(yomi) : null
 }
 
 /** 保存済みの中身から書き換えた (または足しただけの) 行か */
