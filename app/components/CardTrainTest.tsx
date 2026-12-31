@@ -6,8 +6,9 @@ import { vibrate } from '../lib/haptics'
 import { CardFace } from './CardFace'
 import Screen, { DockBar, QuitButton } from './Screen'
 
-// カード連想テスト (D-0358)。札を «めくる» で 1 枚ずつ出し (右から開始なら右から)、
-// めくった間隔を札ごとの時間にする。めくった札は «× 分からない» で自己採点し、要復習に積む
+// カード連想テスト (D-0358)。札は «めくる» で常に右から 1 枚ずつ出す (開始の向きで
+// 変わるのはグループの順だけ)。めくった間隔を札ごとの時間にする。
+// めくった札は «× 分からない» で自己採点し、要復習に積む
 
 type Props = {
   groups: CardEntry[][]
@@ -61,10 +62,7 @@ export default function CardTrainTest({
   }, [stopped, startTime])
 
   const group = groups[groupIdx] ?? []
-  const flipOrder = useMemo(
-    () => (isFromRight ? [...group].reverse() : group),
-    [group, isFromRight]
-  )
+  const flipOrder = useMemo(() => [...group].reverse(), [group])
   const nextHidden = flipOrder.find((c) => !revealed.has(keyOf(c))) ?? null
   const isLastGroup = groupIdx + step < 0 || groupIdx + step >= groups.length
   const total = groups.reduce((sum, g) => sum + g.length, 0)
@@ -158,7 +156,7 @@ export default function CardTrainTest({
           グループ {groupIdx + 1} / {groups.length}
         </div>
         <div class="cm-train-note">
-          思い出してから «めくる» で {isFromRight ? '右' : '左'}から 1
+          思い出してから «めくる» で右から 1
           枚ずつ確かめる。分からなかった・間違えた札は «× 分からない»
           (要復習に入る)。
         </div>
