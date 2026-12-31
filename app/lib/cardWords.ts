@@ -1,4 +1,5 @@
 // カードの語の編集の状態と、汎用の /db の口 (peg と word) に送る操作。純粋関数
+import { cardOf, type CardGrade } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
 
 export type CardRole = 'person' | 'object' | 'action'
@@ -17,6 +18,10 @@ export type PegItem = {
   rating: number | null
   repRank: number | null
   imageUrl: string | null
+  /** 作品 (出典タグ)。属性の g・i もここに入る */
+  work?: { code: string } | null
+  /** 語と割り当ての印 (u・f・x など) */
+  marks?: string[]
 }
 
 export type CardRow = {
@@ -26,6 +31,8 @@ export type CardRow = {
   kana: string
   rating: number | null
   imageUrl?: string | null
+  /** タグの行に見せる語の文字列 (本体#タグ -ラベル)。保存済みの行だけ */
+  tagged?: string
   /** 保存済みの割り当て */
   id?: string
   /** 既にある語 (数字の語を流用するときも) */
@@ -43,7 +50,36 @@ export const toRow = (item: PegItem): CardRow => ({
   kana: item.kana,
   rating: item.rating,
   imageUrl: item.imageUrl,
+  tagged: taggedOf(item),
 })
+
+/** DB の word → 番号の編集画面と同じ語の文字列 («本体#タグ -ラベル»)。タグの行に見せる */
+export const taggedOf = (item: PegItem) =>
+  item.word.text +
+  (item.work ? `#${item.work.code}` : '') +
+  (item.marks ?? []).map((m) => ` -${m}`).join('')
+
+/**
+ * よみをカードの規則で読む。+ と半角カナ (読まない字) は外す。
+ * «表記(かな)» はかっこの中を読む (rules.ts の effectiveYomi と同じ)
+ */
+export function cardGradeOf(kana: string): CardGrade | null {
+  const inner = kana.match(/[(（]([ぁ-ゖァ-ヺー]+)[)）]/)?.[1]
+  const head = inner ?? kana.replace(/[(（].*?[)）]/g, '')
+  const yomi = head.replace(/[+\s\uff61-\uff9f]/g, '')
+  return yomi ? cardOf(yomi) : null
+}
+
+/** 保存済みの中身から書き換えた (または足しただけの) 行か */
+export const isChangedRow = (row: CardRow, items: PegItem[]) => {
+  const item = items.find((i) => i.id === row.id)
+  return (
+    !item ||
+    item.word.text !== row.text.trim() ||
+    item.kana !== row.kana.trim() ||
+    item.rating !== row.rating
+  )
+}
 
 export const toDraft = (items: PegItem[]): CardDraft => ({
   rows: items.map(toRow),

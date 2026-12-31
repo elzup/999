@@ -5,16 +5,8 @@
 // 4 つの面 (シート / 編集画面 / 代表語コンソール / 画像コンソール) に散っていた
 // 操作を 1 番号ぶんの 1 画面に集める。読み書きは numbers/{num} だけを見る。
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { headingOf, type ReadAs } from '../lib/dateKeys'
-import { Segmented } from './Segmented'
 import { fetchNumber, type PatchOp } from '../lib/numberApi'
 import {
   applyDraftEdit,
@@ -26,7 +18,6 @@ import {
   mergeDraftRows,
   moveItem,
   nextRatingValue,
-  RATING_VALUES,
   REP_STATUS_LABEL,
   repStatus,
   repPickOp,
@@ -47,18 +38,10 @@ import {
 } from '../lib/reading'
 import { collectNumberTags } from '../lib/tags'
 import {
-  addLabel,
-  addTag,
   baseText,
-  isAttrTag,
-  LABELS,
-  MARK_TOGGLES,
-  type MarkToggle,
   parseWord,
-  removeLabel,
   removeTag,
   setBase,
-  suggestTags,
   type TagSuggestion,
 } from '../lib/wordTags'
 import { writeQueue, listenWriteQueue } from '../lib/writeQueue'
@@ -81,19 +64,21 @@ import { wordImage } from '../lib/wordImage'
 import { imageSlotOf, useImageOverride, useImageSave } from '../lib/imagePicker'
 import { useImageStore } from '../lib/imageStore'
 import ImagePickerSheet from './ImagePickerSheet'
+import TagRow from './TagRow'
+import WordCardMenu from './WordCardMenu'
+import WordEditCard, {
+  ImageRank,
+  RatingGroup,
+  RepRankGroup,
+  repRanksFor,
+} from './WordEditCard'
 import { useNumberContext } from '../lib/numberContext'
-import { tagNameOf, useLongTagNames, useTagNames } from '../lib/tagNames'
 
-/** 代表の順位のボタン。代表は上限なし (D-0170) なので、今の数 + 1 まで (最低 ①②) */
-const repRanksFor = (count: number) =>
-  Array.from({ length: Math.max(2, count + 1) }, (_, i) => i + 1)
-
-const RATING_LABEL: Record<number, string> = {
-  [-1]: '−1',
-  [0]: '0',
-  [1]: '+1',
-  [2]: '+2',
-}
+/** 欄の «⋯» で選べる側 (番号は 人・物) */
+const NUMBER_SIDES = [
+  { id: 'h', label: '人' },
+  { id: 'm', label: '物' },
+]
 
 /** dock の上に出す知らせ。failed なら失敗の理由 (次の操作まで残す) */
 type Note = { status: string; failed?: boolean }
@@ -786,18 +771,14 @@ function SlotCard({
   // 選び直した画像は今の語で選んだもの
   const isStale = !picked && row.imageStale
   return (
-    <li
-      class={
-        'nd-card' +
-        (row.repRank && !pending ? ' rep' : '') +
-        (pending ? ' draft' : '') +
-        (dragging ? ' dragging' : '')
-      }
+    <WordEditCard
+      isRep={Boolean(row.repRank) && !pending}
+      isDraft={pending}
+      isDragging={dragging}
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDropAt}
-    >
-      <div class="nd-card-head">
-        {/* ハンドルだけ draggable。カード全体だと入力欄を選択できなくなる */}
+      handle={
+        // ハンドルだけ draggable。カード全体だと入力欄を選択できなくなる
         <span
           class="nd-handle"
           draggable
@@ -807,8 +788,10 @@ function SlotCard({
         >
           ⠿
         </span>
-        {/* 枠の名前 (wh1 など) は出さず、人か物かだけ出す (順はカードの並びで分かる) */}
-        <span class="nd-slot">
+      }
+      slot={
+        <>
+          {/* 枠の名前 (wh1 など) は出さず、人か物かだけ出す (順はカードの並びで分かる) */}
           {row.slot.startsWith('wm') ? '物' : '人'}
           {pending ? (
             <span class="nd-draft-tag">{isSaved ? '未保存' : '新規'}</span>
@@ -828,74 +811,68 @@ function SlotCard({
               ⚠{check?.status === 'mismatch' ? check.suggest[0] : '?'}
             </button>
           ) : null}
-        </span>
-        {/* サムネを押すと画像のピッカー (A-1)。右下の ✎ で押せると分かるようにする */}
-        <button
-          type="button"
-          class={'nd-img-btn' + (imageSave ? ' save-' + imageSave.state : '')}
-          disabled={!canPickImage}
-          onClick={() => setIsPicking(true)}
-          aria-label={`${row.word} の画像を選び直す`}
-          title={
-            canPickImage
-              ? isStale
-                ? '確定時点の語と違う画像 (押すと選び直す)'
-                : '画像を選び直す'
-              : settling
-                ? '保存待ちの変更を送り終えると画像を選べます'
-                : '保存すると画像を選べます'
-          }
-        >
-          {imageUrl ? (
-            <img
-              class={'nd-img' + (isStale ? ' stale' : '')}
-              loading="lazy"
-              {...wordImage(imageUrl, 40, row.word)}
-              alt={row.word}
-            />
-          ) : (
-            <span class="nd-img empty" />
-          )}
-          {row.repRank && !pending ? (
-            <span class="nd-img-rank" aria-hidden="true">
-              {row.repRank}
-            </span>
-          ) : null}
-          {canPickImage ? (
-            <span class="nd-img-badge" aria-hidden="true">
-              ✎
-            </span>
-          ) : null}
-        </button>
-        {isPicking ? (
-          <ImagePickerSheet
-            key={`${num}:${imageSlot}:${row.word}`}
-            token={token}
-            id={num}
-            slot={imageSlot}
-            word={row.word}
-            current={picked ?? (imageUrl ? { url: imageUrl, hash: '' } : null)}
-            onClose={() => setIsPicking(false)}
-          />
-        ) : null}
-        <div class="nd-fields">
-          <input
-            class="nd-input"
-            value={baseText(row.word)}
-            placeholder="語"
-            autoFocus={focused}
-            onInput={(event) =>
-              onEdit({ word: setBase(slotWord, event.currentTarget.value) })
+        </>
+      }
+      image={
+        <>
+          {/* サムネを押すと画像のピッカー (A-1)。右下の ✎ で押せると分かるようにする */}
+          <button
+            type="button"
+            class={'nd-img-btn' + (imageSave ? ' save-' + imageSave.state : '')}
+            disabled={!canPickImage}
+            onClick={() => setIsPicking(true)}
+            aria-label={`${row.word} の画像を選び直す`}
+            title={
+              canPickImage
+                ? isStale
+                  ? '確定時点の語と違う画像 (押すと選び直す)'
+                  : '画像を選び直す'
+                : settling
+                  ? '保存待ちの変更を送り終えると画像を選べます'
+                  : '保存すると画像を選べます'
             }
-          />
-          <input
-            class="nd-input kana"
-            value={row.kana}
-            placeholder="よみ"
-            onInput={(event) => onEdit({ kana: event.currentTarget.value })}
-          />
-        </div>
-        <CardMenu
+          >
+            {imageUrl ? (
+              <img
+                class={'nd-img' + (isStale ? ' stale' : '')}
+                loading="lazy"
+                {...wordImage(imageUrl, 40, row.word)}
+                alt={row.word}
+              />
+            ) : (
+              <span class="nd-img empty" />
+            )}
+            <ImageRank rank={pending ? null : row.repRank} />
+            {canPickImage ? (
+              <span class="nd-img-badge" aria-hidden="true">
+                ✎
+              </span>
+            ) : null}
+          </button>
+          {isPicking ? (
+            <ImagePickerSheet
+              key={`${num}:${imageSlot}:${row.word}`}
+              token={token}
+              id={num}
+              slot={imageSlot}
+              word={row.word}
+              current={
+                picked ?? (imageUrl ? { url: imageUrl, hash: '' } : null)
+              }
+              onClose={() => setIsPicking(false)}
+            />
+          ) : null}
+        </>
+      }
+      word={{
+        value: baseText(row.word),
+        autoFocus: focused,
+        onInput: (value) => onEdit({ word: setBase(slotWord, value) }),
+      }}
+      kana={{ value: row.kana, onInput: (value) => onEdit({ kana: value }) }}
+      menu={
+        <WordCardMenu
+          sides={NUMBER_SIDES}
           side={row.slot.startsWith('wm') ? 'm' : 'h'}
           // 切り替えられないときは、理由をセグメントの下に出す
           sideWhy={
@@ -928,201 +905,59 @@ function SlotCard({
             },
           ]}
         />
-      </div>
-      <TagRow
-        word={row.word}
-        lockedTag={row.variant}
-        knownTags={knownTags}
-        onApply={(change) => onEdit({ word: change(slotWord) })}
-      />
-      {moveOpen ? (
-        <MovePanel
-          num={num}
-          kana={row.kana}
-          tables={tables}
-          onMove={onMove}
-          onCancel={onToggleMove}
-        />
-      ) : null}
-
-      <div class="nd-card-foot">
-        {/* rankey の当たる所を塗り、格のバッジに一番悪い型の短い名前 (悪い順と同じ判定: D-0171 / D-0234)。pt は画面に出さない */}
-        {graded && !pending ? (
-          <>
-            <Rankey value={graded.rankey} graded={graded} />
-            <GradeBadge graded={graded} />
-          </>
-        ) : null}
-        {pending ? (
-          <span class="nd-pending-note">
-            保存すると代表・評価を付けられます
-          </span>
-        ) : (
-          <>
-            <div
-              class={
-                'nd-rank-group' + saveClass(row.repRank ? repMark : undefined)
-              }
-              role="group"
-              aria-label="代表"
-            >
-              {repRanks.map((rank) => (
-                <button
-                  key={rank}
-                  class={'nd-rank' + (row.repRank === rank ? ' on' : '')}
-                  disabled={!row.word}
-                  aria-pressed={row.repRank === rank}
-                  onClick={() => onPickRep(rank)}
-                  title={`代表${rankMark(rank)}にする / 外す`}
-                >
-                  {rankMark(rank)}
-                </button>
-              ))}
-            </div>
-            <div class={'nd-rate' + saveClass(rateMark)}>
-              {RATING_VALUES.map((value) => (
-                <button
-                  key={value}
-                  class={'nd-rate-btn' + (row.rating === value ? ' on' : '')}
-                  disabled={!row.word}
-                  onClick={() => onRate(value)}
-                >
-                  {RATING_LABEL[value]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </li>
-  )
-}
-
-type MenuItem = {
-  label: string
-  /** 選べない理由。null なら選べる */
-  why: string | null
-  danger?: boolean
-  onSelect: () => void
-}
-
-/** たまにしか使わない操作をまとめる «⋯»。外を押すか Esc で閉じる */
-/** 要素が見えている範囲: はみ出しを切る祖先と画面の重なり */
-function visibleRect(el: HTMLElement) {
-  let top = 0
-  let bottom = window.innerHeight
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p)
-    if (overflowY === 'visible') continue
-    const rect = p.getBoundingClientRect()
-    top = Math.max(top, rect.top)
-    bottom = Math.min(bottom, rect.bottom)
-  }
-  return { top, bottom }
-}
-
-function CardMenu({
-  side,
-  sideWhy,
-  onSwitchSide,
-  items,
-}: {
-  /** 今の側。h = 人 (wh)、m = 物 (wm) */
-  side: 'h' | 'm'
-  sideWhy: string | null
-  onSwitchSide: () => void
-  items: MenuItem[]
-}) {
-  const [isOpen, setIsOpen] = useState(false)
-  // 下に入りきらない (一番下のカード) ときは上に開く。見える範囲は、はみ出しを切る祖先 (一覧のスクロール) で決まる
-  const [isUp, setIsUp] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const pop = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (!isOpen) {
-      setIsUp(false)
-      return
-    }
-    const anchor = box.current
-    const menu = pop.current
-    if (!anchor || !menu) return
-    const view = visibleRect(anchor)
-    const at = anchor.getBoundingClientRect()
-    const height = menu.offsetHeight + 4
-    const below = view.bottom - at.bottom
-    const above = at.top - view.top
-    setIsUp(below < height && above > below)
-  }, [isOpen])
-  useEffect(() => {
-    if (!isOpen) return
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return
-      if (
-        event.type === 'pointerdown' &&
-        box.current?.contains(event.target as Node)
-      )
-        return
-      setIsOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [isOpen])
-
-  return (
-    <div class="nd-menu" ref={box}>
-      <button
-        type="button"
-        class={'nd-del' + (isOpen ? ' on' : '')}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-label="その他の操作"
-        title="その他の操作"
-        onClick={() => setIsOpen((prev) => !prev)}
-      >
-        ⋯
-      </button>
-      {isOpen ? (
-        <div ref={pop} class={'nd-menu-pop' + (isUp ? ' up' : '')} role="menu">
-          <div class="nd-menu-side">
-            <Segmented
-              ariaLabel="人か物か"
-              options={[
-                { id: 'h', label: '人' },
-                { id: 'm', label: '物' },
-              ]}
-              value={side}
-              disabled={sideWhy !== null}
-              onChange={(next) => {
-                if (next === side) return
-                setIsOpen(false)
-                onSwitchSide()
-              }}
+      }
+      below={
+        <>
+          <TagRow
+            word={row.word}
+            lockedTag={row.variant}
+            knownTags={knownTags}
+            onApply={(change) => onEdit({ word: change(slotWord) })}
+          />
+          {moveOpen ? (
+            <MovePanel
+              num={num}
+              kana={row.kana}
+              tables={tables}
+              onMove={onMove}
+              onCancel={onToggleMove}
             />
-            {sideWhy ? <small>{sideWhy}</small> : null}
-          </div>
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              class={'nd-menu-item' + (item.danger ? ' danger' : '')}
-              disabled={item.why !== null}
-              onClick={() => {
-                setIsOpen(false)
-                item.onSelect()
-              }}
-            >
-              {item.label}
-              {item.why ? <small>{item.why}</small> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+          ) : null}
+        </>
+      }
+      foot={
+        <>
+          {/* rankey の当たる所を塗り、格のバッジに一番悪い型の短い名前 (悪い順と同じ判定: D-0171 / D-0234)。pt は画面に出さない */}
+          {graded && !pending ? (
+            <>
+              <Rankey value={graded.rankey} graded={graded} />
+              <GradeBadge graded={graded} />
+            </>
+          ) : null}
+          {pending ? (
+            <span class="nd-pending-note">
+              保存すると代表・評価を付けられます
+            </span>
+          ) : (
+            <>
+              <RepRankGroup
+                ranks={repRanks}
+                value={row.repRank}
+                disabled={!row.word}
+                extraClass={saveClass(row.repRank ? repMark : undefined)}
+                onPick={onPickRep}
+              />
+              <RatingGroup
+                value={row.rating}
+                disabled={!row.word}
+                extraClass={saveClass(rateMark)}
+                onRate={onRate}
+              />
+            </>
+          )}
+        </>
+      }
+    />
   )
 }
 
@@ -1193,160 +1028,6 @@ function MovePanel({
             : '読みルールから番号を出せないかなです'}
         </p>
       )}
-    </div>
-  )
-}
-
-/**
- * 語の文字列 («本体#タグ -ラベル») を分けて見せる行。テキスト欄で直接書いても、
- * ここで付け外ししても同じ語の文字列を書き換える (保存は他の編集と同じ «保存»)。
- * 行は常に出す。タグの有無で出し入れするとカードの高さが変わって画面が揺れる
- */
-function TagRow({
-  word,
-  lockedTag,
-  knownTags,
-  onApply,
-}: {
-  /** 見せる語。タグ違いのカードでは «本体#そのタグ» */
-  word: string
-  /** タグ違いのカードの出典タグ。外すとカードそのものが消えるので × を出さない */
-  lockedTag?: string
-  knownTags: TagSuggestion[]
-  /** 書き換えを枠の語に当てる (分けたカードでも枠の語全体に効く) */
-  onApply: (change: (word: string) => string) => void
-}) {
-  const names = useTagNames()
-  const longNames = useLongTagNames()
-  const [adding, setAdding] = useState(false)
-  const [query, setQuery] = useState('')
-  const parsed = parseWord(word)
-  const suggestions = adding ? suggestTags(knownTags, query, parsed.tags) : []
-  const meaning = (id: string) =>
-    LABELS.find((label) => label.id === id)?.meaning ?? ''
-
-  const commit = (tag: string) => {
-    onApply((current) => addTag(current, tag))
-    setQuery('')
-  }
-
-  return (
-    <div class="nd-tags">
-      <div class="nd-tag-row">
-        {word && !parsed.base ? (
-          <span
-            class="nd-tag warn"
-            title="本体の無い語。シートの «語#a,#b» の 2 つ目以降"
-          >
-            本体なし
-          </span>
-        ) : null}
-        {parsed.tags
-          .filter((tag) => !isAttrTag(tag))
-          .map((tag) => (
-            <span key={'t' + tag} class="nd-tag" title={`#${tag}`}>
-              {tagNameOf(tag, names)}
-              {tag === lockedTag ? null : (
-                <button
-                  class="nd-tag-x"
-                  aria-label={`タグ ${tag} を外す`}
-                  onClick={() => onApply((current) => removeTag(current, tag))}
-                >
-                  ×
-                </button>
-              )}
-            </span>
-          ))}
-        <button
-          class={'nd-tag-add' + (adding ? ' on' : '')}
-          aria-expanded={adding}
-          onClick={() => setAdding((prev) => !prev)}
-        >
-          {adding ? '閉じる' : '＋ タグ'}
-        </button>
-      </div>
-      {adding ? (
-        <div class="nd-tag-picker">
-          <input
-            class="nd-tag-input"
-            placeholder="タグか作品名で検索 (Enter で追加)"
-            value={query}
-            onInput={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.isComposing) {
-                event.preventDefault()
-                commit(query)
-              }
-            }}
-          />
-          <div class="nd-tag-row">
-            {suggestions.map((item) => (
-              <button
-                key={item.tag}
-                class="nd-tag-cand"
-                onClick={() => commit(item.tag)}
-              >
-                {/* id (#ml) は出さず名前だけ。検索は id でも当たる */}
-                {tagNameOf(item.tag, longNames)}
-                <small>{item.count}</small>
-              </button>
-            ))}
-            {query.trim() &&
-            !suggestions.some((item) => item.tag === query.trim()) ? (
-              <button class="nd-tag-cand new" onClick={() => commit(query)}>
-                ＋ #{query.trim().replace(/^#+/, '')}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      <MarkToggles parsed={parsed} meaning={meaning} onApply={onApply} />
-    </div>
-  )
-}
-
-/**
- * 属性・ラベルの on/off (D-0183)。開かなくても押せるよう常に 1 行で出す。
- * 表に無い印 (引退した -n / -x など) は付いている語でだけ出す (外す用)
- */
-function MarkToggles({
-  parsed,
-  meaning,
-  onApply,
-}: {
-  parsed: ReturnType<typeof parseWord>
-  meaning: (id: string) => string
-  onApply: (change: (word: string) => string) => void
-}) {
-  const known = new Set(MARK_TOGGLES.map((mark) => mark.id))
-  const leftovers: MarkToggle[] = parsed.labels
-    .filter((id) => !known.has(id))
-    .map((id) => ({ id, meaning: meaning(id) || id, isAttr: false }))
-  return (
-    <div class="nd-mark-row">
-      {[...MARK_TOGGLES, ...leftovers].map((mark) => {
-        const isOn = mark.isAttr
-          ? parsed.tags.includes(mark.id)
-          : parsed.labels.includes(mark.id)
-        const change = (current: string) => {
-          if (mark.isAttr)
-            return isOn ? removeTag(current, mark.id) : addTag(current, mark.id)
-          return isOn
-            ? removeLabel(current, mark.id)
-            : addLabel(current, mark.id)
-        }
-        return (
-          <button
-            key={mark.id}
-            class={'nd-mark' + (isOn ? ' on' : '')}
-            aria-pressed={isOn}
-            title={mark.isAttr ? `#${mark.id}` : `-${mark.id}`}
-            onClick={() => onApply(change)}
-          >
-            {mark.meaning}
-          </button>
-        )
-      })}
     </div>
   )
 }

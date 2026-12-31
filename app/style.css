@@ -6281,11 +6281,6 @@ button.activate-link {
   background: var(--surface2);
 }
 /* 代表の欄は画像の左上に順位を重ねて示す (D-0362)。欄の枠や地は変えない */
-.nd-img-wrap {
-  position: relative;
-  flex-shrink: 0;
-  line-height: 0;
-}
 .nd-img-rank {
   position: absolute;
   top: -6px;
@@ -6551,6 +6546,11 @@ button.activate-link {
 .nd-tag-add.on {
   color: var(--accent);
   border-color: var(--accent);
+}
+/* タグを書き換えられない欄 (カードの語。DB の口がまだ無い) の理由 */
+.nd-tag-why {
+  font-size: 11px;
+  color: var(--text2);
 }
 .nd-tag-picker {
   display: flex;

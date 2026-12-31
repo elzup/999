@@ -1,10 +1,14 @@
-// カードの語の一覧の編集。数字の編集画面 (NumberDetailTab) と同じ見た目と操作
+// カードの語の一覧の編集。欄は番号の編集画面 (NumberDetailTab) と同じ部品 (WordEditCard・WordCardMenu・TagRow) で描く。
+// 保存は «保存» でまとめて送る (番号は操作ごとに送る)。人・物・動作の切り替えだけはその場で送る
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { cardLabel } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
-import { cardPegId, fetchPeg, saveCard } from '../lib/cardApi'
+import { cardPegId, fetchPeg, saveCard, setCardWordRole } from '../lib/cardApi'
 import {
   CARD_ROLES,
+  cardGradeOf,
+  isChangedRow,
   numberOfCard,
   pickRank,
   toDraft,
@@ -13,23 +17,37 @@ import {
   type CardRow,
   type PegItem,
 } from '../lib/cardWords'
-import { repMark } from '../lib/repMark'
+import { nextRatingValue } from '../lib/numberDetail'
 import { useBackGuard } from '../lib/useBackGuard'
+import { wordImage } from '../lib/wordImage'
 import { CardFace } from './CardFace'
+import { CardGradeBadge } from './GradeBadge'
 import Screen, { DockBar, QuitButton } from './Screen'
+import TagRow from './TagRow'
+import WordCardMenu from './WordCardMenu'
+import WordEditCard, {
+  ImageRank,
+  RatingGroup,
+  RepRankGroup,
+  repRanksFor,
+} from './WordEditCard'
 
-const RATINGS = [-1, 0, 1, 2, 3]
+const CARD_SIDES = CARD_ROLES.map(([id, label]) => ({ id, label }))
+const roleLabel = (role: CardRole) =>
+  CARD_ROLES.find(([id]) => id === role)?.[1] ?? role
 
 type Props = { c: CardEntry; token: string; onClose: () => void }
 
 export default function CardEditor({ c, token, onClose }: Props) {
   const number = numberOfCard(c)
+  const cardKey = c.suit + c.rank
   const [items, setItems] = useState<PegItem[] | null>(null)
   const [shared, setShared] = useState<PegItem[]>([])
   const [draft, setDraft] = useState<CardDraft>({ rows: [], picks: [] })
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState('読み込み中…')
   const [saving, setSaving] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const added = useRef(0)
 
   const open = (next: PegItem[]) => {
@@ -71,6 +89,11 @@ export default function CardEditor({ c, token, onClose }: Props) {
     }
     change({ rows: [...draft.rows, row] })
   }
+  const remove = (row: CardRow) =>
+    change({
+      rows: draft.rows.filter((r) => r.key !== row.key),
+      picks: draft.picks.filter((k) => k !== row.key),
+    })
 
   const save = async () => {
     if (!items || saving) return false
@@ -92,6 +115,26 @@ export default function CardEditor({ c, token, onClose }: Props) {
     }
   }
 
+  // 側は word に付く (番号と共有) ので、下書きに入れずその場で送る。ほかの行の書きかけは残す
+  const switchRole = async (row: CardRow, role: CardRole) => {
+    if (!row.wordId || switching) return
+    setSwitching(true)
+    setStatus('切り替え中…')
+    try {
+      const next = await setCardWordRole(c, token, row.wordId, role)
+      setItems(next)
+      setDraft((prev) => ({
+        ...prev,
+        rows: prev.rows.map((r) => (r.key === row.key ? { ...r, role } : r)),
+      }))
+      setStatus(`${row.text} を${roleLabel(role)}にしました`)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error))
+    } finally {
+      setSwitching(false)
+    }
+  }
+
   // 閉じるときは保存してから。失敗したら画面に残して理由を出す (2 度目は捨てて閉じる)
   const failed = useRef(false)
   const close = async () => {
@@ -102,84 +145,111 @@ export default function CardEditor({ c, token, onClose }: Props) {
 
   const card = (row: CardRow) => {
     const rank = draft.picks.indexOf(row.key) + 1
-    const ranks = Math.max(2, draft.picks.length + 1)
+    const isChanged = items ? isChangedRow(row, items) : false
+    const grade = cardGradeOf(row.kana)
+    const isOwn = grade?.key === cardKey
+    // よみが別の札に読める・札に読めないときの目印 (番号の ⚠ と同じ)。よみが空なら出さない
+    const warn =
+      row.kana.trim() && !isOwn ? (grade ? cardLabel(grade.key) : '?') : null
     return (
-      <li key={row.key} class={'nd-card' + (rank ? ' rep' : '')}>
-        <div class="nd-card-head">
-          <span class="nd-slot">
-            {CARD_ROLES.find(([role]) => role === row.role)?.[1]}
-          </span>
-          <span class="nd-img-wrap">
+      <WordEditCard
+        key={row.key}
+        isRep={rank > 0}
+        isDraft={isChanged}
+        slot={
+          <>
+            {roleLabel(row.role)}
+            {isChanged ? (
+              <span class="nd-draft-tag">{row.id ? '未保存' : '新規'}</span>
+            ) : null}
+            {warn ? (
+              <span
+                class="nd-read-warn"
+                title={
+                  grade
+                    ? `カードの規則では ${cardLabel(grade.key)}`
+                    : 'カードの規則で読めないよみ'
+                }
+              >
+                ⚠{warn}
+              </span>
+            ) : null}
+          </>
+        }
+        image={
+          <button
+            type="button"
+            class="nd-img-btn"
+            disabled
+            aria-label={`${row.text} の画像`}
+            title="カードの語の画像は、まだここで選び直せません"
+          >
             {row.imageUrl ? (
-              <img class="nd-img" src={row.imageUrl} alt={row.text} />
+              <img
+                class="nd-img"
+                loading="lazy"
+                {...wordImage(row.imageUrl, 40, row.text)}
+                alt={row.text}
+              />
             ) : (
               <span class="nd-img empty" />
             )}
-            {rank ? (
-              <span class="nd-img-rank" aria-hidden="true">
-                {rank}
-              </span>
-            ) : null}
-          </span>
-          <div class="nd-fields">
-            <input
-              class="nd-input"
-              value={row.text}
-              placeholder="語"
-              onInput={(e) => edit(row.key, { text: e.currentTarget.value })}
-            />
-            <input
-              class="nd-input kana"
-              value={row.kana}
-              placeholder="よみ"
-              onInput={(e) => edit(row.key, { kana: e.currentTarget.value })}
-            />
-          </div>
-          <button
-            type="button"
-            class="nd-del"
-            aria-label={`${row.text} を削除`}
-            onClick={() =>
-              change({
-                rows: draft.rows.filter((r) => r.key !== row.key),
-                picks: draft.picks.filter((k) => k !== row.key),
-              })
-            }
-          >
-            ×
+            <ImageRank rank={rank} />
           </button>
-        </div>
-        <div class="nd-card-foot">
-          <div class="nd-rank-group" role="group" aria-label="代表">
-            {Array.from({ length: ranks }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                class={'nd-rank' + (rank === n ? ' on' : '')}
-                aria-pressed={rank === n}
-                disabled={!row.text}
-                onClick={() =>
-                  change({ picks: pickRank(draft.picks, row.key, n) })
-                }
-              >
-                {repMark(n)}
-              </button>
-            ))}
-          </div>
-          <div class="nd-rate">
-            {RATINGS.map((v) => (
-              <button
-                key={v}
-                class={'nd-rate-btn' + (row.rating === v ? ' on' : '')}
-                onClick={() =>
-                  edit(row.key, { rating: row.rating === v ? null : v })
-                }
-              >
-                {v > 0 ? `+${v}` : v}
-              </button>
-            ))}
-          </div>
-        </div>
-      </li>
+        }
+        word={{ value: row.text, onInput: (text) => edit(row.key, { text }) }}
+        kana={{ value: row.kana, onInput: (kana) => edit(row.key, { kana }) }}
+        menu={
+          <WordCardMenu
+            sides={CARD_SIDES}
+            side={row.role}
+            sideWhy={
+              !row.wordId || isChanged
+                ? '保存してから変えられます'
+                : switching
+                  ? '切り替え中…'
+                  : null
+            }
+            onSwitchSide={(next) => switchRole(row, next as CardRole)}
+            items={[
+              {
+                label: '削除',
+                why: null,
+                danger: true,
+                onSelect: () => remove(row),
+              },
+            ]}
+          />
+        }
+        below={
+          <TagRow
+            word={row.tagged && !isChanged ? row.tagged : row.text}
+            knownTags={[]}
+            onApply={() => {}}
+            readOnlyWhy="カードの語のタグは、まだここで変えられません"
+          />
+        }
+        foot={
+          <>
+            {grade && isOwn ? <CardGradeBadge grade={grade} /> : null}
+            <RepRankGroup
+              ranks={repRanksFor(draft.picks.length)}
+              value={rank || null}
+              disabled={!row.text}
+              onPick={(n) =>
+                change({ picks: pickRank(draft.picks, row.key, n) })
+              }
+            />
+            <RatingGroup
+              value={row.rating}
+              disabled={!row.text}
+              onRate={(value) =>
+                edit(row.key, { rating: nextRatingValue(row.rating, value) })
+              }
+            />
+          </>
+        }
+      />
     )
   }
 

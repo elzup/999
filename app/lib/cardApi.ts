@@ -96,6 +96,21 @@ export async function saveCard(
   return next
 }
 
+/** word の側 (人・物・動作) を変える。word は番号と共有するので、番号の側も変わる。読み直した中身を返す */
+export async function setCardWordRole(
+  c: CardEntry,
+  token: string,
+  wordId: string,
+  role: PegItem['word']['role']
+): Promise<PegItem[]> {
+  const pegId = cardPegId(c)
+  if (!(pegId in loadEdited())) remember(pegId, null)
+  await request('ops', token, { op: 'role', pegId, wordId, role })
+  const next = await fetchPeg(pegId, 'card', token)
+  publish(c, next)
+  return next
+}
+
 /** この端末で編集したカードだけ読み直して画面に重ねる */
 export async function refreshEditedCards(cards: CardEntry[], token: string) {
   const edited = loadEdited()
