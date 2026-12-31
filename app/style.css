@@ -6202,11 +6202,6 @@ button.activate-link {
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-/* 代表は左の帯で示す。バッジだけだと並んだときに埋もれる */
-.nd-card.rep {
-  border-color: var(--accent2);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
 /* 未保存の枠。代表の緑と混ざらないよう、注意色の破線で囲う */
 .nd-card.draft {
   border-style: dashed;
@@ -6284,6 +6279,30 @@ button.activate-link {
 }
 .nd-img.empty {
   background: var(--surface2);
+}
+/* 代表の欄は画像の左上に順位を重ねて示す (D-0362)。欄の枠や地は変えない */
+.nd-img-wrap {
+  position: relative;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.nd-img-rank {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
 }
 /* サムネのボタン (押すと画像のピッカー)。押せないとき (未保存) は飾りと同じ見た目 */
 .nd-img-btn {

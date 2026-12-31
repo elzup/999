@@ -856,6 +856,11 @@ function SlotCard({
           ) : (
             <span class="nd-img empty" />
           )}
+          {row.repRank && !pending ? (
+            <span class="nd-img-rank" aria-hidden="true">
+              {row.repRank}
+            </span>
+          ) : null}
           {canPickImage ? (
             <span class="nd-img-badge" aria-hidden="true">
               ✎

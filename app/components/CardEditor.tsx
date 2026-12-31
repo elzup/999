@@ -109,11 +109,18 @@ export default function CardEditor({ c, token, onClose }: Props) {
           <span class="nd-slot">
             {CARD_ROLES.find(([role]) => role === row.role)?.[1]}
           </span>
-          {row.imageUrl ? (
-            <img class="nd-img" src={row.imageUrl} alt={row.text} />
-          ) : (
-            <span class="nd-img empty" />
-          )}
+          <span class="nd-img-wrap">
+            {row.imageUrl ? (
+              <img class="nd-img" src={row.imageUrl} alt={row.text} />
+            ) : (
+              <span class="nd-img empty" />
+            )}
+            {rank ? (
+              <span class="nd-img-rank" aria-hidden="true">
+                {rank}
+              </span>
+            ) : null}
+          </span>
           <div class="nd-fields">
             <input
               class="nd-input"
