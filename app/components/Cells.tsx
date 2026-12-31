@@ -49,9 +49,37 @@ type CardCellProps = {
   onSelect: () => void
   /** テストの成績 (カードタブだけ出す) */
   stat?: CardStats[string]
+  /** 語の代わりに画像を出す。先頭から何個の候補を出すか (地図の «代表全部» と同じく縦に割る) */
+  imageCount?: 1 | 2
 }
 
-export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
+/** カードの候補 (人 → 物 → 動作 の順で、語のあるもの)。文字の一覧・詳細と同じ並び */
+export function cardCandidates(c: CardEntry) {
+  return [
+    { word: c.person, img: c.personImg },
+    { word: c.object, img: c.objectImg },
+    { word: c.action, img: c.actionImg },
+  ].filter((cand) => cand.word)
+}
+
+export function CardCell({
+  c,
+  selected,
+  stat,
+  onSelect,
+  imageCount,
+}: CardCellProps) {
+  if (imageCount) {
+    return (
+      <div
+        class={'card-cell is-image' + (selected ? ' selected' : '')}
+        onClick={onSelect}
+      >
+        <CardFace c={c} />
+        <CardImages cands={cardCandidates(c).slice(0, imageCount)} />
+      </div>
+    )
+  }
   const avg = stat ? averageMs(stat) : null
   const avgSec = avg === null ? null : (avg / 1000).toFixed(1)
   return (
@@ -85,6 +113,38 @@ export function CardCell({ c, selected, stat, onSelect }: CardCellProps) {
     </div>
   )
 }
+
+/** 札の横の画像。地図のタイル (.ymap-tile) と同じ見た目で、2 つのときは縦に割って ① の下に ② */
+function CardImages({ cands }: { cands: { word: string; img?: string }[] }) {
+  return (
+    <span
+      class={'ymap-tile card-img' + (cands.length > 1 ? ' split' : '')}
+      style={cands.length > 1 ? { '--reps': cands.length } : undefined}
+      title={cands.map((cand) => nameOf(cand.word)).join(' / ')}
+    >
+      {cands.length === 0 ? <span class="ymap-tile-noimg" /> : null}
+      {cands.map((cand, i) =>
+        cand.img ? (
+          <img
+            key={i}
+            class={'ymap-tile-img' + (i > 0 ? ' is-sub' : '')}
+            loading="lazy"
+            {...wordImage(cand.img, CARD_IMG_PX, cand.word)}
+            alt=""
+          />
+        ) : (
+          // 画像の無い候補は語の頭文字で場所を取る (段がずれないように)
+          <span key={i} class={'ymap-tile-noimg' + (i > 0 ? ' is-sub' : '')}>
+            {nameOf(cand.word).slice(0, 1)}
+          </span>
+        )
+      )}
+    </span>
+  )
+}
+
+// 一覧の段は 56px。札 (26px) の横に正方形で置く
+const CARD_IMG_PX = 52
 
 // ブックマークは数が少ないので、番号だけのマスより語と画像が見えるカードにする
 // (並べて眺めて思い出す面なので、開かなくても何の語か分かるほうがよい)

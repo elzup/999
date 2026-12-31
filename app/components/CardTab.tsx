@@ -18,6 +18,7 @@ import { refreshEditedCards } from '../lib/cardApi'
 import { useNumberContext } from '../lib/numberContext'
 import { addAnswer, addRecall } from '../lib/cardStats'
 import { CardCell } from './Cells'
+import { useCardShow } from './CardShowSwitch'
 import CardDetailPanel from './CardDetailPanel'
 import RecordPanel from './RecordPanel'
 import ReviewPanel from './ReviewPanel'
@@ -127,6 +128,7 @@ function CardTab({
   } | null>(null)
   const [records, setRecords] = useState<TestRecord[]>(loadCardRecords)
   const [stats, setStats] = useState<CardStats>(loadCardStats)
+  const { imageCount, controls: showControls } = useCardShow()
   const token = useNumberContext()?.token
 
   // この端末で編集したカードは、語を読み直して重ねる
@@ -530,6 +532,7 @@ function CardTab({
                   c={c}
                   selected={selected === key}
                   stat={stats[key]}
+                  imageCount={imageCount}
                   onSelect={() => toggle(key)}
                 />
               )
@@ -563,6 +566,7 @@ function CardTab({
           ) : null
         }
       />
+      {view === 'test' ? null : <DockRow>{showControls}</DockRow>}
       {/* テストは数字タブと同じくテストサブタブにだけ出す */}
       {view === 'test' ? (
         <>

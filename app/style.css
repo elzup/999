@@ -9073,6 +9073,28 @@ img[data-concept] {
 .card-column .card-cell.selected .card-face {
   box-shadow: inset 0 0 0 2px #d32020;
 }
+/* 画像の表示: 札の横に正方形のタイル (地図の .ymap-tile)。候補 2 つは縦に割る (--reps) */
+.card-column .card-img {
+  display: grid;
+  grid-template-rows: repeat(var(--reps, 1), minmax(0, 1fr));
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 5px;
+}
+.card-column .card-img .ymap-tile-noimg {
+  min-height: 0;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-column .card-cell.is-image.selected .card-img {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
 .card-column .card-info {
   flex: 1;
   min-width: 0;
