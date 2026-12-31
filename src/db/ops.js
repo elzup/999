@@ -1,6 +1,7 @@
 // 新しい表への操作。表 (必要な行だけでよい) を受けて、変更の並びを返す純粋関数。
 // 返り値は { changes } か { error }。書き込み側は changes を 1 transaction で当てる
 import { RATINGS } from '../firestore/number-doc.js'
+import { MARKS } from './model.js'
 // 新しい語の ID は今の形 (w_ + 10 字) で出す。db-route は lib 越しにこれを使う
 // (前は db-route が w_ + 16 進 12 字を作り、その語を指す記号が C8 で保存できなくなった)
 export { issueWordId } from '../db4/ids.js'
@@ -86,17 +87,50 @@ export function removeAssignment(t, { id }) {
   )
 }
 
-export function updateAssignment(t, { id, kana, rating }) {
+const markCodes = (target) =>
+  new Set(MARKS.filter((m) => m.target === target).map((m) => m.code))
+
+/** 印を next の集合にする。足りない行を足し、外れた行を消す (変わらない行は書かない) */
+function markChanges(table, owner, rows, next) {
+  const current = new Set(rows.map((r) => r.mark))
+  return [
+    ...[...new Set(next)]
+      .filter((mark) => !current.has(mark))
+      .map((mark) => put(table, { ...owner, mark })),
+    ...rows.filter((r) => !next.includes(r.mark)).map((r) => remove(table, r)),
+  ]
+}
+
+/** 付けられない印 (その相手に付けない印・知らない印) があれば理由 */
+function markError(marks, target) {
+  if (marks === undefined) return null
+  const allowed = markCodes(target)
+  const wrong = marks.filter((m) => !allowed.has(m))
+  return wrong.length ? `${target} に付けない印: ${wrong.join(' ')}` : null
+}
+
+/** assignment の よみ・評価・印 (語呂強引 x・連想 r。この peg の出方だけに効く) */
+export function updateAssignment(t, { id, kana, rating, marks }) {
   const target = t.assignments.find((a) => a.id === id)
   if (!target) return fail('割り当てが無い')
   if (rating !== undefined && rating !== null && !RATINGS.includes(rating))
     return fail('評価の値が違う')
+  const error = markError(marks, 'assignment')
+  if (error) return fail(error)
   return ok(
     put('assignments', {
       ...target,
       ...(kana === undefined ? {} : { kana }),
       ...(rating === undefined ? {} : { rating }),
-    })
+    }),
+    marks === undefined
+      ? []
+      : markChanges(
+          'assignment_marks',
+          { assignment_id: id },
+          t.assignment_marks.filter((m) => m.assignment_id === id),
+          marks
+        )
   )
 }
 
@@ -116,14 +150,43 @@ export function setReps(t, { pegId, category, ids }) {
   )
 }
 
-/** 語の 人 / 物 を切り替える。使っているカテゴリすべてで許される区分だけ */
-export function setWordRole(t, { wordId, role }) {
+/**
+ * word を書き換える: 表記・人 / 物 / 行動・タグ (work の code、無しは null)・印 (熟語 j・愛称 u・お気に入り f)。
+ * word はそれを出すすべての peg で同じなので、ここでの変更はどの peg にも効く。
+ * 渡さなかった欄は変えない。t には、その word を使うすべての割り当てと、指定した code の work が要る
+ */
+export function setWord(t, { wordId, text, role, work, marks }) {
   const word = t.words.find((w) => w.id === wordId)
-  if (!word) return fail('語が無い')
-  const used = t.assignments.filter((a) => a.word_id === wordId)
-  if (used.some((a) => !isAllowed(t, a.category, role)))
-    return fail('割り当て先のカテゴリに使えない区分')
-  return ok(put('words', { ...word, role }))
+  if (!word) return fail('word が無い')
+  if (text !== undefined && !text.trim()) return fail('表記が空')
+  if (role !== undefined) {
+    const used = t.assignments.filter((a) => a.word_id === wordId)
+    if (used.some((a) => !isAllowed(t, a.category, role)))
+      return fail('割り当て先のカテゴリに使えない区分')
+  }
+  const workRow =
+    work === undefined || work === null
+      ? null
+      : t.works.find((w) => w.code === work)
+  if (work && !workRow) return fail(`works に無いタグ: ${work}`)
+  const error = markError(marks, 'word')
+  if (error) return fail(error)
+  return ok(
+    put('words', {
+      ...word,
+      ...(text === undefined ? {} : { text: text.trim() }),
+      ...(role === undefined ? {} : { role }),
+      ...(work === undefined ? {} : { work_id: workRow?.id ?? null }),
+    }),
+    marks === undefined
+      ? []
+      : markChanges(
+          'word_marks',
+          { word_id: wordId },
+          t.word_marks.filter((m) => m.word_id === wordId),
+          marks
+        )
+  )
 }
 
 /** 別の peg へ移す。よみと評価は付いて回り、代表の順位は外れる。画像は語にあるので何もしない */

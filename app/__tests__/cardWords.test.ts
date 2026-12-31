@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   detailOps,
+  NO_TAGS,
   numberOfCard,
   pickRank,
   placeOps,
+  tagOps,
   toDraft,
   type PegItem,
 } from '../lib/cardWords'
@@ -11,11 +13,12 @@ import {
 const item = (id: string, text: string, repRank: number | null = null) =>
   ({
     id,
-    word: { id: `w-${id}`, text, role: 'person' },
+    word: { id: `w-${id}`, text, role: 'person', work: null, marks: [] },
     kana: '',
     rating: null,
     repRank,
     imageUrl: null,
+    marks: [],
   }) as PegItem
 
 describe('placeOps', () => {
@@ -32,6 +35,7 @@ describe('placeOps', () => {
         text: '斧',
         kana: '',
         rating: null,
+        tags: NO_TAGS,
       },
     ]
     expect(placeOps('card:S2', items, next)).toMatchObject([
@@ -39,6 +43,29 @@ describe('placeOps', () => {
       { op: 'add', newWord: { text: 'ミス', role: 'person' } },
       { op: 'add', wordId: 'w-num' },
     ])
+  })
+})
+
+describe('tagOps', () => {
+  const row = { id: 'a1', wordId: 'w-a1' }
+  it('タグと word の印は word へ、assignment の印は update へ分けて送る', () => {
+    expect(
+      tagOps('card:D6', row, NO_TAGS, {
+        work: 'mei',
+        wordMarks: ['u'],
+        marks: ['r'],
+      })
+    ).toEqual([
+      { op: 'word', wordId: 'w-a1', work: 'mei', marks: ['u'] },
+      { op: 'update', pegId: 'card:D6', id: 'a1', marks: ['r'] },
+    ])
+  })
+  it('変わらない側は送らない。保存していない行は何も送らない', () => {
+    const prev = { work: 'mei', wordMarks: ['u'], marks: [] }
+    expect(tagOps('card:D6', row, prev, { ...prev, marks: ['x'] })).toEqual([
+      { op: 'update', pegId: 'card:D6', id: 'a1', marks: ['x'] },
+    ])
+    expect(tagOps('card:D6', {}, prev, NO_TAGS)).toEqual([])
   })
 })
 

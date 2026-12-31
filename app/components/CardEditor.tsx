@@ -1,23 +1,28 @@
 // カードの語の一覧の編集。欄は番号の編集画面 (NumberDetailTab) と同じ部品 (WordEditCard・WordCardMenu・TagRow) で描く。
-// 保存は «保存» でまとめて送る (番号は操作ごとに送る)。人・物・動作の切り替えだけはその場で送る
+// 保存は «保存» でまとめて送る (番号は操作ごとに送る)。人・物・動作の切り替えとタグ・印はその場で送る
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { cardLabel } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
-import { cardPegId, fetchPeg, saveCard, setCardWordRole } from '../lib/cardApi'
+import { cardPegId, fetchPeg, saveCard, sendCardOps } from '../lib/cardApi'
 import {
   CARD_ROLES,
   cardGradeOf,
   cardRankeyOf,
   isChangedRow,
+  NO_TAGS,
   numberOfCard,
   pickRank,
+  tagOps,
+  tagsOf,
   toDraft,
   type CardDraft,
   type CardRole,
   type CardRow,
   type PegItem,
 } from '../lib/cardWords'
+import { useKnownTags } from '../lib/knownTags'
+import type { WordTags } from '../lib/wordTags'
 import { nextRatingValue } from '../lib/numberDetail'
 import { useBackGuard } from '../lib/useBackGuard'
 import { wordImage } from '../lib/wordImage'
@@ -51,6 +56,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [switching, setSwitching] = useState(false)
   const added = useRef(0)
+  const knownTags = useKnownTags()
 
   const open = (next: PegItem[]) => {
     setItems(next)
@@ -88,6 +94,8 @@ export default function CardEditor({ c, token, onClose }: Props) {
       text: from?.word.text ?? '',
       kana: from?.kana ?? '',
       rating: null,
+      // 流用する word のタグは word に付いている。この peg の印 (marks) はまだ無い
+      tags: from ? { ...tagsOf(from), marks: [] } : NO_TAGS,
     }
     change({ rows: [...draft.rows, row] })
   }
@@ -117,25 +125,54 @@ export default function CardEditor({ c, token, onClose }: Props) {
     }
   }
 
-  // 側は word に付く (番号と共有) ので、下書きに入れずその場で送る。ほかの行の書きかけは残す
-  const switchRole = async (row: CardRow, role: CardRole) => {
-    if (!row.wordId || switching) return
+  // 側・タグ・印は word と assignment に付く (word は番号と共有) ので、下書きに入れずその場で送る。
+  // 送った行は読み直した値に合わせ、ほかの行の書きかけは残す
+  const sendNow = async (
+    row: CardRow,
+    ops: object[],
+    patch: Partial<CardRow>,
+    message: string
+  ) => {
+    if (!ops.length || switching) return
     setSwitching(true)
-    setStatus('切り替え中…')
+    setStatus('送信中…')
     try {
-      const next = await setCardWordRole(c, token, row.wordId, role)
+      const next = await sendCardOps(c, token, ops)
       setItems(next)
+      // 送った行は読み直した中身 (サーバーが書いた値) に合わせる。読めなければ送った値
+      const saved = next.find((i) => i.id === row.id)
+      const fresh = saved
+        ? { role: saved.word.role, tags: tagsOf(saved) }
+        : patch
       setDraft((prev) => ({
         ...prev,
-        rows: prev.rows.map((r) => (r.key === row.key ? { ...r, role } : r)),
+        rows: prev.rows.map((r) =>
+          r.key === row.key ? { ...r, ...fresh } : r
+        ),
       }))
-      setStatus(`${row.text} を${roleLabel(role)}にしました`)
+      setStatus(message)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error))
     } finally {
       setSwitching(false)
     }
   }
+  const switchRole = (row: CardRow, role: CardRole) =>
+    row.wordId
+      ? sendNow(
+          row,
+          [{ op: 'word', wordId: row.wordId, role }],
+          { role },
+          `${row.text} を${roleLabel(role)}にしました`
+        )
+      : undefined
+  const retag = (row: CardRow, next: WordTags) =>
+    sendNow(
+      row,
+      tagOps(cardPegId(c), row, row.tags, next),
+      { tags: next },
+      `${row.text} のタグ・印を保存しました`
+    )
 
   // 閉じるときは保存してから。失敗したら画面に残して理由を出す (2 度目は捨てて閉じる)
   const failed = useRef(false)
@@ -223,12 +260,21 @@ export default function CardEditor({ c, token, onClose }: Props) {
             ]}
           />
         }
+        // 書きかけの行は保存すると別の word になりうるので、保存してから付ける
         below={
           <TagRow
-            word={row.tagged && !isChanged ? row.tagged : row.text}
-            knownTags={[]}
-            onApply={() => {}}
-            readOnlyWhy="カードの語のタグは、まだここで変えられません"
+            value={row.tags}
+            knownTags={knownTags}
+            onChange={(next) => retag(row, next)}
+            readOnlyWhy={
+              !row.id || !row.wordId
+                ? '保存するとタグを付けられます'
+                : isChanged
+                  ? '書きかけを保存するとタグを変えられます'
+                  : switching
+                    ? '送信中…'
+                    : undefined
+            }
           />
         }
         foot={

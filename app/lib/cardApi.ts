@@ -96,16 +96,18 @@ export async function saveCard(
   return next
 }
 
-/** word の側 (人・物・動作) を変える。word は番号と共有するので、番号の側も変わる。読み直した中身を返す */
-export async function setCardWordRole(
+/**
+ * 下書きに入れずその場で送る操作 (word の側・タグ・印)。word は番号と共有するので、番号の側も変わる。
+ * 順に送って読み直した中身を返す
+ */
+export async function sendCardOps(
   c: CardEntry,
   token: string,
-  wordId: string,
-  role: PegItem['word']['role']
+  ops: object[]
 ): Promise<PegItem[]> {
   const pegId = cardPegId(c)
   if (!(pegId in loadEdited())) remember(pegId, null)
-  await request('ops', token, { op: 'role', pegId, wordId, role })
+  for (const op of ops) await request('ops', token, op)
   const next = await fetchPeg(pegId, 'card', token)
   publish(c, next)
   return next

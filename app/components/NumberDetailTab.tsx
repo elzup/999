@@ -36,13 +36,15 @@ import {
   type ReadingCheck,
   type ReadingTables,
 } from '../lib/reading'
-import { collectNumberTags } from '../lib/tags'
+import { useKnownTags } from '../lib/knownTags'
 import {
+  applyWordTags,
   baseText,
   parseWord,
   removeTag,
   setBase,
   type TagSuggestion,
+  wordTagsOfNotation,
 } from '../lib/wordTags'
 import { writeQueue, listenWriteQueue } from '../lib/writeQueue'
 import { loadKeptDrafts, saveKeptDrafts, splitDrafts } from '../lib/editorDraft'
@@ -155,20 +157,8 @@ export default function NumberDetailTab({
     failed: true,
   }
   const tables = useMemo(() => (rules ? tablesFromRules(rules) : null), [rules])
-  // タグ追加の候補。配信データの人・物の一覧で使われているタグを回数順に
   const ctx = useNumberContext()
-  const tagNames = ctx?.tagNames
-  const knownTags = useMemo<TagSuggestion[]>(
-    () =>
-      numbers
-        ? collectNumberTags(numbers).map(({ tag, count }) => ({
-            tag,
-            count,
-            name: tagNames?.[tag],
-          }))
-        : [],
-    [numbers, tagNames]
-  )
+  const knownTags = useKnownTags(numbers)
 
   /**
    * 番号を開く。読んだことのある番号 (詳細カード・マップ・候補タブの代表で読んだものを含む)
@@ -755,6 +745,7 @@ function SlotCard({
     : null
   // タグ違いのカードは枠ごと移すと他のタグの語まで動くので、ここからは移さない (⚠ の目印から開くとき)
   const canMove = !pending && !row.variant && !imageBusy
+  const tags = wordTagsOfNotation(row.word, row.variant)
   // 選び直した画像は配信データにまだ無いので、詳細の語の行と同じく override で見せる。
   // タグ違いのカードは «旧スロット#タグ» の枠の画像 (枠の画像とは別物)
   const imageSlot = imageSlotOf(row.slot, row.variant)
@@ -908,11 +899,15 @@ function SlotCard({
       }
       below={
         <>
+          {/* 番号はまだ旧 API なので語の文字列と行き来する (設計 peg-api-design.md の段 2 で /db に移して消す) */}
           <TagRow
-            word={row.word}
-            lockedTag={row.variant}
+            value={tags}
+            lockedWork={row.variant}
+            canCreateTag
             knownTags={knownTags}
-            onApply={(change) => onEdit({ word: change(slotWord) })}
+            onChange={(next) =>
+              onEdit({ word: applyWordTags(slotWord, tags, next) })
+            }
           />
           {moveOpen ? (
             <MovePanel

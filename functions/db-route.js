@@ -12,6 +12,8 @@ const category = z.enum(['number', 'date', 'time', 'hex', 'card'])
 const role = z.enum(['person', 'action', 'object'])
 const id = z.string().min(1).max(64)
 const kana = z.string().max(64)
+// 印のコード (model.js の MARKS)。word と assignment のどちらに付けられるかは ops.js が見る
+const marks = z.array(z.string().regex(/^[a-z]$/)).max(8)
 
 const bodies = z.discriminatedUnion('op', [
   z
@@ -38,12 +40,24 @@ const bodies = z.discriminatedUnion('op', [
       id,
       kana: kana.optional(),
       rating: z.number().nullable().optional(),
+      marks: marks.optional(),
     })
     .strict(),
   z
     .object({ op: z.literal('reps'), pegId, category, ids: z.array(id) })
     .strict(),
-  z.object({ op: z.literal('role'), pegId, wordId: id, role }).strict(),
+  // word そのものの書き換え。その word を出すすべての peg に効く
+  z
+    .object({
+      op: z.literal('word'),
+      wordId: id,
+      text: z.string().min(1).max(100).optional(),
+      role: role.optional(),
+      // タグは works の code。null で外す
+      work: z.string().min(1).max(64).nullable().optional(),
+      marks: marks.optional(),
+    })
+    .strict(),
   z
     .object({
       op: z.literal('move'),
@@ -77,16 +91,22 @@ function planOf(ops, body, now) {
       pegs: [args.pegId, args.toPegId],
       operate: (t) => ops.moveAssignment(t, { ...args, newId: newId('a') }),
     }
+  if (op === 'word')
+    // peg は指定しない。その word を使う peg は runOperation が wordId から読む
+    return {
+      pegs: [],
+      wordId: args.wordId,
+      workCodes: args.work ? [args.work] : [],
+      operate: (t) => ops.setWord(t, args),
+    }
   const run = {
     remove: ops.removeAssignment,
     update: ops.updateAssignment,
     reps: ops.setReps,
-    role: ops.setWordRole,
     bookmark: (t, a) => ops.setBookmark(t, { ...a, now }),
   }[op]
   return {
     pegs: [args.pegId],
-    wordId: op === 'role' ? args.wordId : undefined,
     operate: (t) => run(t, args),
   }
 }
@@ -131,6 +151,7 @@ export async function handleDbRequest({
   const plan = planOf(lib.ops, parsed.data, now)
   const result = await lib.store.runOperation(db, plan.pegs, plan.operate, {
     wordId: plan.wordId,
+    workCodes: plan.workCodes,
   })
   if (result.error) return bad(400, result.error)
   return reply(200, { ok: true })

@@ -33,13 +33,12 @@ describe('表の store', () => {
   it('操作は読んだ peg の上で行い、変更だけを書く。失敗は何も書かない', async () => {
     const db = fakeDb()
     await writeAll(db, convert(source).tables)
-    const toPerson = (t) =>
-      ops.setWordRole(t, { wordId: 'w_a', role: 'person' })
+    const toPerson = (t) => ops.setWord(t, { wordId: 'w_a', role: 'person' })
     expect((await runOperation(db, ['dec:009'], toPerson)).ok).toBe(true)
     expect(db.data.get(collectionOf('words')).get('w_a').role).toBe('person')
 
     const toMissing = (t) =>
-      ops.setWordRole(t, { wordId: 'w_none', role: 'object' })
+      ops.setWord(t, { wordId: 'w_none', role: 'object' })
     expect((await runOperation(db, ['dec:009'], toMissing)).error).toBeTruthy()
     expect(db.data.get(collectionOf('words')).get('w_a').role).toBe('person')
   })

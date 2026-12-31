@@ -33,19 +33,32 @@ export function pegView(t, pegId, category) {
     )
     return {
       id: a.id,
-      word,
-      work: t.works.find((w) => w.id === word.work_id) ?? null,
+      word: wordOf(t, word),
       kana: a.kana,
       rating: a.rating,
       repRank: a.rep_rank,
       imageUrl: image
         ? t.images.find((i) => i.hash === image.image_hash).url
         : null,
-      marks: [
-        ...t.word_marks.filter((m) => m.word_id === word.id),
-        ...t.assignment_marks.filter((m) => m.assignment_id === a.id),
-      ].map((m) => m.mark),
+      // assignment の印 (x・r) はこの peg の出方だけ。word の印 (j・u・f) は word.marks で、どの peg でも同じ
+      marks: t.assignment_marks
+        .filter((m) => m.assignment_id === a.id)
+        .map((m) => m.mark),
     }
   })
   return { category, source, items }
+}
+
+/** word の行 → 読む形。タグ (work) と word の印を中に持つ */
+function wordOf(t, word) {
+  const work = t.works.find((w) => w.id === word.work_id)
+  return {
+    id: word.id,
+    text: word.text,
+    role: word.role,
+    work: work
+      ? { code: work.code, title: work.title ?? '', short: work.short ?? '' }
+      : null,
+    marks: t.word_marks.filter((m) => m.word_id === word.id).map((m) => m.mark),
+  }
 }

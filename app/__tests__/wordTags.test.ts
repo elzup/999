@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   addLabel,
   addTag,
+  applyWordTags,
   normalizeTag,
   parseWord,
   plainWord,
   removeLabel,
   removeTag,
   suggestTags,
+  wordTagsOfNotation,
 } from '../lib/wordTags'
 
 describe('parseWord', () => {
@@ -115,5 +117,33 @@ describe('plainWord', () => {
       'チャクチ スプラトゥーン 概念'
     )
     expect(plainWord('鯉')).toBe('鯉')
+  })
+})
+
+describe('番号の旧 API の語の文字列とタグの行の値', () => {
+  it('タグは 1 つ (出典を先に)、印は word と assignment に分ける', () => {
+    expect(wordTagsOfNotation('ロココ#g#mei -u -r')).toEqual({
+      work: 'mei',
+      wordMarks: ['u'],
+      marks: ['r'],
+    })
+    expect(wordTagsOfNotation('黄泉#ｽﾀﾚ#tri', 'tri').work).toBe('tri')
+  })
+  it('変えた分だけ文字列に当てる (タグの入れ替え・印の付け外し)', () => {
+    const prev = wordTagsOfNotation('ロダ#mei -r')
+    expect(
+      applyWordTags('ロダ#mei -r', prev, {
+        work: 'dq',
+        wordMarks: ['u'],
+        marks: [],
+      })
+    ).toBe('ロダ#dq -u')
+    expect(
+      applyWordTags('ロダ#mei', wordTagsOfNotation('ロダ#mei'), {
+        ...prev,
+        work: null,
+        marks: [],
+      })
+    ).toBe('ロダ')
   })
 })

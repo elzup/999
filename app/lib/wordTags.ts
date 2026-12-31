@@ -152,22 +152,89 @@ export const TAG_MEANINGS: Record<string, string> = Object.fromEntries(
 )
 
 /**
- * 編集画面で on/off だけを切り替える印 (D-0183)。属性 g / i は表記ではタグ (#g)、
- * それ以外はラベル (-j) として書くが、使う側には違いが無いので 1 列に並べる。
+ * 印の置き場所。work = タグ (概念 g・身内 i は works の行、1 つの word に 1 つまで) /
+ * word = word の印 (どの peg でも同じ) / assignment = assignment の印 (その peg の出方だけ)
+ */
+export type MarkTarget = 'work' | 'word' | 'assignment'
+
+/**
+ * 編集画面で on/off だけを切り替える印 (D-0183)。置き場所は違うが、使う側には違いが無いので 1 列に並べる。
  * -x は評価 -1 に寄せたので新しくは付けない (付いている語でだけ外す用に出す)
  */
-export type MarkToggle = { id: string; meaning: string; isAttr: boolean }
+export type MarkToggle = {
+  id: string
+  meaning: string
+  isAttr: boolean
+  target: MarkTarget
+}
 export const MARK_TOGGLES: MarkToggle[] = [
   ...Object.entries(ATTRS).map(([id, v]) => ({
     id,
     meaning: v.label,
     isAttr: true,
+    target: 'work' as const,
   })),
-  ...Object.entries({ ...WORD_LABELS, ...LINK_LABELS })
+  ...Object.entries(WORD_LABELS).map(([id, v]) => ({
+    id,
+    meaning: v.label,
+    isAttr: false,
+    target: 'word' as const,
+  })),
+  ...Object.entries(LINK_LABELS)
     .filter(([id]) => id !== 'x')
-    .map(([id, v]) => ({ id, meaning: v.label, isAttr: false })),
+    .map(([id, v]) => ({
+      id,
+      meaning: v.label,
+      isAttr: false,
+      target: 'assignment' as const,
+    })),
 ]
 export const isAttrTag = (tag: string) => Object.hasOwn(ATTRS, tag)
+
+/** タグの行 (TagRow) が扱う値。DB の行と同じ分け方 (words.work_id・word_marks・assignment_marks) */
+export type WordTags = {
+  /** タグ (works の code)。無ければ null */
+  work: string | null
+  /** word の印 (熟語 j・愛称 u・お気に入り f) */
+  wordMarks: string[]
+  /** assignment の印 (語呂強引 x・連想 r) */
+  marks: string[]
+}
+
+/**
+ * 番号の旧 API (PATCH /api/numbers) が持つ語の文字列 → タグの行の値。
+ * 番号の編集画面を /db に載せ替えたら (設計 .metarc/er/peg-api-design.md の段 2) 消す。
+ * タグは DB と同じく 1 つ (出典 → 属性の順。DB への書き戻し write-back.js と同じ選び方)
+ */
+export function wordTagsOfNotation(word: string, variant?: string): WordTags {
+  const { tags, labels } = parseWord(word)
+  const work = variant ?? tags.find((tag) => !isAttrTag(tag)) ?? tags[0] ?? null
+  const isWordMark = (label: string) => Object.hasOwn(WORD_LABELS, label)
+  return {
+    work,
+    wordMarks: labels.filter(isWordMark),
+    marks: labels.filter((label) => !isWordMark(label)),
+  }
+}
+
+/** タグの行の変更を番号の旧 API の語の文字列に当てる。wordTagsOfNotation と同じく段 2 で消す */
+export function applyWordTags(
+  word: string,
+  prev: WordTags,
+  next: WordTags
+): string {
+  const isRetag = prev.work !== next.work
+  const untagged = isRetag && prev.work ? removeTag(word, prev.work) : word
+  const retagged = isRetag && next.work ? addTag(untagged, next.work) : untagged
+  const before = [...prev.wordMarks, ...prev.marks]
+  const after = [...next.wordMarks, ...next.marks]
+  const unlabeled = before
+    .filter((label) => !after.includes(label))
+    .reduce(removeLabel, retagged)
+  return after
+    .filter((label) => !before.includes(label))
+    .reduce(addLabel, unlabeled)
+}
 
 /** «#g 概念» «-n 馴染みがない» のような意味の一覧 (詳細カードで語をタップしたとき) */
 export function marksMeaning(

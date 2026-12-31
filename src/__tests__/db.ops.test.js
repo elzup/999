@@ -65,6 +65,25 @@ describe('pegView', () => {
     ])
     expect(view.items[0]).toMatchObject({ imageUrl: 'u', marks: ['r'] })
   })
+  it('タグと word の印は word の中に、assignment の印は外に分けて出す', () => {
+    const tables = {
+      ...base,
+      works: [{ id: 't1', code: 'mei', title: '鳴潮', short: '鳴潮' }],
+      words: base.words.map((w) =>
+        w.id === 'w1' ? { ...w, work_id: 't1' } : w
+      ),
+      word_marks: [{ word_id: 'w1', mark: 'u' }],
+    }
+    const [first] = pegView(tables, 'dec:123', 'number').items
+    expect(first.word).toEqual({
+      id: 'w1',
+      text: 'ひふみん',
+      role: 'person',
+      work: { code: 'mei', title: '鳴潮', short: '鳴潮' },
+      marks: ['u'],
+    })
+    expect(first.marks).toEqual(['r'])
+  })
   it('日付・時刻は割り当てが無ければ番号の語、1 つでもあればそれだけ', () => {
     expect(pegView(base, 'dec:123', 'date').source).toBe('number')
     const added = run(
@@ -116,21 +135,70 @@ describe('ops', () => {
     expect(next.assignment_marks).toEqual([])
   })
   it('人 / 物 / 行動は語の区分の書き換えだけで切り替わる。カテゴリに無い区分は拒む', () => {
-    const next = run(
-      base,
-      ops.setWordRole(base, { wordId: 'w1', role: 'object' })
-    )
+    const next = run(base, ops.setWord(base, { wordId: 'w1', role: 'object' }))
     expect(next.words.find((w) => w.id === 'w1').role).toBe('object')
     expect(
-      ops.setWordRole(base, { wordId: 'w1', role: 'action' }).error
+      ops.setWord(base, { wordId: 'w1', role: 'action' }).error
     ).toBeUndefined()
     const noAction = {
       ...base,
       category_roles: base.category_roles.filter((r) => r.role !== 'action'),
     }
     expect(
-      ops.setWordRole(noAction, { wordId: 'w1', role: 'action' }).error
+      ops.setWord(noAction, { wordId: 'w1', role: 'action' }).error
     ).toBeTruthy()
+  })
+  it('word のタグ・表記・印を書き換える。word は同じまま (画像も残る)', () => {
+    const tables = {
+      ...base,
+      works: [{ id: 't1', code: 'mei', title: '鳴潮', short: '鳴潮' }],
+    }
+    const tagged = run(
+      tables,
+      ops.setWord(tables, {
+        wordId: 'w1',
+        text: ' ひふみ ',
+        work: 'mei',
+        marks: ['u', 'f'],
+      })
+    )
+    expect(tagged.words.find((w) => w.id === 'w1')).toMatchObject({
+      text: 'ひふみ',
+      work_id: 't1',
+    })
+    expect(tagged.word_marks).toEqual([
+      { word_id: 'w1', mark: 'u' },
+      { word_id: 'w1', mark: 'f' },
+    ])
+    expect(tagged.word_images.map((r) => r.word_id)).toEqual(['w1'])
+
+    const cleared = run(
+      tagged,
+      ops.setWord(tagged, { wordId: 'w1', work: null, marks: ['f'] })
+    )
+    expect(cleared.words.find((w) => w.id === 'w1').work_id).toBeNull()
+    expect(cleared.word_marks).toEqual([{ word_id: 'w1', mark: 'f' }])
+  })
+  it('word に付けない印・無いタグ・空の表記は拒む', () => {
+    expect(ops.setWord(base, { wordId: 'w1', marks: ['r'] }).error).toBe(
+      'word に付けない印: r'
+    )
+    expect(ops.setWord(base, { wordId: 'w1', work: 'nope' }).error).toBe(
+      'works に無いタグ: nope'
+    )
+    expect(ops.setWord(base, { wordId: 'w1', text: ' ' }).error).toBe(
+      '表記が空'
+    )
+  })
+  it('assignment の印 (x・r) は update で書き、word の印は拒む', () => {
+    const next = run(
+      base,
+      ops.updateAssignment(base, { id: 'a1', marks: ['x'] })
+    )
+    expect(next.assignment_marks).toEqual([{ assignment_id: 'a1', mark: 'x' }])
+    expect(ops.updateAssignment(base, { id: 'a1', marks: ['u'] }).error).toBe(
+      'assignment に付けない印: u'
+    )
   })
   it('移すと よみ・評価・印 は付いて回り、元の代表は詰まる', () => {
     const next = run(

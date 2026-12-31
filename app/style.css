@@ -5944,6 +5944,11 @@ button.activate-link {
   background: var(--accent);
   border-color: var(--accent);
 }
+/* タグ違いで分けた語では属性 (タグ) を替えられない。押せないと分かるよう薄くするだけで、色は on / off のまま */
+.nd-mark:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 /* 押したボタン自体の色で結果を返す: 保存中は黄、確定は緑、失敗は赤。
    保存中は他のボタンと同じく disabled になるので、薄くせずに塗る */
 button.is-saving,

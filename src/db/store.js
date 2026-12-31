@@ -98,25 +98,42 @@ export async function loadPegs(
   }
 }
 
+/** 同じ id の行を 1 つにする (後から足した方を捨てる) */
+const uniqueById = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()]
+
 /**
  * peg を読んで操作し、変更を同じ transaction で書く
  * @param operate (tables) => { changes } | { error }  (ops.js の関数を包んで渡す)
+ * @param options.wordId   その word を使う peg も全部読む (word を書き換えるとき)
+ * @param options.workCodes  code で引く work (タグを付けるとき。loadPegs は付いている work しか読まない)
  */
-export function runOperation(db, pegIds, operate, { wordId } = {}) {
+export function runOperation(
+  db,
+  pegIds,
+  operate,
+  { wordId, workCodes = [] } = {}
+) {
   return db.runTransaction(async (tx) => {
     const get = (query) => tx.get(query)
-    // 語の区分を変えるときは、その語を使う peg を全部読まないと区分の検査が漏れる
+    // word を書き換えるときは、その word を使う peg を全部読まないと区分の検査が漏れる
     const usedOn = wordId
       ? (await where(get, db, 'assignments', 'word_id', [wordId])).map(
           (a) => a.peg_id
         )
       : []
-    const tables = await loadPegs(
+    const loaded = await loadPegs(
       db,
       [...pegIds, ...usedOn],
       get,
       wordId ? [wordId] : []
     )
+    const byCode = workCodes.length
+      ? await where(get, db, 'works', 'code', workCodes)
+      : []
+    const tables = {
+      ...loaded,
+      works: uniqueById([...loaded.works, ...byCode]),
+    }
     const result = operate(tables)
     if (result.error) return result
     for (const change of result.changes) {

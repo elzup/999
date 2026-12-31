@@ -23,14 +23,18 @@ const source = {
   imageSlots: [],
 }
 
-async function setup({ noAction = false } = {}) {
+async function setup({ noAction = false, works = [] } = {}) {
   const db = fakeDb()
   const { tables } = convert(source)
   // 行動はどのカテゴリにも置けるので、区分の検査は行動を置けない表で確かめる
   const category_roles = noAction
     ? tables.category_roles.filter((r) => r.role !== 'action')
     : tables.category_roles
-  await store.writeAll(db, { ...tables, category_roles })
+  await store.writeAll(db, {
+    ...tables,
+    category_roles,
+    works: [...tables.works, ...works],
+  })
   const call = (method, path, extra = {}) =>
     handleDbRequest({
       method,
@@ -89,8 +93,7 @@ describe('/db', () => {
     expect(
       (
         await post({
-          op: 'role',
-          pegId: 'dec:009',
+          op: 'word',
           wordId: 'w_a',
           role: 'action',
         })
@@ -99,14 +102,35 @@ describe('/db', () => {
     expect(
       (
         await post({
-          op: 'role',
-          pegId: 'dec:009',
+          op: 'word',
           wordId: 'w_a',
           role: 'person',
         })
       ).status
     ).toBe(200)
     expect((await get('dec:009')).items[0].word.role).toBe('person')
+  })
+
+  it('タグは works の code で付け外しし、word の中に出る', async () => {
+    const { post, get } = await setup({
+      works: [{ id: 't_mei', code: 'mei', title: '鳴潮', short: '鳴潮' }],
+    })
+    const tag = await post({
+      op: 'word',
+      wordId: 'w_a',
+      work: 'mei',
+      marks: ['u'],
+    })
+    expect(tag.status).toBe(200)
+    const [item] = (await get('dec:009')).items
+    expect(item.word).toMatchObject({ work: { code: 'mei' }, marks: ['u'] })
+    expect(
+      (await post({ op: 'word', wordId: 'w_a', work: 'nope' })).payload.error
+    ).toBe('works に無いタグ: nope')
+    await post({ op: 'word', wordId: 'w_a', work: null })
+    expect((await get('dec:009')).items[0].word.work).toBeNull()
+    await post({ op: 'update', pegId: 'dec:009', id: item.id, marks: ['r'] })
+    expect((await get('dec:009')).items[0].marks).toEqual(['r'])
   })
 
   it('知らない操作と余分な欄は受け付けない', async () => {

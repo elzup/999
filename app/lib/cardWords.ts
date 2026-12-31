@@ -1,6 +1,7 @@
 // カードの語の編集の状態と、汎用の /db の口 (peg と word) に送る操作。純粋関数
 import { cardOf, cardRankey, type CardGrade } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
+import type { WordTags } from './wordTags'
 
 export type CardRole = 'person' | 'object' | 'action'
 
@@ -13,15 +14,21 @@ export const CARD_ROLES: [CardRole, string][] = [
 /** GET /db/pegs/:pegId の 1 件 (並びは代表 → 評価 → 登録順) */
 export type PegItem = {
   id: string
-  word: { id: string; text: string; role: CardRole }
+  word: {
+    id: string
+    text: string
+    role: CardRole
+    /** タグ (works の行)。概念 g・身内 i もここ。1 つまで */
+    work: { code: string; title: string; short: string } | null
+    /** word の印 (熟語 j・愛称 u・お気に入り f)。どの peg でも同じ */
+    marks: string[]
+  }
   kana: string
   rating: number | null
   repRank: number | null
   imageUrl: string | null
-  /** 作品 (出典タグ)。属性の g・i もここに入る */
-  work?: { code: string } | null
-  /** 語と割り当ての印 (u・f・x など) */
-  marks?: string[]
+  /** assignment の印 (語呂強引 x・連想 r)。この peg の出方だけ */
+  marks: string[]
 }
 
 export type CardRow = {
@@ -31,8 +38,8 @@ export type CardRow = {
   kana: string
   rating: number | null
   imageUrl?: string | null
-  /** タグの行に見せる語の文字列 (本体#タグ -ラベル)。保存済みの行だけ */
-  tagged?: string
+  /** 保存済みの行のタグと印 (新しい行は空) */
+  tags: WordTags
   /** 保存済みの割り当て */
   id?: string
   /** 既にある語 (数字の語を流用するときも) */
@@ -50,14 +57,48 @@ export const toRow = (item: PegItem): CardRow => ({
   kana: item.kana,
   rating: item.rating,
   imageUrl: item.imageUrl,
-  tagged: taggedOf(item),
+  tags: tagsOf(item),
 })
 
-/** DB の word → 番号の編集画面と同じ語の文字列 («本体#タグ -ラベル»)。タグの行に見せる */
-export const taggedOf = (item: PegItem) =>
-  item.word.text +
-  (item.work ? `#${item.work.code}` : '') +
-  (item.marks ?? []).map((m) => ` -${m}`).join('')
+/** 読んだ 1 件のタグと印 (タグの行に渡す形) */
+export const tagsOf = (item: PegItem): WordTags => ({
+  work: item.word.work?.code ?? null,
+  wordMarks: item.word.marks,
+  marks: item.marks,
+})
+
+export const NO_TAGS: WordTags = { work: null, wordMarks: [], marks: [] }
+
+/**
+ * タグの行の変更 → /db/ops の操作。タグと word の印は word に (その word を出すすべての peg に効く)、
+ * assignment の印はこの peg の出方だけ
+ */
+export function tagOps(
+  pegId: string,
+  row: Pick<CardRow, 'id' | 'wordId'>,
+  prev: WordTags,
+  next: WordTags
+) {
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((m) => b.includes(m))
+  const wordOp =
+    row.wordId &&
+    (prev.work !== next.work || !same(prev.wordMarks, next.wordMarks))
+      ? [
+          {
+            op: 'word',
+            wordId: row.wordId,
+            work: next.work,
+            marks: next.wordMarks,
+          },
+        ]
+      : []
+  const updateOp =
+    row.id && !same(prev.marks, next.marks)
+      ? [{ op: 'update', pegId, id: row.id, marks: next.marks }]
+      : []
+  return [...wordOp, ...updateOp]
+}
 
 /**
  * よみをカードの規則で読む。+ と半角カナ (読まない字) は外す。

@@ -1,39 +1,38 @@
-// 語のタグと印 (属性・ラベル) の行。番号とカードの編集画面の欄で同じものを使う
+// word のタグと印の行。番号とカードの編集画面の欄で同じものを使う
 import { useState } from 'preact/hooks'
 import { tagNameOf, useLongTagNames, useTagNames } from '../lib/tagNames'
 import {
-  addLabel,
-  addTag,
   isAttrTag,
   LABELS,
   MARK_TOGGLES,
+  type MarkTarget,
   type MarkToggle,
-  parseWord,
-  removeLabel,
-  removeTag,
+  normalizeTag,
   suggestTags,
   type TagSuggestion,
+  type WordTags,
 } from '../lib/wordTags'
 
 /**
- * 語の文字列 («本体#タグ -ラベル») を分けて見せる行。テキスト欄で直接書いても、
- * ここで付け外ししても同じ語の文字列を書き換える (保存は他の編集と同じ «保存»)。
+ * タグ (1 つまで) と印を見せて付け外しする行。値は DB の行と同じ分け方 (WordTags) で受け、
+ * 変えた後の値を onChange で返す (送るのは使う側)。
  * 行は常に出す。タグの有無で出し入れするとカードの高さが変わって画面が揺れる
  */
 export default function TagRow({
-  word,
-  lockedTag,
+  value,
+  lockedWork,
+  canCreateTag = false,
   knownTags,
-  onApply,
+  onChange,
   readOnlyWhy,
 }: {
-  /** 見せる語。タグ違いのカードでは «本体#そのタグ» */
-  word: string
-  /** タグ違いのカードの出典タグ。外すとカードそのものが消えるので × を出さない */
-  lockedTag?: string
+  value: WordTags
+  /** 外せない・替えられないタグ (番号のタグ違いで分けた語。外すとカードそのものが消える) */
+  lockedWork?: string
+  /** 候補に無いタグを新しく作れるか (番号の旧 API だけ。/db は works に無いタグを断る) */
+  canCreateTag?: boolean
   knownTags: TagSuggestion[]
-  /** 書き換えを枠の語に当てる (分けたカードでも枠の語全体に効く) */
-  onApply: (change: (word: string) => string) => void
+  onChange: (next: WordTags) => void
   /** 書き換えられない理由。あれば付いているタグと印を見せるだけにする */
   readOnlyWhy?: string
 }) {
@@ -42,49 +41,47 @@ export default function TagRow({
   const longNames = useLongTagNames()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
-  const parsed = parseWord(word)
-  const suggestions = adding ? suggestTags(knownTags, query, parsed.tags) : []
-  const meaning = (id: string) =>
-    LABELS.find((label) => label.id === id)?.meaning ?? ''
+  const work = value.work && !isAttrTag(value.work) ? value.work : null
+  const suggestions = adding
+    ? suggestTags(knownTags, query, value.work ? [value.work] : [])
+    : []
+  const typed = normalizeTag(query)
 
+  // タグは 1 つの word に 1 つまで (words.work_id)。選ぶと今のタグと入れ替わる
   const commit = (tag: string) => {
-    onApply((current) => addTag(current, tag))
+    const next = normalizeTag(tag)
+    if (!next) return
+    onChange({ ...value, work: next })
     setQuery('')
+    setAdding(false)
   }
 
   return (
     <div class="nd-tags">
       <div class="nd-tag-row">
-        {word && !parsed.base ? (
-          <span class="nd-tag warn" title="本体の無い語">
-            本体なし
+        {work ? (
+          <span class="nd-tag" title={`#${work}`}>
+            {tagNameOf(work, names)}
+            {work === lockedWork || isReadOnly ? null : (
+              <button
+                class="nd-tag-x"
+                aria-label={`タグ ${work} を外す`}
+                onClick={() => onChange({ ...value, work: null })}
+              >
+                ×
+              </button>
+            )}
           </span>
         ) : null}
-        {parsed.tags
-          .filter((tag) => !isAttrTag(tag))
-          .map((tag) => (
-            <span key={'t' + tag} class="nd-tag" title={`#${tag}`}>
-              {tagNameOf(tag, names)}
-              {tag === lockedTag || isReadOnly ? null : (
-                <button
-                  class="nd-tag-x"
-                  aria-label={`タグ ${tag} を外す`}
-                  onClick={() => onApply((current) => removeTag(current, tag))}
-                >
-                  ×
-                </button>
-              )}
-            </span>
-          ))}
         {isReadOnly ? (
           <small class="nd-tag-why">{readOnlyWhy}</small>
-        ) : (
+        ) : lockedWork ? null : (
           <button
             class={'nd-tag-add' + (adding ? ' on' : '')}
             aria-expanded={adding}
             onClick={() => setAdding((prev) => !prev)}
           >
-            {adding ? '閉じる' : '＋ タグ'}
+            {adding ? '閉じる' : work ? 'タグを替える' : '＋ タグ'}
           </button>
         )}
       </div>
@@ -92,14 +89,15 @@ export default function TagRow({
         <div class="nd-tag-picker">
           <input
             class="nd-tag-input"
-            placeholder="タグか作品名で検索 (Enter で追加)"
+            placeholder="タグか作品名で検索 (Enter で決める)"
             value={query}
             onInput={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.isComposing) {
-                event.preventDefault()
-                commit(query)
-              }
+              if (event.key !== 'Enter' || event.isComposing) return
+              event.preventDefault()
+              const known = suggestions.find((item) => item.tag === typed)
+              if (known || canCreateTag) commit(typed)
+              else if (suggestions[0]) commit(suggestions[0].tag)
             }}
           />
           <div class="nd-tag-row">
@@ -114,71 +112,100 @@ export default function TagRow({
                 <small>{item.count}</small>
               </button>
             ))}
-            {query.trim() &&
-            !suggestions.some((item) => item.tag === query.trim()) ? (
-              <button class="nd-tag-cand new" onClick={() => commit(query)}>
-                ＋ #{query.trim().replace(/^#+/, '')}
+            {canCreateTag &&
+            typed &&
+            !suggestions.some((item) => item.tag === typed) ? (
+              <button class="nd-tag-cand new" onClick={() => commit(typed)}>
+                ＋ #{typed}
               </button>
             ) : null}
           </div>
         </div>
       ) : null}
       <MarkToggles
-        parsed={parsed}
-        meaning={meaning}
-        onApply={onApply}
+        value={value}
+        lockedWork={lockedWork}
+        onChange={onChange}
         isReadOnly={isReadOnly}
       />
     </div>
   )
 }
 
+const meaningOf = (id: string) =>
+  LABELS.find((label) => label.id === id)?.meaning ?? id
+
+/** 置き場所ごとの on/off。work は 1 つなので、属性を付けると今のタグと入れ替わる */
+function toggled(value: WordTags, mark: MarkToggle, isOn: boolean): WordTags {
+  if (mark.target === 'work') return { ...value, work: isOn ? null : mark.id }
+  const key = mark.target === 'word' ? 'wordMarks' : 'marks'
+  const list = value[key]
+  return {
+    ...value,
+    [key]: isOn ? list.filter((id) => id !== mark.id) : [...list, mark.id],
+  }
+}
+
+function isMarkOn(value: WordTags, mark: MarkToggle) {
+  if (mark.target === 'work') return value.work === mark.id
+  return (mark.target === 'word' ? value.wordMarks : value.marks).includes(
+    mark.id
+  )
+}
+
 /**
- * 属性・ラベルの on/off (D-0183)。開かなくても押せるよう常に 1 行で出す。
+ * 属性・印の on/off (D-0183)。開かなくても押せるよう常に 1 行で出す。
  * 表に無い印 (引退した -n / -x など) は付いている語でだけ出す (外す用)
  */
 function MarkToggles({
-  parsed,
-  meaning,
-  onApply,
+  value,
+  lockedWork,
+  onChange,
   isReadOnly,
 }: {
-  parsed: ReturnType<typeof parseWord>
-  meaning: (id: string) => string
-  onApply: (change: (word: string) => string) => void
+  value: WordTags
+  lockedWork?: string
+  onChange: (next: WordTags) => void
   /** 見せるだけ: 付いている印だけを押せない札で出す */
   isReadOnly: boolean
 }) {
   const known = new Set(MARK_TOGGLES.map((mark) => mark.id))
-  const leftovers: MarkToggle[] = parsed.labels
-    .filter((id) => !known.has(id))
-    .map((id) => ({ id, meaning: meaning(id) || id, isAttr: false }))
+  const leftover = (target: MarkTarget, ids: string[]): MarkToggle[] =>
+    ids
+      .filter((id) => !known.has(id))
+      .map((id) => ({ id, meaning: meaningOf(id), isAttr: false, target }))
+  const marks = [
+    ...MARK_TOGGLES,
+    ...leftover('word', value.wordMarks),
+    ...leftover('assignment', value.marks),
+  ]
+  // 属性を付けると入れ替わるタグ (出典)。押す前に分かるよう札の説明に出す
+  const replaced = value.work && !isAttrTag(value.work) ? value.work : null
   return (
     <div class="nd-mark-row">
-      {[...MARK_TOGGLES, ...leftovers].map((mark) => {
-        const isOn = mark.isAttr
-          ? parsed.tags.includes(mark.id)
-          : parsed.labels.includes(mark.id)
-        const change = (current: string) => {
-          if (mark.isAttr)
-            return isOn ? removeTag(current, mark.id) : addTag(current, mark.id)
-          return isOn
-            ? removeLabel(current, mark.id)
-            : addLabel(current, mark.id)
-        }
+      {marks.map((mark) => {
+        const isOn = isMarkOn(value, mark)
         if (isReadOnly)
           return isOn ? (
             <span key={mark.id} class="nd-mark on">
               {mark.meaning}
             </span>
           ) : null
+        const isLocked = mark.target === 'work' && Boolean(lockedWork)
         return (
           <button
             key={mark.id}
             class={'nd-mark' + (isOn ? ' on' : '')}
             aria-pressed={isOn}
-            title={mark.isAttr ? `#${mark.id}` : `-${mark.id}`}
-            onClick={() => onApply(change)}
+            disabled={isLocked}
+            title={
+              mark.target === 'work' && !isOn && replaced
+                ? `付けるとタグ #${replaced} が外れる (タグは 1 つ)`
+                : mark.target === 'work'
+                  ? `#${mark.id}`
+                  : `-${mark.id}`
+            }
+            onClick={() => onChange(toggled(value, mark, isOn))}
           >
             {mark.meaning}
           </button>
