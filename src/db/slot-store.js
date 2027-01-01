@@ -42,6 +42,42 @@ const numberSlotOf = (role, order) =>
   NUMBER_SLOTS[role]?.[order] ??
   (NUMBER_PREFIX[role] ? `${NUMBER_PREFIX[role]}${order + 1}` : undefined)
 
+const byCreated = (a, b) =>
+  String(a.created_at).localeCompare(String(b.created_at)) ||
+  a.id.localeCompare(b.id)
+
+/**
+ * peg × カテゴリの割り当て → 画像の置き場の枠 (割り当て ID → w1 / w2_2 / P など)。
+ * 旧の形の枠の順 (to-legacy.js の linksOf: 作った順、番号・日付の行動は物の側) と同じ決め方。
+ * 画像の口 (/api/console) が位置で語を指すあいだの橋 (設計 peg-api-design.md の段 5 で消す)
+ */
+export function imageSlotsOf(t, pegId, category) {
+  const roleOf = new Map(t.words.map((w) => [w.id, w.role]))
+  const isCard = category === 'card'
+  const counts = new Map()
+  const rows = t.assignments
+    .filter((a) => a.peg_id === pegId && a.category === category)
+    .sort(byCreated)
+  return new Map(
+    rows.flatMap((a) => {
+      const role = roleOf.get(a.word_id)
+      const side = isCard
+        ? role === 'object'
+          ? 'thing'
+          : role
+        : role === 'person'
+          ? 'person'
+          : 'thing'
+      const order = counts.get(side) ?? 0
+      counts.set(side, order + 1)
+      const slot = isCard
+        ? CARD_SLOTS[side]?.[order]
+        : numberSlotOf(side, order)
+      return slot ? [[a.id, slot]] : []
+    })
+  )
+}
+
 /** 記号の結び付き → [{ slot, wordId }] (置き場のある位置だけ) */
 function positionsOf(symbol) {
   const isCard = symbol.kind === 'card'

@@ -6,6 +6,7 @@ import { WORD_ID_RE } from '../db4/ids.js'
 import * as ops from '../db/ops.js'
 import * as store from '../db/store.js'
 import * as view from '../db/view.js'
+import * as views from '../db/views-refresh.js'
 import { fakeDb } from './db.fake-firestore.js'
 
 const lib = { ops, store, view }
@@ -23,7 +24,7 @@ const source = {
   imageSlots: [],
 }
 
-async function setup({ noAction = false, works = [] } = {}) {
+async function setup({ noAction = false, works = [], withViews = false } = {}) {
   const db = fakeDb()
   const { tables } = convert(source)
   // 行動はどのカテゴリにも置けるので、区分の検査は行動を置けない表で確かめる
@@ -43,13 +44,13 @@ async function setup({ noAction = false, works = [] } = {}) {
       body: {},
       db,
       now: '2026-11-29T00:00:00.000Z',
-      lib,
+      lib: withViews ? { ...lib, views } : lib,
       ...extra,
     })
   const post = (body) => call('POST', '/db/ops', { body })
   const get = async (peg, category = 'number') =>
     (await call('GET', `/db/pegs/${peg}`, { query: { category } })).payload.view
-  return { call, post, get }
+  return { call, post, get, db }
 }
 
 describe('/db', () => {
@@ -131,6 +132,112 @@ describe('/db', () => {
     expect((await get('dec:009')).items[0].word.work).toBeNull()
     await post({ op: 'update', pegId: 'dec:009', id: item.id, marks: ['r'] })
     expect((await get('dec:009')).items[0].marks).toEqual(['r'])
+  })
+
+  it('アプリが出した ID で足す。同じ ID を送り直しても 1 つ', async () => {
+    const { post, get } = await setup({
+      works: [{ id: 't_mei', code: 'mei', title: '鳴潮', short: '鳴潮' }],
+    })
+    const body = {
+      op: 'add',
+      pegId: 'dec:009',
+      category: 'number',
+      id: 'a_0123456789ab',
+      newWord: {
+        id: 'w_abcdefghij',
+        text: '牧',
+        role: 'person',
+        work: 'mei',
+        marks: ['u'],
+      },
+      kana: 'まき',
+    }
+    expect((await post(body)).status).toBe(200)
+    expect((await post(body)).status).toBe(200)
+    const items = (await get('dec:009')).items.filter(
+      (i) => i.word.text === '牧'
+    )
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      id: 'a_0123456789ab',
+      word: { id: 'w_abcdefghij', work: { code: 'mei' }, marks: ['u'] },
+    })
+    // 同じ ID で別の word は断る (ID の重なり)
+    const clash = await post({ ...body, newWord: undefined, wordId: 'w_a' })
+    expect(clash.payload.error).toBe('割り当ての ID が重なった')
+  })
+
+  it('代表を決めて確定する。確定は peg の見え方に出る', async () => {
+    const { post, get } = await setup()
+    const [item] = (await get('dec:009')).items
+    expect((await get('dec:009')).repConfirmed).toBe(false)
+    await post({
+      op: 'reps',
+      pegId: 'dec:009',
+      category: 'number',
+      ids: [item.id],
+      confirmed: true,
+    })
+    const after = await get('dec:009')
+    expect(after.repConfirmed).toBe(true)
+    expect(after.items[0].repRank).toBe(1)
+  })
+
+  it('複数の peg を 1 回で読む', async () => {
+    const { call } = await setup()
+    const res = await call('GET', '/db/pegs', {
+      query: { ids: 'dec:009,dec:9999', category: 'number' },
+    })
+    expect(res.status).toBe(200)
+    expect(Object.keys(res.payload.views)).toEqual(['dec:009'])
+    expect(res.payload.views['dec:009'].items[0].word.text).toBe('薪')
+    expect(
+      (await call('GET', '/db/pegs', { query: { ids: 'x' } })).status
+    ).toBe(400)
+  })
+
+  it('書いた peg の写し (配信データ) を同じ transaction で作り直す', async () => {
+    const { post, db } = await setup({ withViews: true })
+    const snaps =
+      db.data.get('snapshots') ??
+      db.data.set('snapshots', new Map()).get('snapshots')
+    snaps.set('num_0', { docs: { '008': { num: '008' } } })
+    await post({
+      op: 'add',
+      pegId: 'dec:009',
+      category: 'number',
+      newWord: { text: '牧', role: 'person' },
+      kana: 'まき',
+    })
+    const docs = db.data.get('snapshots').get('num_0').docs
+    // 他の番号はそのまま、書いた番号は表から作り直した中身
+    expect(docs['008']).toEqual({ num: '008' })
+    expect(JSON.stringify(docs['009'])).toContain('牧')
+    expect(JSON.stringify(docs['009'])).toContain('薪')
+    // 無い束 (カード) は作らない
+    expect(db.data.get('snapshots').has('cards')).toBe(false)
+  })
+
+  it('画像の置き場の枠 (旧の位置) を添える: 人・物ごとに作った順', async () => {
+    const { post, get } = await setup()
+    await post({
+      op: 'add',
+      pegId: 'dec:009',
+      category: 'number',
+      newWord: { text: '牧', role: 'person' },
+      kana: 'まき',
+    })
+    await post({
+      op: 'add',
+      pegId: 'dec:009',
+      category: 'number',
+      newWord: { text: '巻', role: 'object' },
+      kana: 'まき',
+    })
+    const slots = Object.fromEntries(
+      (await get('dec:009')).items.map((i) => [i.word.text, i.imageSlot])
+    )
+    expect(slots).toEqual({ 薪: 'w2', 牧: 'w1', 巻: 'w2_2' })
   })
 
   it('知らない操作と余分な欄は受け付けない', async () => {

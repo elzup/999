@@ -54,13 +54,29 @@ export function addAssignment(
   t,
   { id, pegId, category, wordId, newWord, kana, now }
 ) {
-  const word = wordId ? t.words.find((w) => w.id === wordId) : newWord
+  // 送り直し (前の送信が届いていた): 同じ ID の割り当てが同じ所にあれば何もしない
+  const existing = t.assignments.find((a) => a.id === id)
+  if (existing) {
+    const wantedWord = wordId ?? newWord?.id
+    return existing.peg_id === pegId &&
+      existing.category === category &&
+      existing.word_id === wantedWord
+      ? ok()
+      : fail('割り当ての ID が重なった')
+  }
+  // 新しい word の ID がもう在るのも送り直し (word だけ書けて割り当てがまだ、は起きないが、在るなら使う)
+  const reused = newWord && t.words.find((w) => w.id === newWord.id)
+  const created = newWord && !reused ? newWordRows(t, newWord) : null
+  if (created?.error) return created
+  const word = wordId
+    ? t.words.find((w) => w.id === wordId)
+    : (reused ?? created?.word)
   if (!word) return fail('語が無い')
   if (!wordId && !String(word.text ?? '').trim()) return fail('語が空')
   const error = placeError(t, { pegId, category, word })
   if (error) return fail(error)
   return ok(
-    wordId ? [] : [put('words', word)],
+    created ? created.changes : [],
     put('assignments', {
       id,
       peg_id: pegId,
@@ -72,6 +88,30 @@ export function addAssignment(
       created_at: now,
     })
   )
+}
+
+/**
+ * 新しい word の行。タグは works の code (work)、印は word の印 (marks)。
+ * 古い形 (work_id に works の id) も受ける
+ */
+function newWordRows(t, { id, text, role, work, work_id, marks = [] }) {
+  const workRow = work ? t.works.find((w) => w.code === work) : null
+  if (work && !workRow) return fail(`works に無いタグ: ${work}`)
+  const error = markError(marks, 'word')
+  if (error) return fail(error)
+  const word = {
+    id,
+    text: String(text ?? '').trim(),
+    role,
+    work_id: workRow?.id ?? work_id ?? null,
+  }
+  return {
+    word,
+    changes: [
+      put('words', word),
+      ...marks.map((mark) => put('word_marks', { word_id: id, mark })),
+    ],
+  }
 }
 
 /** 割り当てを外す。語は消さない (画像や他の割り当てを失わないため) */
@@ -135,18 +175,35 @@ export function updateAssignment(t, { id, kana, rating, marks }) {
 }
 
 /** 代表を順に指定する (並びが順位。指定しなかった割り当ては代表でなくなる) */
-export function setReps(t, { pegId, category, ids }) {
+export function setReps(t, { pegId, category, ids, confirmed, now }) {
   const rows = t.assignments.filter(
     (a) => a.peg_id === pegId && a.category === category
   )
   if (new Set(ids).size !== ids.length) return fail('同じ代表が 2 回')
   if (ids.some((id) => !rows.some((a) => a.id === id)))
     return fail('この peg の割り当てではない')
+  // 確定 (候補タブで «これでよい» と決めた) は peg × カテゴリの状態。渡さなければ変えない
+  const state = t.peg_categories.find(
+    (r) => r.peg_id === pegId && r.category === category
+  )
+  const stateChange =
+    confirmed !== undefined &&
+    state &&
+    Boolean(state.rep_confirmed) !== confirmed
+      ? [
+          put('peg_categories', {
+            ...state,
+            rep_confirmed: confirmed,
+            updated_at: now ?? state.updated_at,
+          }),
+        ]
+      : []
   return ok(
     rows
       .map((a) => ({ a, rank: ids.indexOf(a.id) + 1 || null }))
       .filter(({ a, rank }) => (a.rep_rank ?? null) !== rank)
-      .map(({ a, rank }) => put('assignments', { ...a, rep_rank: rank }))
+      .map(({ a, rank }) => put('assignments', { ...a, rep_rank: rank })),
+    stateChange
   )
 }
 

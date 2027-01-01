@@ -1,4 +1,8 @@
 // 1 つの peg を 1 つのカテゴリで見たときの中身。spec: .metarc/er/er-agreed.md
+import { imageSlotsOf } from './slot-store.js'
+
+/** 画像の置き場を持つカテゴリ (旧の形の写しがあるもの) */
+const IMAGE_SLOT_CATEGORIES = new Set(['number', 'date', 'card'])
 
 /** 割り当てが無いとき番号の語を出すカテゴリ */
 const FALLS_BACK_TO_NUMBER = new Set(['date', 'time'])
@@ -14,7 +18,7 @@ const assignmentsOf = (t, pegId, category) =>
   t.assignments.filter((a) => a.peg_id === pegId && a.category === category)
 
 /**
- * @returns {{ category, source, items }} source = 実際に読んだカテゴリ (番号へ落ちたら 'number')
+ * @returns {{ category, source, repConfirmed, items }} source = 実際に読んだカテゴリ (番号へ落ちたら 'number')
  */
 export function pegView(t, pegId, category) {
   const own = assignmentsOf(t, pegId, category)
@@ -26,6 +30,9 @@ export function pegView(t, pegId, category) {
       ? 'number'
       : category
   const rows = source === category ? own : assignmentsOf(t, pegId, source)
+  const slots = IMAGE_SLOT_CATEGORIES.has(source)
+    ? imageSlotsOf(t, pegId, source)
+    : new Map()
   const items = [...rows].sort(byOrder).map((a) => {
     const word = t.words.find((w) => w.id === a.word_id)
     const image = t.word_images.find(
@@ -44,9 +51,20 @@ export function pegView(t, pegId, category) {
       marks: t.assignment_marks
         .filter((m) => m.assignment_id === a.id)
         .map((m) => m.mark),
+      // 画像の口がまだ位置で語を指す (段 5 で消す)
+      ...(slots.has(a.id) ? { imageSlot: slots.get(a.id) } : {}),
     }
   })
-  return { category, source, items }
+  // 代表の確定は読んだカテゴリの状態 (番号へ落ちたら番号の)
+  const state = t.peg_categories.find(
+    (r) => r.peg_id === pegId && r.category === source
+  )
+  return {
+    category,
+    source,
+    repConfirmed: Boolean(state?.rep_confirmed),
+    items,
+  }
 }
 
 /** word の行 → 読む形。タグ (work) と word の印を中に持つ */

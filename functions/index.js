@@ -136,12 +136,13 @@ export const api = onRequest(
 
       // 合意した ER の読み書き
       if (path.startsWith('/db/')) {
-        const [{ db }, route, ops, store, view] = await Promise.all([
+        const [{ db }, route, ops, store, view, views] = await Promise.all([
           loadFirestoreLib(),
           import('./db-route.js'),
           import('./lib/db/ops.js'),
           import('./lib/db/store.js'),
           import('./lib/db/view.js'),
+          import('./lib/db/views-refresh.js'),
         ])
         const { status, payload } = await route.handleDbRequest({
           method: req.method,
@@ -150,7 +151,7 @@ export const api = onRequest(
           body: req.body || {},
           db: db.base,
           now: new Date().toISOString(),
-          lib: { ops, store, view },
+          lib: { ops, store, view, views },
         })
         res.status(status).json(payload)
         return

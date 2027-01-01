@@ -106,12 +106,14 @@ const uniqueById = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()]
  * @param operate (tables) => { changes } | { error }  (ops.js の関数を包んで渡す)
  * @param options.wordId   その word を使う peg も全部読む (word を書き換えるとき)
  * @param options.workCodes  code で引く work (タグを付けるとき。loadPegs は付いている work しか読まない)
+ * @param options.extraWordIds  在れば読む word (送り直しで、新しい word がもう書けているか見るため)
+ * @param options.derive  操作後の表から、同じ transaction で書く文書を作る (写しの作り直し。views-refresh.js)
  */
 export function runOperation(
   db,
   pegIds,
   operate,
-  { wordId, workCodes = [] } = {}
+  { wordId, workCodes = [], extraWordIds = [], derive, now } = {}
 ) {
   return db.runTransaction(async (tx) => {
     const get = (query) => tx.get(query)
@@ -121,12 +123,10 @@ export function runOperation(
           (a) => a.peg_id
         )
       : []
-    const loaded = await loadPegs(
-      db,
-      [...pegIds, ...usedOn],
-      get,
-      wordId ? [wordId] : []
-    )
+    const loaded = await loadPegs(db, [...pegIds, ...usedOn], get, [
+      ...(wordId ? [wordId] : []),
+      ...extraWordIds,
+    ])
     const byCode = workCodes.length
       ? await where(get, db, 'works', 'code', workCodes)
       : []
@@ -136,11 +136,18 @@ export function runOperation(
     }
     const result = operate(tables)
     if (result.error) return result
+    const after = applyChanges(tables, result.changes)
+    // 写しの読みも書く前に済ませる (transaction は読み終えてから書く)
+    const derived = derive
+      ? await derive({ db, get, after, changes: result.changes, now })
+      : []
     for (const change of result.changes) {
       const ref = refOf(db, change.table, change.put ?? change.remove)
       if (change.put) tx.set(ref, change.put)
       else tx.delete(ref)
     }
-    return { ok: true, tables: applyChanges(tables, result.changes) }
+    for (const doc of derived)
+      tx.set(db.collection(doc.collection).doc(doc.id), doc.data)
+    return { ok: true, tables: after }
   })
 }
