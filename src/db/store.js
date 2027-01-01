@@ -98,6 +98,15 @@ export async function loadPegs(
   }
 }
 
+/** 表を全部読む (配信データの写しを初めて作るときだけ。行の数だけ読む) */
+export async function readAllTables(db) {
+  const names = Object.keys(KEYS)
+  const rows = await Promise.all(
+    names.map((name) => db.collection(collectionOf(name)).get().then(dataOf))
+  )
+  return Object.fromEntries(names.map((name, i) => [name, rows[i]]))
+}
+
 /** 同じ id の行を 1 つにする (後から足した方を捨てる) */
 const uniqueById = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()]
 

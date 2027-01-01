@@ -47,7 +47,7 @@ done
 
 # table.js が実行時に読む TSV だけ。words.tsv は配信データ側の経路なので含めない
 # 合意した ER の読み書き (/db/*)。ops は評価の値を firestore/number-doc から引く
-for name in model tables view ops store to-legacy write-back legacy-store slot-store views-refresh; do
+for name in model tables view ops store to-legacy write-back legacy-store slot-store views-refresh delivered; do
   cp "$root/src/db/$name.js" "$lib/db/$name.js"
 done
 

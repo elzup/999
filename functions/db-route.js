@@ -2,8 +2,9 @@
 //   GET  /db/pegs/:pegId?category=number        1 つの peg をカテゴリで見る
 //   GET  /db/pegs?ids=dec:600,dec:601&category=  複数の peg を同じカテゴリで見る (一覧・代表選び)
 //   POST /db/ops  { op, ... }                   操作 1 つ (src/db/ops.js)。語を書くただ 1 つの口
-// db は Firestore そのもの。lib = { ops, store, view, views? } は呼ぶ側が渡す (テストは src から、Function は写しから)。
-// views (views-refresh.js) を渡すと、書いた peg の写し (配信データ・画像の置き場) も同じ transaction で作り直す
+// db は Firestore そのもの。lib = { ops, store, view, views?, delivered? } は呼ぶ側が渡す (テストは src から、Function は写しから)。
+// views (views-refresh.js) を渡すと、書いた peg の旧の写し (画像の置き場など) も同じ transaction で作り直す。
+// delivered (delivered.js) を渡すと、配信データの写し (構造化した語と割り当て) も同じ transaction で直す
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
@@ -21,6 +22,17 @@ const MAX_PEGS = 120
 const kana = z.string().max(64)
 // 印のコード (model.js の MARKS)。word と assignment のどちらに付けられるかは ops.js が見る
 const marks = z.array(z.string().regex(/^[a-z]$/)).max(8)
+
+/** 写しを作り直す関数をまとめる (読みを全部済ませてから書く文書を返す) */
+function deriveOf(lib) {
+  const derives = [
+    lib.views?.deriveViews,
+    lib.delivered?.deriveDelivered,
+  ].filter(Boolean)
+  if (!derives.length) return undefined
+  return async (ctx) =>
+    (await Promise.all(derives.map((derive) => derive(ctx)))).flat()
+}
 
 const bodies = z.discriminatedUnion('op', [
   z
@@ -208,7 +220,7 @@ export async function handleDbRequest({
     wordId: plan.wordId,
     workCodes: plan.workCodes,
     extraWordIds: plan.extraWordIds,
-    derive: lib.views?.deriveViews,
+    derive: deriveOf(lib),
     now,
   })
   if (result.error) return bad(400, result.error)

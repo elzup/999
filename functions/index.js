@@ -96,7 +96,7 @@ export const api = onRequest(
             await withLiveNumbers(readPrivateJson('data.json'))
           )
         )
-        res.json(await withLiveTagNames(data))
+        res.json(await withDelivered(await withLiveTagNames(data)))
         return
       }
 
@@ -120,14 +120,16 @@ export const api = onRequest(
 
       // 合意した ER の読み書き
       if (path.startsWith('/db/')) {
-        const [{ db }, route, ops, store, view, views] = await Promise.all([
-          loadFirestoreLib(),
-          import('./db-route.js'),
-          import('./lib/db/ops.js'),
-          import('./lib/db/store.js'),
-          import('./lib/db/view.js'),
-          import('./lib/db/views-refresh.js'),
-        ])
+        const [{ db }, route, ops, store, view, views, delivered] =
+          await Promise.all([
+            loadFirestoreLib(),
+            import('./db-route.js'),
+            import('./lib/db/ops.js'),
+            import('./lib/db/store.js'),
+            import('./lib/db/view.js'),
+            import('./lib/db/views-refresh.js'),
+            import('./lib/db/delivered.js'),
+          ])
         const { status, payload } = await route.handleDbRequest({
           method: req.method,
           path,
@@ -135,7 +137,7 @@ export const api = onRequest(
           body: req.body || {},
           db: db.base,
           now: new Date().toISOString(),
-          lib: { ops, store, view, views },
+          lib: { ops, store, view, views, delivered },
         })
         res.status(status).json(payload)
         return
@@ -422,6 +424,28 @@ async function withLiveDates(data) {
     return { ...data, dates: lib.dateEntriesFromDocs(dateDocs) }
   } catch (error) {
     console.error('app/data(dates)', error)
+    return data
+  }
+}
+
+/**
+ * 配信データに DB の語と割り当てを構造化した形で足す ({ db: { words, pegs } })。
+ * 写し (collection delivered) は /db/ops が同じ transaction で直す。無ければ表を全部読んで作る
+ */
+async function withDelivered(data) {
+  try {
+    const [{ db }, delivered, store] = await Promise.all([
+      loadFirestoreLib(),
+      import('./lib/db/delivered.js'),
+      import('./lib/db/store.js'),
+    ])
+    return {
+      ...data,
+      db: await delivered.readDelivered(db.base, store.readAllTables),
+    }
+  } catch (error) {
+    // 写しが読めなくても辞書は出す (アプリは旧の欄で描く)
+    console.error('app/data(delivered)', error)
     return data
   }
 }
