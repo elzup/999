@@ -1,31 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addTag,
   normalizeTag,
   parseWord,
   plainWord,
-  removeTag,
   suggestTags,
 } from '../lib/wordTags'
 
-describe('タグの付け外し', () => {
-  it('ラベルより前に足す', () => {
-    expect(addTag('ロッシ -a', 'enfi')).toBe('ロッシ#enfi -a')
-    expect(addTag('ロッシ#enfi -a -x', 'meme')).toBe('ロッシ#enfi#meme -a -x')
-    expect(addTag('鯉', '#g')).toBe('鯉#g')
-  })
-
-  it('同じタグは重ねない・空は足さない', () => {
-    expect(addTag('鯉#g', 'g')).toBe('鯉#g')
-    expect(addTag('鯉', '  ')).toBe('鯉')
-  })
-
-  it('外すのはそのタグだけ (前方一致の別タグは残す)', () => {
-    expect(removeTag('ヒナ#プリコネ#bl', 'プリコネ')).toBe('ヒナ#bl')
-    expect(removeTag('羽#a#ab', 'a')).toBe('羽#ab')
-    expect(removeTag('ロッシ#enfi -a', 'enfi')).toBe('ロッシ -a')
-  })
-
+describe('normalizeTag', () => {
   it('区切り文字はタグから落とす', () => {
     expect(normalizeTag('#a b,c')).toBe('abc')
   })

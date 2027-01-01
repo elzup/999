@@ -22,6 +22,7 @@ import {
   type PegItem,
 } from '../lib/cardWords'
 import { useKnownTags } from '../lib/knownTags'
+import type { DbOp } from '../lib/pegOps'
 import type { WordTags } from '../lib/wordTags'
 import { nextRatingValue } from '../lib/numberDetail'
 import { useBackGuard } from '../lib/useBackGuard'
@@ -66,14 +67,13 @@ export default function CardEditor({ c, token, onClose }: Props) {
 
   useEffect(() => {
     const fail = (error: Error) => setStatus(error.message)
-    fetchPeg(cardPegId(c), 'card', token)
+    fetchPeg(cardPegId(c), 'card')
       .then((next) => {
         open(next)
         setStatus('')
       })
       .catch(fail)
-    if (number)
-      fetchPeg(`dec:${number}`, 'number', token).then(setShared).catch(fail)
+    if (number) fetchPeg(`dec:${number}`, 'number').then(setShared).catch(fail)
   }, [cardPegId(c), token])
 
   const change = (next: Partial<CardDraft>) => {
@@ -116,7 +116,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error))
       // 途中まで保存されていることがあるので読み直す
-      fetchPeg(cardPegId(c), 'card', token)
+      fetchPeg(cardPegId(c), 'card')
         .then(open)
         .catch(() => {})
       return false
@@ -129,7 +129,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
   // 送った行は読み直した値に合わせ、ほかの行の書きかけは残す
   const sendNow = async (
     row: CardRow,
-    ops: object[],
+    ops: DbOp[],
     patch: Partial<CardRow>,
     message: string
   ) => {
@@ -227,7 +227,7 @@ export default function CardEditor({ c, token, onClose }: Props) {
               <img
                 class="nd-img"
                 loading="lazy"
-                {...wordImage(row.imageUrl, 40, row.text)}
+                {...wordImage(row.imageUrl, 40, row.tags.work === 'g')}
                 alt={row.text}
               />
             ) : (

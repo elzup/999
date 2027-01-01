@@ -7,7 +7,6 @@ import {
   buildNumMap,
   getNumMapBounds,
 } from '../lib/numMap'
-import type { Slot } from '../lib/choice'
 import type { ImageStoreState } from '../lib/imageStore'
 import MapView from './MapView'
 import Screen from './Screen'
@@ -22,8 +21,8 @@ function NumMapTab({ numbers, bookmarks, onToggleBm }: Props) {
   const [hundred, setHundred] = useState<number>(1)
 
   const build = useCallback(
-    (repSlots: Record<string, Slot>, images: ImageStoreState) => ({
-      cells: buildNumMap(numbers, hundred, repSlots, images) ?? [],
+    (images: ImageStoreState) => ({
+      cells: buildNumMap(numbers, hundred, images) ?? [],
       bounds: getNumMapBounds(hundred) ?? {
         minX: 0,
         minY: 0,
@@ -72,7 +71,6 @@ function NumMapTab({ numbers, bookmarks, onToggleBm }: Props) {
       bookmarks={bookmarks}
       onToggleBm={onToggleBm}
       build={build}
-      hundred={hundred}
       hint={
         hundred === 0
           ? '000〜099 ・ 年マップと同じ配置 ・ 絵は代表①'

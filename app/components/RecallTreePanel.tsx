@@ -3,7 +3,7 @@ import { useMemo } from 'preact/hooks'
 import type { NumberEntry, RulesData } from '../data/schema'
 import type { Combo, ReadingPart } from '../lib/recallTree'
 import { buildRecallTree } from '../lib/recallTree'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 
 type Props = {
   numbers: NumberEntry[]
@@ -34,7 +34,7 @@ function ComboRow({ combo }: { combo: Combo }) {
         {combo.examples.length > 0 ? (
           combo.examples.map((e) => (
             <span key={e.num} class="recall-ex">
-              <TaggedWord word={e.word} />
+              <StructuredWord text={e.word} work={e.work} labels={e.labels} />
               <span class="recall-ex-num">{e.num}</span>
             </span>
           ))
@@ -92,12 +92,10 @@ function RecallTreePanel({ numbers, rules, input }: Props) {
                 <KanaChip key={i} part={r} />
               ))}
             </span>
-            {(tree.assigned?.w1 || tree.assigned?.w2) && (
+            {tree.assigned && (
               <span class="recall-assigned">
-                登録: <b>{tree.assigned.w1 || tree.assigned.w2}</b>
-                <span class="recall-assigned-k">
-                  {tree.assigned.w1k || tree.assigned.w2k}
-                </span>
+                登録: <b>{tree.assigned.word.text}</b>
+                <span class="recall-assigned-k">{tree.assigned.kana}</span>
               </span>
             )}
           </div>

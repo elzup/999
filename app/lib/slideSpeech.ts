@@ -1,7 +1,6 @@
 // スライドの読み上げ。端末の音声合成 (Web Speech API) で、画面を開いている間だけ読む。
 // 読む文はデッキが SlideItem.speech に用意し、ここは「どの段で何を読むか」と発声だけを受け持つ。
 import { stripNotation } from './kanaNotation'
-import { parseWord } from './wordTags'
 import type { SlidePhase } from './slideshow'
 
 export type SlideSpeech = { prompt?: string; answer?: string }
@@ -9,9 +8,9 @@ export type SlideSpeech = { prompt?: string; answer?: string }
 /** 数字・hex を 1 字ずつ区切って読ませる ("123" → "1、2、3")。桁で覚えるので位取りで読ませない */
 export const spellOut = (code: string) => code.split('').join('、')
 
-/** 語は書き文字より読みが確実なので、よみ (記法を外したひらがな) を優先する */
+/** 語は書き文字より読みが確実なので、よみ (記法を外したひらがな) を優先する。word は表記だけ */
 export const wordSpeech = (word: string, kana?: string) =>
-  kana ? stripNotation(kana) : parseWord(word).base
+  kana ? stripNotation(kana) : word
 
 /**
  * いま読む文。答え面に入ったとき、直前に同じ 1 枚の問題面を読んでいなければ

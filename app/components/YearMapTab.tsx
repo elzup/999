@@ -2,9 +2,7 @@ import { h } from 'preact'
 import { useCallback, useMemo } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
 import { buildYearMap, getMapBounds } from '../lib/yearMap'
-import type { Slot } from '../lib/choice'
 import MapView, { MapGrid } from './MapView'
-import { useRepSlots } from '../lib/useRepSlots'
 import { useImageOverrides } from '../lib/imagePicker'
 import type { ImageStoreState } from '../lib/imageStore'
 
@@ -16,8 +14,8 @@ type Props = {
 
 function YearMapTab({ numbers, bookmarks, onToggleBm }: Props) {
   const build = useCallback(
-    (repSlots: Record<string, Slot>, images: ImageStoreState) => ({
-      cells: buildYearMap(numbers, repSlots, undefined, images),
+    (images: ImageStoreState) => ({
+      cells: buildYearMap(numbers, undefined, images),
       bounds: getMapBounds(),
     }),
     [numbers]
@@ -29,7 +27,6 @@ function YearMapTab({ numbers, bookmarks, onToggleBm }: Props) {
       bookmarks={bookmarks}
       onToggleBm={onToggleBm}
       build={build}
-      hundred={0}
       hint="2桁数字をタップで詳細 ・ 色=年コード ・ 絵は代表①"
     />
   )
@@ -51,11 +48,10 @@ export function YearResultMap({
   wrong: ReadonlySet<string>
   onOpen: (num: string) => void
 }) {
-  const { slots: repSlots } = useRepSlots(0, numbers)
   const images = useImageOverrides()
   const cells = useMemo(
-    () => buildYearMap(numbers, repSlots, undefined, images),
-    [numbers, repSlots, images]
+    () => buildYearMap(numbers, undefined, images),
+    [numbers, images]
   )
   return (
     <MapGrid

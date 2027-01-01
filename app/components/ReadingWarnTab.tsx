@@ -2,11 +2,7 @@ import { h } from 'preact'
 import { useMemo } from 'preact/hooks'
 import type { NumberEntry, RulesData } from '../data/schema'
 import { tablesFromRules } from '../lib/reading'
-import {
-  buildReadingWarns,
-  slotLabelOf,
-  type ReadingWarn,
-} from '../lib/readingWarn'
+import { buildReadingWarns, type ReadingWarn } from '../lib/readingWarn'
 import { useNumberContext } from '../lib/numberContext'
 import Screen, { DockBar } from './Screen'
 
@@ -20,7 +16,6 @@ type Props = {
 }
 
 /** 語の表示名。タグ (#ｺｰﾄﾞｷﾞｱｽ など) は落とす */
-const nameOf = (word: string) => word.replace(/#.*$/, '')
 
 function ReadingWarnTab({ numbers, dates, rules }: Props) {
   const ctx = useNumberContext()
@@ -31,7 +26,7 @@ function ReadingWarnTab({ numbers, dates, rules }: Props) {
   const total = groups.reduce((n, group) => n + group.items.length, 0)
 
   const open = (item: ReadingWarn) =>
-    ctx?.openEditor(item.num, item.slot, item.isDate ? 'date' : undefined)
+    ctx?.openEditor(item.num, item.id, item.isDate ? 'date' : undefined)
 
   // 一覧は下 (親指側) から、読みの番号の小さい組が一番下
   const main =
@@ -52,14 +47,14 @@ function ReadingWarnTab({ numbers, dates, rules }: Props) {
             </div>
             {group.items.map((item) => (
               <button
-                key={`${item.num}:${item.slot}`}
+                key={`${item.num}:${item.id}`}
                 class="rwarn-row"
                 onClick={() => open(item)}
               >
                 <span class="rwarn-num">{item.num} →</span>
-                <span class="rwarn-word">{nameOf(item.word)}</span>
+                <span class="rwarn-word">{item.word}</span>
                 <span class="rwarn-kana">{item.kana}</span>
-                <span class="rwarn-slot">{slotLabelOf(item.slot)}</span>
+                <span class="rwarn-slot">{item.label}</span>
               </button>
             ))}
           </section>

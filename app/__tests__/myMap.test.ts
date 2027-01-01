@@ -1,35 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import type { NumberEntry } from '../data/schema'
 import { MY_MAP_LAYOUT, buildMyMap, buildMyTiles } from '../lib/myMap'
 import { getMapBounds } from '../lib/yearMap'
 import { MY_LIST, classifyMy, isLeapAffected, myCodeOf } from '../lib/myCode'
 
-const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
-  num,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+import { item, viewOf } from './numberViewFixture'
 
 describe('buildMyTiles (曜日 › MYマップ)', () => {
   const numbers = [
-    entry('319', { wh1: 'さいく', wh1Img: 'p319' }),
-    entry('116', {
-      wh1: 'いいろ',
-      wh1Img: 'h116',
-      wm1: 'いろ',
-      wm1Img: 'm116',
-    }),
+    viewOf('319', [item('さいく', 'さいく', { imageUrl: 'p319' })]),
+    viewOf('116', [
+      item('いいろ', 'いいろ', { imageUrl: 'h116' }),
+      item('いろ', 'いろ', { role: 'object', imageUrl: 'm116' }),
+    ]),
   ]
-  const dates = [entry('1115', { wh1: 'いいいこ', wh1Img: 'd1115' })]
+  const dates = [
+    viewOf('1115', [item('いいいこ', 'いいいこ', { imageUrl: 'd1115' })]),
+  ]
 
   it('月 1〜12 × 年頭 15〜24 の 120 枚を、月の順・年頭の順で並べる', () => {
     const tiles = buildMyTiles(numbers, dates)
@@ -44,12 +30,21 @@ describe('buildMyTiles (曜日 › MYマップ)', () => {
     )
     expect(byNum.get('319')).toMatchObject({ code: 3, img: 'p319' })
     expect(byNum.get('1115')).toMatchObject({ img: 'd1115' })
-    expect(byNum.get('1015')).toMatchObject({ entry: null, slot: null })
+    expect(byNum.get('1015')).toMatchObject({ entry: null, id: null })
   })
 
-  it('代表① (overrides) があればその絵を出す', () => {
-    const tiles = buildMyTiles(numbers, dates, { '116': 'wm1' })
-    expect(tiles.find((tile) => tile.num === '116')?.img).toBe('m116')
+  it('代表① (並びの先頭) の絵を出す', () => {
+    const repIsObject = [
+      viewOf('116', [
+        item('いろ', 'いろ', { role: 'object', repRank: 1, imageUrl: 'm116' }),
+        item('いいろ', 'いいろ', { imageUrl: 'h116' }),
+      ]),
+    ]
+    const tiles = buildMyTiles(repIsObject, dates)
+    expect(tiles.find((tile) => tile.num === '116')).toMatchObject({
+      id: 'a_いろ',
+      img: 'm116',
+    })
   })
 })
 

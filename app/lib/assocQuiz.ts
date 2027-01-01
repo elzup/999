@@ -3,7 +3,7 @@
 // UI 非依存・rng 注入で決定的にテストできる。
 
 import type { NumberEntry } from '../data/schema'
-import { candidatesOf } from './choice'
+import { leadOf } from './choice'
 import { shuffle } from './kukuQuiz'
 import type { ChoiceQuestion } from '../components/ChoiceQuiz'
 
@@ -13,7 +13,7 @@ export type AssocItem = { num: string; word: string }
 export function assocPool(entries: readonly NumberEntry[]): AssocItem[] {
   const out: AssocItem[] = []
   for (const entry of entries) {
-    const word = candidatesOf(entry)[0]?.word
+    const word = leadOf(entry)?.word.text
     if (!word) continue
     out.push({ num: entry.num, word })
   }

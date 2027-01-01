@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import type { NumberEntry } from '../data/schema'
 import { MY_LIST, myCodeOf } from '../lib/myCode'
 import { buildUnits, getMapBounds } from '../lib/yearMap'
 import {
@@ -18,20 +17,7 @@ import {
   ymWeekdayOf,
 } from '../lib/ymCode'
 
-const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
-  num,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+import { item, viewOf } from './numberViewFixture'
 
 describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
   it('余りは 1〜4 で、割り切れる年頭 (16 / 20 / 24) は 4', () => {
@@ -85,7 +71,9 @@ describe('YMコード (年頭 mod 4 × 月、D-0305)', () => {
 })
 
 describe('YMマップ (Y-2、横 6 × 縦 8)', () => {
-  const numbers = [entry('403', { wh1: 'しまさ', wh1Img: 'p403' })]
+  const numbers = [
+    viewOf('403', [item('しまさ', 'しまさ', { imageUrl: 'p403' })]),
+  ]
 
   it('48 枚を組ごとの区画に割り当て、どの枚も自分の組の区画に入る', () => {
     const tiles = buildYmTiles(numbers)

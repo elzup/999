@@ -75,6 +75,22 @@ export function repStatusOf(
   return v.items.some((item) => item.repRank) ? 'held' : 'open'
 }
 
+/** 番号 → 代表の決まり具合 (地図のマスの右上の印と、未確定の数) */
+export function repStatusMap(
+  entries: readonly NumberView[]
+): Record<string, RepStatus> {
+  return Object.fromEntries(entries.map((v) => [v.num, repStatusOf(v)]))
+}
+
+/** 番号の代表の決まり具合 (一覧・地図のマス用)。番号が無ければ undefined */
+export const repStatusAt = (
+  byNum: ReadonlyMap<string, Pick<NumberView, 'repConfirmed' | 'items'>>,
+  num: string
+): RepStatus | undefined => {
+  const entry = byNum.get(num)
+  return entry ? repStatusOf(entry) : undefined
+}
+
 /** 状態の表示。幅が変わらないよう 4 文字に揃える */
 export const REP_STATUS_LABEL: Record<RepStatus, string> = {
   confirmed: '代表確定',

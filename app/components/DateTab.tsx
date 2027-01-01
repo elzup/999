@@ -4,8 +4,8 @@ import type { NumberEntry } from '../data/schema'
 import NumDetailPanel from './NumDetailPanel'
 import { scoreColor } from './Cells'
 import { buildDateEntries, type DateDay } from '../lib/dateKeys'
-import { candidatesOf } from '../lib/choice'
-import { parseWord } from '../lib/wordTags'
+import { candidatesOf, leadOf } from '../lib/choice'
+import { leadScoreOf } from '../lib/entryScore'
 import Screen, { DockBar } from './Screen'
 import { useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
@@ -85,11 +85,8 @@ function upcomingDays(days: Day[], today: Date): Day[] {
   )
 }
 
-/** 日の代表の語 (タグ・ラベルを除いた本体)。無ければ undefined */
-const wordOf = (d: Day) => {
-  const cand = candidatesOf(d.entry)[0]
-  return cand ? parseWord(cand.word).base : undefined
-}
+/** 日の代表の語の表記。無ければ undefined */
+const wordOf = (d: Day) => leadOf(d.entry)?.word.text
 
 // 365 日分の日付 → 語。キーは「月 + 日(2桁)」で、1〜9月は num 辞書を共有する。
 function DateTab({ numbers, dates, bookmarks, onToggleBm }: Props) {
@@ -212,7 +209,7 @@ function MonthCalendar({
       <div class="dt-cal">
         <div class="dt-month-name">{month}月</div>
         {days.map((d) => {
-          const color = scoreColor(d.entry.w1Score ?? d.entry.w2Score)
+          const color = scoreColor(leadScoreOf(d.entry))
           return (
             <button
               key={d.key}

@@ -37,28 +37,45 @@ function buildRules() {
 }
 
 const tables = tablesFromRules(buildRules())
-const entry = (num, slots) => ({ num, ...slots })
+/** 割り当て 1 つ (GET /db/pegs の形)。id は a_ + 表記 */
+const item = (text, kana, { role = 'person', work = null } = {}) => ({
+  id: 'a_' + text,
+  word: {
+    id: 'w_' + text,
+    text,
+    role,
+    work: work ? { code: work, title: '', short: '' } : null,
+    marks: [],
+  },
+  kana,
+  rating: null,
+  repRank: null,
+  imageUrl: null,
+  marks: [],
+})
+const entry = (num, items) => ({ num, repConfirmed: false, items })
 
 describe('buildTierCover', () => {
-  it('ひふみん は sub を 3 桁通り、ん が余りになる。ヒフミ#bl はタグを除いて同じ経路', () => {
+  it('ひふみん は sub を 3 桁通り、ん が余りになる。タグ付きの ヒフミ も同じ経路', () => {
     const cover = buildTierCover(
       tables,
-      entry('123', {
-        wh1: 'ひふみん',
-        wh1k: 'ひふみ',
-        wh2: 'ヒフミ#bl',
-        wh2k: 'ひふみ',
-      })
+      entry('123', [
+        item('ひふみん', 'ひふみ'),
+        item('ヒフミ', 'ひふみ', { work: 'bl' }),
+      ])
     )
     const sub = [0, 1, 2].map((col) => ({ row: 'sub', col }))
     expect(cover.words).toEqual([
-      { slot: 'wh1', word: 'ひふみん', kind: 'h', nodes: sub, rest: 'ん' },
-      { slot: 'wh2', word: 'ヒフミ', kind: 'h', nodes: sub, rest: '' },
+      { id: 'a_ひふみん', word: 'ひふみん', kind: 'h', nodes: sub, rest: 'ん' },
+      { id: 'a_ヒフミ', word: 'ヒフミ', kind: 'h', nodes: sub, rest: '' },
     ])
   })
 
   it('2桁読みは またぐ 2 桁の左の列に置き、2 段の上の行に並べる。bad は誰も通らなければ畳む', () => {
-    const cover = buildTierCover(tables, entry('123', { wm1: 'てぃさ' }))
+    const cover = buildTierCover(
+      tables,
+      entry('123', [item('てぃさ', '', { role: 'object' })])
+    )
     expect(cover.words[0].nodes).toEqual([
       { row: 'd0', col: 0 },
       { row: 'core', col: 2 },
@@ -74,13 +91,16 @@ describe('buildTierCover', () => {
   it('語がかなで読めなければヨミを使う。読めない語は出さない', () => {
     const cover = buildTierCover(
       tables,
-      entry('123', { wh1: '一二三', wh1k: 'ひふみ', wm1: '無理' })
+      entry('123', [
+        item('一二三', 'ひふみ'),
+        item('無理', '', { role: 'object' }),
+      ])
     )
     expect(cover.words.map((w) => w.word)).toEqual(['一二三'])
   })
 
   it('3 桁に満たない読みは先頭の 0 を省いたものとして右に寄せる', () => {
-    const cover = buildTierCover(tables, entry('012', { wh1: 'いに' }))
+    const cover = buildTierCover(tables, entry('012', [item('いに', '')]))
     expect(cover.words[0].nodes).toEqual([
       { row: 'core', col: 1 },
       { row: 'core', col: 2 },

@@ -8,8 +8,6 @@
 //   sub   ひ   ふ   み   ん → 余り (3 桁を超えて読んだかな) は右へ抜ける
 //   bad                     bad は誰かが通るときだけ出す
 import type { NumberEntry, RulesData } from '../data/schema'
-import { slotCandidates } from './choice'
-import { parseWord } from './wordTags'
 import {
   normalizeSingleKana,
   readingTokens,
@@ -36,9 +34,10 @@ export type CoverCell = {
 export type CoverNode = { row: CoverRow; col: number }
 
 export type CoverWord = {
-  slot: string
+  /** 割り当ての ID */
+  id: string
   word: string
-  /** 人 (wh) / 物 (wm) */
+  /** 人 (h) / 物・行動 (m) */
   kind: 'h' | 'm'
   nodes: CoverNode[]
   /** 3 桁を超えて読んだかな (ひふみん の ん)。無ければ空 */
@@ -135,14 +134,14 @@ export function buildTierCover(
   entry: NumberEntry
 ): TierCover {
   const { rules } = t
-  const words = slotCandidates(entry).flatMap((c): CoverWord[] => {
-    const base = parseWord(c.word).base
-    const tokens = wordTokens(t, entry.num, [base, c.kana])
+  const words = entry.items.flatMap((c): CoverWord[] => {
+    const text = c.word.text
+    const tokens = wordTokens(t, entry.num, [text, c.kana])
     if (!tokens) return []
     const { nodes, rest } = placeTokens(rules, tokens)
     if (nodes.length === 0) return []
-    const kind = c.slot.startsWith('wm') ? 'm' : 'h'
-    return [{ slot: c.slot, word: base, kind, nodes, rest }]
+    const kind = c.word.role === 'person' ? 'h' : 'm'
+    return [{ id: c.id, word: text, kind, nodes, rest }]
   })
   const usesBad = words.some((w) => w.nodes.some((n) => n.row === 'bad'))
   const rows: CoverRow[] = [

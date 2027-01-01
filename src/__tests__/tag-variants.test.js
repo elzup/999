@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { expandVariants, splitVariants } from '../images/tag-variants.js'
-import { splitVariants as appSplitVariants } from '../../app/lib/tagVariants.ts'
+import { expandVariants } from '../images/tag-variants.js'
 import { buildTargets, imageFieldsOf } from '../images/targets.js'
 import { tagImagesOf } from '../images/tag-images.js'
 
@@ -13,14 +12,6 @@ const WORDS = [
   'ハブ',
   '',
 ]
-
-describe('splitVariants (console)', () => {
-  it('アプリ (app/lib/tagVariants.ts) と同じに分ける', () => {
-    for (const word of WORDS) {
-      expect(splitVariants(word)).toEqual(appSplitVariants(word))
-    }
-  })
-})
 
 describe('expandVariants', () => {
   it('出典タグが 2 つ以上の枠を «枠#タグ» に分け、他はそのまま', () => {

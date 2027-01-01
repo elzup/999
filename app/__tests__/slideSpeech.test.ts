@@ -8,9 +8,9 @@ describe('slideSpeech', () => {
   })
 
   it('語はよみを優先し、記法を外したひらがなで読む', () => {
-    expect(wordSpeech('鯉#g', 'こい')).toBe('こい')
+    expect(wordSpeech('鯉', 'こい')).toBe('こい')
     expect(wordSpeech('さばんな', 'さばﾝな')).toBe('さばんな')
-    expect(wordSpeech('鯉#g -n')).toBe('鯉')
+    expect(wordSpeech('鯉')).toBe('鯉')
   })
 
   const speech = { prompt: '1、2、3', answer: 'ひふみ' }

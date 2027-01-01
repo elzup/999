@@ -1,5 +1,5 @@
 import type { NumberEntry } from '../data/schema'
-import { candidateAt, resolveSlot, type Slot } from './choice'
+import { isConcept, leadOf } from './choice'
 import { buildMyCodes, classifyMy, type MyCode } from './myCode'
 import {
   assignToLayout,
@@ -9,12 +9,6 @@ import {
   type RenderedCell,
 } from './yearMap'
 import type { ImageStoreState } from './imageStore'
-
-/** 1〜9 月の番号 (115〜924) の代表①を読む百の位。10〜12 月は日付の辞書の絵を使う */
-export const MY_HUNDREDS: readonly number[] = Array.from(
-  { length: 9 },
-  (_, i) => i + 1
-)
 
 const UP_DOWN = '#22c55e'
 
@@ -44,10 +38,13 @@ export const MY_MAP_LAYOUT: LayoutCell[] = [
 export type PegFields = {
   num: string
   entry: NumberEntry | null
-  slot: Slot | null
+  /** 出している候補 (代表①、無ければ先頭) の割り当ての ID */
+  id: string | null
   img?: string
   word?: string
-  /** 代表のよみ (記法のまま)。九九の下の句を代表から読むのに使う */
+  /** 概念 (タグ g) の語。絵に枠を付ける */
+  concept?: boolean
+  /** 代表のよみ。九九の下の句を代表から読むのに使う */
   kana?: string
 }
 
@@ -56,19 +53,24 @@ export type CodeTile = PegFields & { month: number; code: number }
 
 export type MyTile = MyCode & PegFields
 
-/** 番号の peg の代表 (overrides、無ければ 1 番手) の絵と語 */
+/** 番号の peg の代表① (無ければ 1 番手) の絵と語 */
 export function pegFieldsOf(
   num: string,
   byNum: ReadonlyMap<string, NumberEntry>,
-  overrides: Readonly<Record<string, string>>,
   images?: ImageStoreState
 ): PegFields {
   const entry = byNum.get(num) ?? null
-  if (!entry) return { num, entry: null, slot: null }
-  const slot = resolveSlot(entry, overrides)
-  const cand = candidateAt(entry, slot)
-  const img = tileImageOf(num, cand, images)
-  return { num, entry, slot, img, word: cand?.word, kana: cand?.kana }
+  const cand = entry ? leadOf(entry) : null
+  if (!entry || !cand) return { num, entry, id: null }
+  return {
+    num,
+    entry,
+    id: cand.id,
+    img: tileImageOf(num, cand, images),
+    word: cand.word.text,
+    concept: isConcept(cand),
+    kana: cand.kana,
+  }
 }
 
 /**
@@ -78,13 +80,12 @@ export function pegFieldsOf(
 export function buildMyTiles(
   numbers: readonly NumberEntry[],
   dates: readonly NumberEntry[],
-  overrides: Readonly<Record<string, string>> = {},
   images?: ImageStoreState
 ): MyTile[] {
   const byNum = new Map([...numbers, ...dates].map((e) => [e.num, e]))
   return [...buildMyCodes()].map(([n, my]) => ({
     ...my,
-    ...pegFieldsOf(String(n), byNum, overrides, images),
+    ...pegFieldsOf(String(n), byNum, images),
   }))
 }
 
@@ -93,9 +94,10 @@ export const mapTileOf = (tile: CodeTile): MapTile => ({
   xy: tile.num,
   z: String(tile.code),
   num: tile.num,
-  slot: tile.slot,
+  id: tile.id,
   img: tile.img,
   word: tile.word,
+  concept: tile.concept,
 })
 
 /** 枚を組 (up / down / 0〜6) ごとに、渡された並びのまま区画へ割り当てる */

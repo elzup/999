@@ -1,8 +1,7 @@
 import type { NumberEntry } from '../data/schema'
 import { XY_TO_Z } from '../data/constants'
-import { resolveSlot, candidateAt, type Candidate, type Slot } from './choice'
-import { imageSlotOf } from './imagePicker'
-import { imageStore, slotImageOf, type ImageStoreState } from './imageStore'
+import { isConcept, leadOf, type Candidate } from './choice'
+import { imageStore, itemImageOf, type ImageStoreState } from './imageStore'
 
 /** グループ番号(0-6) または up / down */
 export type GroupKey = string
@@ -141,12 +140,14 @@ export type MapTile = {
   z: string
   /** 対応する 3桁 年コード番号 0XY (000-099) */
   num: string
-  /** 年マップで採用中のスロット (候補が無ければ null) */
-  slot: Slot | null
+  /** 出している候補 (代表①、無ければ先頭) の割り当ての ID。候補が無ければ null */
+  id: string | null
   img?: string
   word?: string
+  /** 概念 (タグ g) の語。絵に枠を付ける */
+  concept?: boolean
   /** 代表②以降 (地図の «代表全部» のときだけ持つ。1 つ以上あるとマスを縦に割って ① の下に並べる) */
-  rest?: { img?: string; word?: string }[]
+  rest?: { img?: string; word?: string; concept?: boolean }[]
 }
 
 export type RenderedCell = LayoutCell & {
@@ -182,43 +183,38 @@ function cellOrder(a: RenderedCell, b: RenderedCell): number {
 }
 
 /**
- * マスの絵。配信データ (デプロイ時点の data.json) の絵ではなく、詳細カードと同じくストアの画像
- * (この端末で選んだ画像 → 画像の正本 imageSlots → 配信データの順) で引く。
- * 配信データだけを見ていたころは、選び直した絵が次のデプロイまで地図に出ず、黒いマスのままだった
+ * マスの絵。詳細カードと同じくストアの画像 (この端末で選んだ画像 → 画像の正本 imageSlots → word の画像) で引く
  */
 export function tileImageOf(
   num: string,
   cand: Candidate | null,
   images: ImageStoreState = imageStore.getState()
 ): string | undefined {
-  if (!cand) return undefined
-  const slot = imageSlotOf(cand.slot, cand.variant)
-  return slotImageOf(images, num, slot, cand.word, cand.img)?.url
+  return cand ? itemImageOf(images, num, cand) : undefined
 }
 
 /**
- * 3桁番号からタイルを作る。xy は表示用の下2桁、num は採用候補の解決に使う。
+ * 3桁番号からタイルを作る。xy は表示用の下2桁。出す候補は代表① (無ければ先頭)。
  * 年マップ・数字マップ共通。images は画面が購読しているストアの画像 (useImageOverrides)
  */
 export function tileFromNum(
   num: string,
   byNum: Map<string, NumberEntry>,
-  overrides: Record<string, Slot>,
   images?: ImageStoreState
 ): MapTile {
   const xy = num.slice(1)
   const z = XY_TO_Z[xy] ?? ''
   const entry = byNum.get(num)
-  if (!entry) return { xy, z, num, slot: null }
-  const slot = resolveSlot(entry, overrides)
-  const cand = candidateAt(entry, slot)
+  const cand = entry ? leadOf(entry) : null
+  if (!cand) return { xy, z, num, id: null }
   return {
     xy,
     z,
     num,
-    slot,
+    id: cand.id,
     img: tileImageOf(num, cand, images),
-    word: cand?.word,
+    word: cand.word.text,
+    concept: isConcept(cand),
   }
 }
 
@@ -339,15 +335,12 @@ export function assignToLayout(
 /** 年コード 2次元マップ (000-099, 末尾グループ + up/down) を組む */
 export function buildYearMap(
   numbers: NumberEntry[],
-  overrides: Record<string, Slot> = {},
   layout: LayoutCell[] = YEAR_MAP_LAYOUT,
   images?: ImageStoreState
 ): RenderedCell[] {
   const byNum = new Map(numbers.map((n) => [n.num, n]))
   const members = membersByGroup()
   return assignToLayout(layout, (g) =>
-    (members.get(g) ?? []).map((xy) =>
-      tileFromNum('0' + xy, byNum, overrides, images)
-    )
+    (members.get(g) ?? []).map((xy) => tileFromNum('0' + xy, byNum, images))
   )
 }

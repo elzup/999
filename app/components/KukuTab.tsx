@@ -27,17 +27,9 @@ import {
 } from '../lib/kukuQuiz'
 import { danItems, danList, danQuestions, kukuKey } from '../lib/kukuDan'
 import { addKukuAnswers } from '../lib/kukuStats'
-import {
-  bakedLower,
-  kukuHundreds,
-  kukuParts,
-  kukuRepOf,
-  type KukuRep,
-} from '../lib/kukuRep'
-import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { bakedLower, kukuParts, kukuRepOf, type KukuRep } from '../lib/kukuRep'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
-import { nameOf } from '../lib/numberDetail'
 import { wordImage } from '../lib/wordImage'
 import {
   loadKukuDanOrder,
@@ -53,7 +45,6 @@ const QUIZ_LEN = 10
 // 行の右の絵の表示幅 (style.css の .kuku-thumb と同じ)
 const THUMB_PX = 44
 // テスト面は一覧を描かないので代表を読まない (useHundredsRepSlots は同じ配列を渡し続ける必要がある)
-const NO_HUNDREDS: readonly number[] = []
 
 const TIERS = [
   { key: 'easy', label: '易', desc: '足し算なし系 + JI·E0' },
@@ -160,7 +151,7 @@ function KukuRow({
         <KukuYomi item={item} lower={rep?.lower ?? bakedLower(item)} />
       </div>
       <div class="kuku-row-rep">
-        <span class="kuku-rep-word">{nameOf(rep?.word) || '—'}</span>
+        <span class="kuku-rep-word">{rep?.word || '—'}</span>
         {rep?.isDrift ? (
           <span class="kuku-drift">⚠ 歌詞 {rep.baked}</span>
         ) : null}
@@ -169,7 +160,7 @@ function KukuRow({
         <img
           class="kuku-thumb"
           loading="lazy"
-          {...wordImage(rep.img, THUMB_PX, rep.word)}
+          {...wordImage(rep.img, THUMB_PX, rep.concept)}
           alt=""
         />
       ) : (
@@ -207,19 +198,12 @@ function KukuTab({
   )
   const active = TIERS.find((t) => t.key === tier)!
 
-  // 下の句と絵は積の番号の代表から読む (D-0318)。代表は百の位ごとに Firestore から読む
-  const hundreds = useMemo(() => kukuHundreds(getKukuItems()), [])
-  const { slots } = useHundredsRepSlots(
-    part === 'test' ? NO_HUNDREDS : hundreds,
-    numbers
-  )
+  // 下の句と絵は積の番号の代表から読む (D-0318)
   const images = useImageOverrides()
   const reps = useMemo(() => {
     const byNum = new Map(numbers.map((e) => [e.num, e]))
-    return new Map(
-      items.map((it) => [it.expr, kukuRepOf(it, byNum, slots, images)])
-    )
-  }, [items, numbers, slots, images])
+    return new Map(items.map((it) => [it.expr, kukuRepOf(it, byNum, images)]))
+  }, [items, numbers, images])
 
   // kuku.json は起動後の配信で差し替わる (SWR) ので、配列が替われば作り直す
   const allKuku = getKukuItems()

@@ -196,7 +196,7 @@ export default function CardTrainTest({
                       <img
                         key={img.url}
                         class="cm-train-answer-img"
-                        {...wordImage(img.url, ANSWER_IMG_PX, img.word)}
+                        {...wordImage(img.url, ANSWER_IMG_PX, img.concept)}
                         alt={isShown ? img.word : ''}
                       />
                     ))}

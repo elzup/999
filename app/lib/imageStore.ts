@@ -8,6 +8,7 @@
 //   server  … 画像の正本 imageSlots の画像 (/api/console/state)。選んだときの語も持つ
 //   saves   … 保存キューの状態 (黄 = 保存待ち / 緑 = 保存済み / 赤 = 失敗)
 // 書き換えはここの action だけが行い、画面は selector で読むだけにする (一方向のデータの流れ)。
+import type { PegItem } from './pegOps'
 import { createStore } from 'zustand/vanilla'
 import { useStoreSelector } from './storeHook'
 import type { SlotImage } from './imagePicker'
@@ -130,6 +131,29 @@ export function slotImageOf(
   }
   return fallback ? { url: fallback, source: 'fallback' } : null
 }
+
+/**
+ * 候補 (割り当て) 1 つに出す画像。置き場の位置があれば slotImageOf の順 (この端末で選んだ → imageSlots →
+ * word の画像)、無ければ word の画像 (DB の word_images)。id は置き場の ID (番号 043 / 日付 1212 / カード AS)
+ */
+export function itemImageOf(
+  state: ImageStoreState,
+  id: string,
+  item: Pick<PegItem, 'imageSlot' | 'imageUrl' | 'word'>
+): string | undefined {
+  const fallback = item.imageUrl ?? undefined
+  if (!item.imageSlot) return fallback
+  return slotImageOf(state, id, item.imageSlot, item.word.text, fallback)?.url
+}
+
+/** 候補 1 つの画像 (itemImageOf) を購読する。置き場の ID は番号 043 / 日付 1212 / カード AS */
+export const useItemImage = (
+  id: string,
+  item: Pick<PegItem, 'imageSlot' | 'imageUrl' | 'word'> | null | undefined
+): string | undefined =>
+  useStoreSelector(imageStore, (state) =>
+    item ? itemImageOf(state, id, item) : undefined
+  )
 
 /** 選んだ画像 (切り抜き用の元画像つき) か imageSlots の画像。ピッカーの «今» に使う */
 export function slotImageFull(

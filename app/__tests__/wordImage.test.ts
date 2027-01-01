@@ -19,16 +19,13 @@ describe('wordImage', () => {
     })
   })
 
-  it('#g (概念) の語には枠を付ける印を足す。#gx のような別タグには付けない', () => {
-    expect(wordImage('https://example.com/a.jpg', 34, '重力#g')).toEqual({
+  it('概念 (タグ g) の語には枠を付ける印を足す', () => {
+    expect(wordImage('https://example.com/a.jpg', 34, true)).toEqual({
       src: 'https://example.com/a.jpg',
       'data-concept': true,
     })
     expect(
-      wordImage('https://example.com/a.jpg', 34, '重力#gx')
-    ).not.toHaveProperty('data-concept')
-    expect(
-      wordImage('https://example.com/a.jpg', 34, '重力')
+      wordImage('https://example.com/a.jpg', 34, false)
     ).not.toHaveProperty('data-concept')
   })
 })

@@ -25,19 +25,7 @@ export function allDateDays(): DateDay[] {
 }
 
 function emptyEntry(num: string): NumberEntry {
-  return {
-    num,
-    w1: '',
-    w1k: '',
-    w2: '',
-    w2k: '',
-    hito: '',
-    mono: '',
-    gainen: '',
-    catScore: null,
-    w1Score: null,
-    w2Score: null,
-  }
+  return { num, repConfirmed: false, items: [] }
 }
 
 /** 365 日分のエントリ。辞書に無い日は空エントリで埋める (num = 日付キー) */

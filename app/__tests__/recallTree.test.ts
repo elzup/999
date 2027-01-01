@@ -1,22 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { buildRecallTree } from '../lib/recallTree'
 import type { NumberEntry, RulesData } from '../data/schema'
+import { item, viewOf } from './numberViewFixture'
 
-function mkNum(num: string, w1: string, w1k: string): NumberEntry {
-  return {
-    num,
-    w1,
-    w1k,
-    w2: '',
-    w2k: '',
-    hito: '',
-    mono: '',
-    gainen: '',
-    catScore: null,
-    w1Score: null,
-    w2Score: null,
-  }
-}
+/** 人の語を 1 つ持つ番号 (語が空なら割り当て無し) */
+const mkNum = (num: string, word: string, kana: string): NumberEntry =>
+  viewOf(num, word ? [item(word, kana)] : [])
 
 function emptyMatrix(): string[][][] {
   return Array.from({ length: 10 }, () =>
@@ -41,7 +30,7 @@ const rules: RulesData = {
 const numbers: NumberEntry[] = [
   mkNum('100', 'いま', 'いま'),
   mkNum('200', '', ''),
-  mkNum('300', 'されん#pr', 'されん'),
+  viewOf('300', [item('されん', 'されん', { work: 'pr' })]),
   mkNum('400', 'しおん', 'しおん'),
 ]
 
@@ -69,7 +58,7 @@ describe('buildRecallTree', () => {
     expect(nn.mix).toBe(false)
   })
 
-  it('collects example words by matching tail reading (tags stripped)', () => {
+  it('collects example words by matching tail reading (表記だけ、タグは別の欄)', () => {
     const ma = tree.combos.find((c) => c.kana === 'ま')!
     expect(ma.examples.map((e) => e.word)).toContain('いま')
     const ren = tree.combos.find((c) => c.kana === 'れん')!

@@ -1,9 +1,9 @@
 import { useState, useCallback, useMemo } from 'preact/hooks'
 import Yomi from './Yomi'
 import type { NumberEntry } from '../data/schema'
-import { candidatesOf } from '../lib/choice'
+import { labelsOf, leadOf, workOf, type Candidate } from '../lib/choice'
 import Screen, { DockBar, DockRow, QuitButton } from './Screen'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 
 type Props = {
   title: string
@@ -15,21 +15,14 @@ type Props = {
 
 type Grade = 'o' | 'x'
 
-type Row = { num: string; word: string; kana: string; bmKey: string }
+type Row = { num: string; cand: Candidate; bmKey: string }
 
+/** 代表① (無ければ先頭) のある番号だけを行にする */
 function toRows(entries: NumberEntry[]): Row[] {
-  const rows: Row[] = []
-  for (const entry of entries) {
-    const cand = candidatesOf(entry)[0]
-    if (!cand) continue
-    rows.push({
-      num: entry.num,
-      word: cand.word,
-      kana: cand.kana,
-      bmKey: 'n:' + entry.num,
-    })
-  }
-  return rows
+  return entries.flatMap((entry) => {
+    const cand = leadOf(entry)
+    return cand ? [{ num: entry.num, cand, bmKey: 'n:' + entry.num }] : []
+  })
 }
 
 /**
@@ -111,8 +104,14 @@ function RecallListQuiz({
             <span class="rl-word">
               {isRevealed ? (
                 <>
-                  <TaggedWord word={row.word} />
-                  {row.kana ? <Yomi class="rl-kana" kana={row.kana} /> : null}
+                  <StructuredWord
+                    text={row.cand.word.text}
+                    work={workOf(row.cand)}
+                    labels={labelsOf(row.cand)}
+                  />
+                  {row.cand.kana ? (
+                    <Yomi class="rl-kana" kana={row.cand.kana} />
+                  ) : null}
                 </>
               ) : (
                 <span class="rl-hidden">タップで答え</span>

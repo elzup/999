@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { headingOf } from '../lib/dateKeys'
-import { nameOf, nextRatingValue } from '../lib/numberDetail'
+import { nextRatingValue } from '../lib/numberDetail'
 
 describe('nextRatingValue', () => {
   it('同じ値をもう一度押すと未評価に戻す (0 にはしない)', () => {
@@ -8,15 +8,6 @@ describe('nextRatingValue', () => {
     expect(nextRatingValue(0, 0)).toBeNull()
     expect(nextRatingValue(null, 0)).toBe(0)
     expect(nextRatingValue(2, -1)).toBe(-1)
-  })
-})
-
-describe('nameOf (配信データの語の本体)', () => {
-  it('タグ・ラベル・括弧・空白を落とす', () => {
-    expect(nameOf('ハブ#ｳｼｼﾞﾏ')).toBe('ハブ')
-    expect(nameOf('鯉#g -n')).toBe('鯉')
-    expect(nameOf('信長(織田), 空海')).toBe('信長')
-    expect(nameOf(undefined)).toBe('')
   })
 })
 

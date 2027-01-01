@@ -1,7 +1,13 @@
 // カードの語の編集の状態と、汎用の /db の口 (peg と word) に送る操作。純粋関数
 import { cardOf, cardRankey, type CardGrade } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
-import type { DbOp, PegItem, PegRole } from './pegOps'
+import {
+  issueAssignmentId,
+  issueWordId,
+  type DbOp,
+  type PegItem,
+  type PegRole,
+} from './pegOps'
 import type { WordTags } from './wordTags'
 
 export type { PegItem } from './pegOps'
@@ -135,23 +141,39 @@ const sameWord = (row: CardRow, item: PegItem) =>
   row.id === item.id && row.text.trim() === item.word.text
 
 /** 1 段目: 消す・足す。語の書き換えは «消して足す» (口に改名が無い) */
-export function placeOps(pegId: string, items: PegItem[], rows: CardRow[]) {
+export function placeOps(
+  pegId: string,
+  items: PegItem[],
+  rows: CardRow[]
+): DbOp[] {
   const next = kept(rows)
   const removes = items
     .filter((i) => !next.some((r) => sameWord(r, i)))
-    .map((i) => ({ op: 'remove', pegId, id: i.id }))
+    .map((i): DbOp => ({ op: 'remove', pegId, id: i.id }))
   const adds = next
     .filter((r) => !items.some((i) => sameWord(r, i)))
-    .map((r) => ({
-      op: 'add',
-      pegId,
-      category: 'card',
-      // 書き換えた行は新しい語。流用する行は元の語を指す
-      ...(r.wordId && !r.id
-        ? { wordId: r.wordId }
-        : { newWord: { text: r.text.trim(), role: r.role, work_id: null } }),
-      kana: r.kana.trim(),
-    }))
+    .map(
+      (r): DbOp => ({
+        op: 'add',
+        pegId,
+        category: 'card',
+        // 端末で決めた ID。送り直しても二重に足されない
+        id: issueAssignmentId(),
+        // 書き換えた行は新しい語。流用する行は元の語を指す
+        ...(r.wordId && !r.id
+          ? { wordId: r.wordId }
+          : {
+              newWord: {
+                id: issueWordId(),
+                text: r.text.trim(),
+                role: r.role,
+                work: null,
+                marks: [],
+              },
+            }),
+        kana: r.kana.trim(),
+      })
+    )
   return [...removes, ...adds]
 }
 
@@ -160,7 +182,7 @@ export function detailOps(
   pegId: string,
   items: PegItem[],
   { rows, picks }: CardDraft
-) {
+): DbOp[] {
   const used = new Set<string>()
   const idOf = new Map<string, string>()
   for (const row of kept(rows)) {
@@ -174,7 +196,7 @@ export function detailOps(
     used.add(item.id)
     idOf.set(row.key, item.id)
   }
-  const updates = kept(rows).flatMap((r) => {
+  const updates = kept(rows).flatMap((r): DbOp[] => {
     const item = items.find((i) => i.id === idOf.get(r.key))
     if (!item) return []
     if (item.kana === r.kana.trim() && item.rating === r.rating) return []
@@ -193,26 +215,6 @@ export function detailOps(
   return ids.join() === before.join()
     ? updates
     : [...updates, { op: 'reps', pegId, category: 'card', ids }]
-}
-
-/** peg の中身 → 一覧とテストが使うカードの欄。区分ごとに先頭 (代表 → 評価 → 登録順) を出す */
-export function toEntry(c: CardEntry, items: PegItem[]): CardEntry {
-  const top = (role: CardRole) => items.find((i) => i.word.role === role)
-  const [person, object, action] = CARD_ROLES.map(([role]) => top(role))
-  return {
-    ...c,
-    person: person?.word.text ?? '',
-    personScore: person?.rating ?? null,
-    personImg: person?.imageUrl ?? '',
-    object: object?.word.text ?? '',
-    objectScore: object?.rating ?? null,
-    objectImg: object?.imageUrl ?? '',
-    action: action?.word.text ?? '',
-    actionScore: action?.rating ?? null,
-    actionImg: action?.imageUrl ?? '',
-    actionP: '',
-    actionO: '',
-  }
 }
 
 // スートの読み (す=33, は=8, く=9, た=55) と数字の読み (え=6, と=10, り=61, て=59, け=99)

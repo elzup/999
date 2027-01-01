@@ -1,4 +1,6 @@
-import type { NumberEntry, GoroAlloc } from '../data/schema'
+import type { NumberEntry } from '../data/schema'
+import { classify } from '../../src/goro-extract.js'
+import { objectsOf, personsOf, labelsOf, workOf } from './choice'
 
 export type AllocItem = { key: string; kind: string; count: number }
 export type AllocMode = '_YZ' | 'XY_' | 'XY+YZ'
@@ -7,7 +9,12 @@ export type Allocation = Record<AllocMode, Record<string, AllocItem[]>>
 
 export type CellWord = {
   num: string
+  /** 表記 */
   word: string
+  /** タグ (works の code)。無ければ null */
+  work: string | null
+  /** word の印と割り当ての印 */
+  labels: string[]
   slot: string
   key: string
   kind: string
@@ -21,31 +28,54 @@ export type SelectedCell = {
   includeExtras: boolean
 }
 
-type SlotDesc = { ga: keyof GoroAlloc; word: keyof NumberEntry; label: string }
+type Goro = { k: string; d: string }
+/** 割り振りに数える語 1 つ。label は画面の見出し (人① = w1、物① = w2、予備 = 人② / 物②) */
+type CountedWord = {
+  label: string
+  text: string
+  kana: string
+  work: string | null
+  labels: string[]
+}
 
-const TAIL_SLOTS: SlotDesc[] = [
-  { ga: 't1', word: 'w1', label: 'w1' },
-  { ga: 't2', word: 'w2', label: 'w2' },
-  { ga: 't3', word: 'w1_2', label: '予1' },
-  { ga: 't4', word: 'w2_2', label: '予2' },
-]
-const HEAD_SLOTS: SlotDesc[] = [
-  { ga: 'h1', word: 'w1', label: 'w1' },
-  { ga: 'h2', word: 'w2', label: 'w2' },
-  { ga: 'h3', word: 'w1_2', label: '予1' },
-  { ga: 'h4', word: 'w2_2', label: '予2' },
-]
+// 下 2 桁 (YZ) は 3 桁の位置 1・2、上 2 桁 (XY) は 0・1
+const TAIL_POSITIONS = [1, 2]
+const HEAD_POSITIONS = [0, 1]
+
+function countedWords(n: NumberEntry, includeExtras: boolean): CountedWord[] {
+  const [p1, p2] = personsOf(n)
+  const [o1, o2] = objectsOf(n)
+  const picks = [
+    { label: 'w1', item: p1 },
+    { label: 'w2', item: o1 },
+    ...(includeExtras
+      ? [
+          { label: '予1', item: p2 },
+          { label: '予2', item: o2 },
+        ]
+      : []),
+  ]
+  return picks.flatMap(({ label, item }) =>
+    item
+      ? [
+          {
+            label,
+            text: item.word.text,
+            kana: item.kana,
+            work: workOf(item),
+            labels: labelsOf(item),
+          },
+        ]
+      : []
+  )
+}
+
+function goroOf(kana: string, positions: number[]): Goro | null {
+  const g = classify(kana, positions)
+  return g ? { k: g.key, d: g.kind } : null
+}
 
 type RawDist = Map<string, { count: number; kind: string }>
-
-function cleanWord(w: string): string {
-  return w
-    .split('#')[0]
-    .replace(/\s+-\w+$/g, '')
-    .split(',')[0]
-    .replace(/\([^)]*\)/g, '')
-    .trim()
-}
 
 function renderKind(key: string, kind: string, vv: string): string {
   if (kind !== 'single') return kind
@@ -61,17 +91,11 @@ function bump(dist: RawDist, key: string, kind: string) {
   dist.set(key, cur)
 }
 
-function pickSlots(ga: GoroAlloc | undefined, slots: SlotDesc[]) {
-  if (!ga) return []
-  return slots
-    .map((s) => ga[s.ga] as { k: string; d: string } | null | undefined)
-    .filter((g): g is { k: string; d: string } => !!g)
-}
-
 function rawBuild(
   numbers: NumberEntry[],
   groupKeyFn: (num: string) => string,
-  slots: SlotDesc[]
+  positions: number[],
+  includeExtras: boolean
 ): Map<string, RawDist> {
   const groups = new Map<string, RawDist>()
   for (const n of numbers) {
@@ -79,12 +103,15 @@ function rawBuild(
     const gk = groupKeyFn(n.num)
     if (!groups.has(gk)) groups.set(gk, new Map())
     const dist = groups.get(gk)!
-    const slotGoros = pickSlots(n.ga, slots)
-    if (slotGoros.length === 0) {
+    const goros = countedWords(n, includeExtras).flatMap((w) => {
+      const g = goroOf(w.kana, positions)
+      return g ? [g] : []
+    })
+    if (goros.length === 0) {
       bump(dist, '(none)', 'none')
       continue
     }
-    for (const g of slotGoros) bump(dist, g.k, g.d)
+    for (const g of goros) bump(dist, g.k, g.d)
   }
   return groups
 }
@@ -115,16 +142,16 @@ function toItems(dist: RawDist | undefined, vv: string): AllocItem[] {
 
 const VALUES = Array.from({ length: 100 }, (_, v) => String(v).padStart(2, '0'))
 
-const tailSlots = (ext: boolean) => (ext ? TAIL_SLOTS : TAIL_SLOTS.slice(0, 2))
-const headSlots = (ext: boolean) => (ext ? HEAD_SLOTS : HEAD_SLOTS.slice(0, 2))
+const tailKey = (num: string) => num.slice(1)
+const headKey = (num: string) => num.slice(0, 2)
 
-/** w1/w2(+予備) を対象に、_YZ / XY_ / XY+YZ の3モード分布を構築する */
+/** 人①・物① (+予備の人②・物②) を対象に、_YZ / XY_ / XY+YZ の3モード分布を構築する */
 export function buildAllocation(
   numbers: NumberEntry[],
   includeExtras = false
 ): Allocation {
-  const tail = rawBuild(numbers, (n) => n.slice(1), tailSlots(includeExtras))
-  const head = rawBuild(numbers, (n) => n.slice(0, 2), headSlots(includeExtras))
+  const tail = rawBuild(numbers, tailKey, TAIL_POSITIONS, includeExtras)
+  const head = rawBuild(numbers, headKey, HEAD_POSITIONS, includeExtras)
 
   const yz: Record<string, AllocItem[]> = {}
   const xy: Record<string, AllocItem[]> = {}
@@ -140,26 +167,29 @@ export function buildAllocation(
 function collect(
   numbers: NumberEntry[],
   groupKeyFn: (num: string) => string,
-  slots: SlotDesc[],
+  positions: number[],
+  includeExtras: boolean,
   vv: string,
-  key: string,
-  out: CellWord[]
-) {
-  for (const n of numbers) {
-    if (!/^\d{3}$/.test(n.num) || groupKeyFn(n.num) !== vv) continue
-    for (const s of slots) {
-      const g = n.ga?.[s.ga] as { k: string; d: string } | null | undefined
-      if (!g || g.k !== key) continue
-      const raw = (n[s.word] as string) || ''
-      out.push({
-        num: n.num,
-        word: cleanWord(raw) || raw,
-        slot: s.label,
-        key,
-        kind: g.d,
-      })
-    }
-  }
+  key: string
+): CellWord[] {
+  return numbers.flatMap((n) => {
+    if (!/^\d{3}$/.test(n.num) || groupKeyFn(n.num) !== vv) return []
+    return countedWords(n, includeExtras).flatMap((w) => {
+      const g = goroOf(w.kana, positions)
+      if (!g || g.k !== key) return []
+      return [
+        {
+          num: n.num,
+          word: w.text,
+          work: w.work,
+          labels: w.labels,
+          slot: w.label,
+          key,
+          kind: g.d,
+        },
+      ]
+    })
+  })
 }
 
 /** クリックされたセル(mode, vv, key)に該当する語リストを返す */
@@ -170,19 +200,13 @@ export function getCellWords(
   key: string,
   includeExtras: boolean
 ): CellWord[] {
-  const out: CellWord[] = []
-  if (mode === '_YZ' || mode === 'XY+YZ') {
-    collect(numbers, (n) => n.slice(1), tailSlots(includeExtras), vv, key, out)
-  }
-  if (mode === 'XY_' || mode === 'XY+YZ') {
-    collect(
-      numbers,
-      (n) => n.slice(0, 2),
-      headSlots(includeExtras),
-      vv,
-      key,
-      out
-    )
-  }
-  return out.sort((a, b) => a.num.localeCompare(b.num))
+  const tail =
+    mode === '_YZ' || mode === 'XY+YZ'
+      ? collect(numbers, tailKey, TAIL_POSITIONS, includeExtras, vv, key)
+      : []
+  const head =
+    mode === 'XY_' || mode === 'XY+YZ'
+      ? collect(numbers, headKey, HEAD_POSITIONS, includeExtras, vv, key)
+      : []
+  return [...tail, ...head].sort((a, b) => a.num.localeCompare(b.num))
 }

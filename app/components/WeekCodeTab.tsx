@@ -6,7 +6,7 @@ import type { ImageStoreState } from '../lib/imageStore'
 import { isLeapAffected } from '../lib/myCode'
 import type { CodeTile } from '../lib/myMap'
 import { groupByEdge } from '../lib/yearMap'
-import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { repStatusOf } from '../lib/numberView'
 import { useImageOverrides } from '../lib/imagePicker'
 import { navAround, useSelection } from '../lib/useSelection'
 import NumDetailPanel from './NumDetailPanel'
@@ -35,12 +35,9 @@ export type WeekCodeSpec = {
   /** 詳細の見出し (コードの手前まで) */
   headOf: (num: string) => string
   readAsOf: (num: string) => ReadAs | undefined
-  /** 画像のマスの代表①を読む百の位 */
-  hundreds: readonly number[]
   buildTiles: (
     numbers: readonly NumberEntry[],
     dates: readonly NumberEntry[],
-    overrides: Readonly<Record<string, string>>,
     images: ImageStoreState
   ) => CodeTile[]
   imagesKey: string
@@ -97,16 +94,13 @@ function ImageTiles({
   leapCls: (num: string) => string
   render: (renderOne: (num: string) => h.JSX.Element) => h.JSX.Element
 }) {
-  const { slots, status } = useHundredsRepSlots(spec.hundreds, numbers)
   const images = useImageOverrides()
   const tiles = useMemo(
     () =>
       new Map(
-        spec
-          .buildTiles(numbers, dates, slots, images)
-          .map((tile) => [tile.num, tile])
+        spec.buildTiles(numbers, dates, images).map((tile) => [tile.num, tile])
       ),
-    [spec, numbers, dates, slots, images]
+    [spec, numbers, dates, images]
   )
   return render((num) => {
     const tile = tiles.get(num)
@@ -117,13 +111,14 @@ function ImageTiles({
             xy: num,
             z: String(tile?.code ?? ''),
             num,
-            slot: tile?.slot ?? null,
+            id: tile?.id ?? null,
             img: tile?.img,
             word: tile?.word,
+            concept: tile?.concept,
           }}
           selected={selected === num}
           onSelect={() => onSelect(num)}
-          rep={status[num]}
+          rep={tile?.entry ? repStatusOf(tile.entry) : undefined}
         />
       </div>
     )

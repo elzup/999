@@ -12,11 +12,6 @@ import { tagNameOf, useLongTagNames, useTagNames } from '../lib/tagNames'
 const STYLE_OF_TAG: Record<string, string> = { g: 'tw-concept' }
 const STYLE_OF_LABEL: Record<string, string> = { n: 'tw-unfamiliar' }
 
-export function hasMarks(word: string): boolean {
-  const { tags, labels } = parseWord(word)
-  return tags.length > 0 || labels.length > 0
-}
-
 /**
  * 構造化した語 (表記・タグ・印を別々に持つ) をタグ付きの見た目で出す。DB から読んだ語はこちら (D-0367)
  */

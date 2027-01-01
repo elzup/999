@@ -3,6 +3,8 @@
 // 複数枚を縦に積む面がある (π の 2 枚、2桁の 10 枚) ので、1 枚あたりの
 // 情報量と縦幅を抑えることを優先する。カードが持つ操作は ★ / 編集 だけ。
 // 閉じる・前へ / 次へ は DetailSheet (パネルの枠) の最下段に 1 つだけ置く。
+//
+// 語は割り当て (PegItem) のまま持つ。タグ・印は別の欄で、語の文字列につながない (D-0367)
 
 import { useEffect, useState } from 'preact/hooks'
 import Yomi from './Yomi'
@@ -10,24 +12,24 @@ import type { NumberEntry } from '../data/schema'
 import Rankey from './Rankey'
 import { IconEdit } from './Icons'
 import { BookmarkButton } from './Screen'
-import { parseTaggedItems } from '../lib/tags'
-import { nameOf } from '../lib/numberDetail'
-import { candidateAt, slotOfRow } from '../lib/choice'
+import {
+  isConcept,
+  labelsOf,
+  objectsOf,
+  personsOf,
+  workOf,
+  type Candidate,
+} from '../lib/choice'
 import { useNumberContext } from '../lib/numberContext'
-import { usePegPending, usePegView } from '../lib/pegQueue'
-import { numberKeyOf, REP_STATUS_LABEL } from '../lib/numberView'
-import { baseWord, imageStore, slotKeyOf } from '../lib/imageStore'
-import { marksMeaning, parseWord } from '../lib/wordTags'
-import TaggedWord, { hasMarks } from './TaggedWord'
+import { usePegPending } from '../lib/pegQueue'
+import { numberKeyOf, REP_STATUS_LABEL, repStatusOf } from '../lib/numberView'
+import { useItemImage } from '../lib/imageStore'
+import { marksMeaning } from '../lib/wordTags'
+import { StructuredWord } from './TaggedWord'
 import { useLongTagNames } from '../lib/tagNames'
-import { repRankOf, useRepInfo, type RepInfo } from '../lib/useRepSlots'
 import { wordImage } from '../lib/wordImage'
 import { rankeyOf } from '../lib/rankey'
-import {
-  IMAGE_SLOT_OF,
-  useImageOverride,
-  useImageSave,
-} from '../lib/imagePicker'
+import { useImageOverride, useImageSave } from '../lib/imagePicker'
 import ImagePickerSheet from './ImagePickerSheet'
 import TierCover from './TierCover'
 import { WordLine, type Kind } from './WordLine'
@@ -47,117 +49,53 @@ type Props = {
   readAs?: ReadAs
 }
 
-type WordRow = {
-  slot: string
-  word: string
-  kana?: string
-  img?: string
-  rk?: string
-  dim?: boolean
-}
-
-/**
- * 表示する語の行を組み立てる。
- *
- * 2 枠目の穴埋め (mono が空なら人の 2 人目、hito が空なら物の 2 つ目) は
- * 元の表示規則をそのまま踏襲している。rankey を持つのは 1 番手だけ。
- */
-function wordRows(d: NumberEntry): WordRow[] {
-  const rows: WordRow[] = []
-  // 新旧の列名 (wh1 / w1 など) の読み替えは candidateAt に任せる
-  const wh1 = candidateAt(d, 'wh1')
-  const wm1 = candidateAt(d, 'wm1')
-  const wh2 = candidateAt(d, 'wh2')
-  const wm2 = candidateAt(d, 'wm2')
-
-  if (wh1) {
-    rows.push({
-      slot: 'wh1',
-      word: wh1.word,
-      kana: wh1.kana,
-      img: wh1.img,
-      rk: rankeyOf(wh1.kana, d.num, wh1.word),
-    })
-  }
-  if (wm1) {
-    rows.push({
-      slot: 'wm1',
-      word: wm1.word,
-      kana: wm1.kana,
-      img: wm1.img,
-      rk: rankeyOf(wm1.kana, d.num, wm1.word),
-      dim: true,
-    })
-  }
-  if (!wm1 && wh2) {
-    rows.push({ slot: 'wh2', word: wh2.word, img: wh2.img, dim: true })
-  }
-  if (!wh1 && wm2) {
-    rows.push({ slot: 'wm2', word: wm2.word, img: wm2.img, dim: true })
-  }
-  return rows
-}
+type WordRow = { cand: Candidate; rk?: string; dim: boolean }
 
 /** 行に出す数 (1 番手 + 2 枠目)。代表があってもこの数は増やさない */
 const SHOWN_ROWS = 2
 
 /**
- * 代表 (①②) を先に出し、足りない分を枠の順 (wordRows) で埋める。
- * 以前は枠の位置 (人の 1 つ目・物の 1 つ目) だけで選び、wh2 や wm3 を代表にしても出なかった
+ * 語の行に出す候補。代表 (①②) を先に出し、足りない分を
+ * 人の先頭 → 物の先頭 → (物が無ければ) 人の 2 つ目 → (人が無ければ) 物の 2 つ目 で埋める
  */
-function shownRows(d: NumberEntry, rep: RepInfo | null): WordRow[] {
-  const repRows = (rep?.picks ?? []).map((pick): WordRow => {
-    const slot = slotOfRow(d, pick)
-    const cand = candidateAt(d, slot)
-    return {
-      slot: slot ?? `rep:${pick.word}`,
-      // 配信データの語 (タグ付きの見た目) に揃える。候補に無ければ DB の表記
-      word: cand?.word ?? pick.word,
-      kana: pick.kana,
-      img: cand?.img,
-      rk: rankeyOf(pick.kana, d.num, pick.word),
-    }
-  })
-  const seen = new Set<string>()
-  return [...repRows, ...wordRows(d)]
-    .filter((row) => {
-      if (seen.has(row.word)) return false
-      seen.add(row.word)
-      return true
-    })
+function shownCands(d: NumberEntry): Candidate[] {
+  const reps = d.items
+    .filter((item) => item.repRank)
+    .sort((a, b) => (a.repRank ?? 0) - (b.repRank ?? 0))
+  const [p1, p2] = personsOf(d)
+  const [o1, o2] = objectsOf(d)
+  const fill = [p1, o1, o1 ? undefined : p2, p1 ? undefined : o2]
+  const picked = [...reps, ...fill].filter(
+    (cand): cand is Candidate => cand !== undefined
+  )
+  return picked
+    .filter((cand, i) => picked.findIndex((c) => c.id === cand.id) === i)
     .slice(0, SHOWN_ROWS)
-    .map((row, i) => ({ ...row, dim: i > 0 }))
 }
+
+const hasMarks = (cand: Candidate) =>
+  Boolean(workOf(cand)) || labelsOf(cand).length > 0
 
 /**
  * 語の行の画像。ログインしていれば押すと候補のシートが開く (D-0088 E-1)。
- * 選び直した画像は次のデプロイまで配信データに無いので、この画面では override で見せる
+ * 画像の口はまだ置き場の位置で書くので、位置 (imageSlot) を持つ候補だけ選ばせる
  */
-function RowImage({ num, row }: { num: string; row: WordRow }) {
+function RowImage({ num, cand }: { num: string; cand: Candidate }) {
   const ctx = useNumberContext()
-  const slot = IMAGE_SLOT_OF[row.slot]
-  const override = useImageOverride(num, slot ?? row.slot, row.word)
+  const slot = cand.imageSlot ?? ''
+  const override = useImageOverride(num, slot, cand.word.text)
+  const url = useItemImage(num, cand)
   const [isOpen, setIsOpen] = useState(false)
-  const url = override?.url ?? row.img
-  // 保存キューの変化 (移動・削除の送信) はキューの購読で描き直す
-  const view = usePegView(numberKeyOf(num))
   const pendingCount = usePegPending(numberKeyOf(num))
-  // この行の枠の位置は配信データの並び。DB で入れ替わった後はずれていることがあるので、
-  // DB (キューが読んだ見え方) か画像の正本で、その枠に今この語がいるときだけ選ばせる
-  const savedWord =
-    view?.items.find((item) => item.imageSlot === slot)?.word.text ??
-    imageStore.getState().server[slotKeyOf(num, slot ?? row.slot)]?.word
-  const inPlace =
-    savedWord === undefined || baseWord(savedWord) === baseWord(row.word)
-  // 並べ替え・移動を送り終えるまでは枠が決まらないので選ばせない (画像は枠の位置で持つ)
-  const canPick = Boolean(ctx?.token && slot && inPlace && pendingCount === 0)
-  const save = useImageSave(num, slot ?? row.slot)
+  // 追加・移動を送り終えるまでは置き場の位置が決まらないので選ばせない
+  const canPick = Boolean(ctx?.token && slot && pendingCount === 0)
+  const save = useImageSave(num, slot)
   const image = url ? (
     <img
       class="wl-img"
       loading="lazy"
-      {...wordImage(url, 34, row.word)}
-      alt={row.word}
+      {...wordImage(url, 34, isConcept(cand))}
+      alt={cand.word.text}
     />
   ) : (
     <span class="wl-img empty" />
@@ -168,7 +106,7 @@ function RowImage({ num, row }: { num: string; row: WordRow }) {
       <button
         type="button"
         class={'wl-img-btn' + (save ? ' save-' + save.state : '')}
-        aria-label={`${row.word} の画像を選び直す`}
+        aria-label={`${cand.word.text} の画像を選び直す`}
         onClick={(e) => {
           // 行のタップ (ヨミの出し入れ) と分ける
           e.stopPropagation()
@@ -182,51 +120,44 @@ function RowImage({ num, row }: { num: string; row: WordRow }) {
           token={ctx?.token ?? ''}
           id={num}
           slot={slot}
-          word={row.word}
+          word={cand.word.text}
+          work={workOf(cand)}
           // 選び直した画像は元画像つき。無ければ表示用の URL だけ渡し、ピッカーが取り直す
           current={override ?? (url ? { url, hash: '' } : null)}
           onClose={() => setIsOpen(false)}
-          onEditWord={ctx ? () => ctx.openEditor(num, row.slot) : undefined}
+          onEditWord={ctx ? () => ctx.openEditor(num, cand.id) : undefined}
         />
       ) : null}
     </>
   )
 }
 
-const kindOf = (slot: string): Kind =>
-  slot.startsWith('wm') ? 'kind-m' : 'kind-h'
-const KIND_OF_LABEL: Record<string, Kind> = {
-  人: 'kind-h',
-  物: 'kind-m',
-  念: 'kind-g',
-}
+const kindOf = (cand: Candidate): Kind =>
+  cand.word.role === 'person' ? 'kind-h' : 'kind-m'
 
-type ExtraItem = { name: string; tags: string[]; labels: string[] }
+type ExtraGroup = { label: '人' | '物'; kind: Kind; cands: Candidate[] }
 
-/** タグ・ラベルを語の記法に戻す (TaggedWord に渡す) */
-const toWord = (item: ExtraItem) =>
-  item.name +
-  item.tags.map((t) => '#' + t).join('') +
-  item.labels.map((l) => ' -' + l).join('')
-
-/**
- * 人 / 物 / 念 の 1 欄 ("信長,空海#a -n") から、語の行に出ていない語を取り出す。
- * "ニーナ#a,#b" のように同じ語が続くものは 1 つにまとめてタグを合わせる
- */
-function extraItems(raw: string, shownNames: Set<string>): ExtraItem[] {
-  const out: ExtraItem[] = []
-  for (const item of parseTaggedItems(raw)) {
-    const { base, labels } = parseWord(item.base || item.label)
-    const own = parseWord(item.label).labels
-    if (shownNames.has(nameOf(base))) continue
-    const allLabels = [...new Set([...labels, ...own])]
-    const same = out.find((x) => x.name === base)
-    if (same) {
-      same.tags = [...new Set([...same.tags, ...item.tags])]
-      same.labels = [...new Set([...same.labels, ...allLabels])]
-    } else out.push({ name: base, tags: item.tags, labels: allLabels })
-  }
-  return out
+/** 語の行に出していない候補を 人 / 物 (物・行動・概念) に分ける。同じ word は 1 回だけ */
+function extraGroups(d: NumberEntry, shown: Candidate[]): ExtraGroup[] {
+  const shownWords = new Set(shown.map((cand) => cand.word.id))
+  const rest = d.items.filter(
+    (item, i) =>
+      !shownWords.has(item.word.id) &&
+      d.items.findIndex((other) => other.word.id === item.word.id) === i
+  )
+  const groups: ExtraGroup[] = [
+    {
+      label: '人',
+      kind: 'kind-h',
+      cands: rest.filter((c) => c.word.role === 'person'),
+    },
+    {
+      label: '物',
+      kind: 'kind-m',
+      cands: rest.filter((c) => c.word.role !== 'person'),
+    },
+  ]
+  return groups.filter((group) => group.cands.length > 0)
 }
 
 function NumDetailPanel(props: Props) {
@@ -240,24 +171,19 @@ function NumDetailPanel(props: Props) {
     (ctx ? () => ctx.openEditor(d.num, undefined, props.readAs) : undefined)
   const bmKey = 'n:' + d.num
   const isBm = bookmarks ? bookmarks.has(bmKey) : false
-  // 代表①② と確定状態 (編集画面で選ぶもの)。読めるまでは枠の順で出す
-  const rep = useRepInfo(d.num)
-  const rows = shownRows(d, rep)
-  // 語の行にはタグ込みの語 (鯉#g) がそのまま出ている。同じものを
-  // タグ行にもう一度出すと、1 枚のカードに同じ語が 2 回並ぶ
-  const shownNames = new Set(rows.map((row) => nameOf(row.word)))
-  // 人 / 物 / 念 のうち、上の語の行に大きく出していないものだけをチップにする。
-  // 以前は 人 / 物 の生の文字列、wh1〜wm2 の枠、タグ付きの語 を別々に並べていて、
-  // 代表の語が 1 枚のカードに 3〜4 回出ていた。タグはその語のチップの中に付ける
-  const extras = (
-    [
-      ['人', d.hito],
-      ['物', d.mono],
-      ['念', d.gainen],
-    ] as const
+  // 代表①② と確定状態 (編集画面で選ぶもの)。語の行は代表を先に出す
+  const status = repStatusOf(d)
+  const rows: WordRow[] = shownCands(d).map((cand, i) => ({
+    cand,
+    rk: rankeyOf(cand.kana, d.num, cand.word.text),
+    dim: i > 0,
+  }))
+  // 人 / 物 のうち、上の語の行に大きく出していないものだけをチップにする。
+  // タグはその語のチップの中に付ける
+  const extras = extraGroups(
+    d,
+    rows.map((row) => row.cand)
   )
-    .map(([label, raw]) => [label, extraItems(raw, shownNames)] as const)
-    .filter(([, items]) => items.length > 0)
 
   // タップで開いたもの。語の行はヨミと意味、チップの語は意味を出す。
   // 番号が変わったら (前へ / 次へ) 閉じた状態に戻す
@@ -271,16 +197,20 @@ function NumDetailPanel(props: Props) {
       return next
     })
   const meanings = [
-    ...rows
-      .filter((row) => open.has(row.slot) && hasMarks(row.word))
-      .map((row) => row.word),
-    ...extras.flatMap(([label, items]) =>
-      items.filter((item) => open.has(`x:${label}:${item.name}`)).map(toWord)
-    ),
-  ].map((word) => {
-    const { base, tags, labels } = parseWord(word)
-    return { base, text: marksMeaning(tags, labels, tagNames).join(' ・ ') }
-  })
+    ...rows.map((row) => row.cand),
+    ...extras.flatMap((group) => group.cands),
+  ]
+    .filter((cand) => open.has(cand.id) && hasMarks(cand))
+    .map((cand) => {
+      const work = workOf(cand)
+      return {
+        key: cand.id,
+        base: cand.word.text,
+        text: marksMeaning(work ? [work] : [], labelsOf(cand), tagNames).join(
+          ' ・ '
+        ),
+      }
+    })
 
   return (
     <div class="detail-panel">
@@ -288,42 +218,42 @@ function NumDetailPanel(props: Props) {
         {/* 番号の下に代表の確定状態。編集画面の代表欄と同じ文言・色 */}
         <div class="detail-idcol">
           <span class="detail-id">{headingOf(d.num, props.readAs)}</span>
-          {rep ? (
-            <span class={'detail-rep ' + rep.status}>
-              {REP_STATUS_LABEL[rep.status]}
-            </span>
-          ) : null}
+          <span class={'detail-rep ' + status}>{REP_STATUS_LABEL[status]}</span>
         </div>
 
         <div class="word-list">
-          {rows.map((row) => (
+          {rows.map(({ cand, rk, dim }) => (
             <WordLine
-              key={row.slot}
-              kind={kindOf(row.slot)}
-              dim={row.dim}
-              open={open.has(row.slot)}
-              onClick={() => toggle(row.slot)}
-              image={<RowImage num={d.num} row={row} />}
+              key={cand.id}
+              kind={kindOf(cand)}
+              dim={dim}
+              open={open.has(cand.id)}
+              onClick={() => toggle(cand.id)}
+              image={<RowImage num={d.num} cand={cand} />}
               // ヨミはフリガナの位置。普段は見せずに場所だけ取っておき、タップで出す
               word={
                 <span class="yomi-host">
-                  <TaggedWord word={row.word} showNames />
-                  <Yomi class="yomi" kana={row.kana ?? ''} />
+                  <StructuredWord
+                    text={cand.word.text}
+                    work={workOf(cand)}
+                    labels={labelsOf(cand)}
+                  />
+                  <Yomi class="yomi" kana={cand.kana} />
                 </span>
               }
             >
-              {repRankOf(rep, row.word) ? (
+              {cand.repRank === 1 || cand.repRank === 2 ? (
                 <span
-                  class={'wl-rep ' + (rep?.status ?? '')}
-                  title={`代表${repRankOf(rep, row.word) === 1 ? '①' : '②'}`}
+                  class={'wl-rep ' + status}
+                  title={`代表${cand.repRank === 1 ? '①' : '②'}`}
                 >
-                  {repRankOf(rep, row.word) === 1 ? '①' : '②'}
+                  {cand.repRank === 1 ? '①' : '②'}
                 </span>
               ) : null}
               {/* 出すのは rankey だけ。スコアのチップを行に置くと横スクロールが出ていた */}
-              {row.rk ? (
+              {rk ? (
                 <span class="wl-meta">
-                  <Rankey value={row.rk} />
+                  <Rankey value={rk} />
                 </span>
               ) : null}
             </WordLine>
@@ -333,22 +263,22 @@ function NumDetailPanel(props: Props) {
 
       {extras.length > 0 ? (
         <div class="detail-extras">
-          {extras.map(([label, items]) => (
-            <div key={label} class={'detail-chip ' + KIND_OF_LABEL[label]}>
-              <span class="dc-label">{label}</span>
-              {items.map((item) => {
-                const key = `x:${label}:${item.name}`
-                const word = toWord(item)
-                return (
-                  <span
-                    key={item.name}
-                    class={'dc-val' + (hasMarks(word) ? ' tappable' : '')}
-                    onClick={hasMarks(word) ? () => toggle(key) : undefined}
-                  >
-                    <TaggedWord word={word} showNames />
-                  </span>
-                )
-              })}
+          {extras.map((group) => (
+            <div key={group.label} class={'detail-chip ' + group.kind}>
+              <span class="dc-label">{group.label}</span>
+              {group.cands.map((cand) => (
+                <span
+                  key={cand.id}
+                  class={'dc-val' + (hasMarks(cand) ? ' tappable' : '')}
+                  onClick={hasMarks(cand) ? () => toggle(cand.id) : undefined}
+                >
+                  <StructuredWord
+                    text={cand.word.text}
+                    work={workOf(cand)}
+                    labels={labelsOf(cand)}
+                  />
+                </span>
+              ))}
             </div>
           ))}
         </div>
@@ -357,7 +287,7 @@ function NumDetailPanel(props: Props) {
       {meanings.length > 0 ? (
         <ul class="detail-meanings">
           {meanings.map((m) => (
-            <li key={m.base}>
+            <li key={m.key}>
               <span class="dm-word">{m.base}</span> {m.text}
             </li>
           ))}

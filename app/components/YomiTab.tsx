@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'preact/hooks'
-import type { NumberEntry, RulesData, YomiUse } from '../data/schema'
+import type { NumberEntry, RulesData } from '../data/schema'
 import KeypadQuiz from './KeypadQuiz'
 import ChoiceQuiz, { type QuizSummary } from './ChoiceQuiz'
 import ReviewPanel from './ReviewPanel'
@@ -11,6 +11,7 @@ import { useQuizRecords } from '../lib/useQuizRecords'
 import { makeRng } from '../lib/kukuQuiz'
 import {
   buildYomiItems,
+  yomiUseOf,
   buildYomiQuestions,
   buildYomiWordQuestions,
   yomiWordPool,
@@ -28,7 +29,6 @@ import { layoutYomi, vowelSpelling, VOWEL_LABELS } from '../lib/yomiLayout'
 type Props = {
   numbers: NumberEntry[]
   rules?: RulesData
-  yomiUse?: YomiUse
 }
 
 /** 出題の向き。digit = 読み→数字 (テンキー) / word = 番号→語 (4択) */
@@ -50,7 +50,7 @@ type Run =
   | { kind: 'digit'; id: number; qs: ReturnType<typeof buildYomiQuestions> }
   | { kind: 'word'; id: number; qs: ReturnType<typeof buildYomiWordQuestions> }
 
-function YomiTab({ numbers, rules, yomiUse }: Props) {
+function YomiTab({ numbers, rules }: Props) {
   const [scope, setScope] = useState<YomiScope>('all')
   const [count, setCount] = useState<number>(0)
   const [opened, setOpened] = useState<string | null>(null)
@@ -60,6 +60,7 @@ function YomiTab({ numbers, rules, yomiUse }: Props) {
   const digitRecords = useQuizRecords(RECORD_KEY.digit)
   const wordRecords = useQuizRecords(RECORD_KEY.word)
 
+  const yomiUse = useMemo(() => yomiUseOf(numbers), [numbers])
   const items = useMemo(() => buildYomiItems(rules, yomiUse), [rules, yomiUse])
   const scoped = useMemo(() => filterScope(items, scope), [items, scope])
   // 範囲内の読みを使う語。空なら 4択は成立しない (選択肢が作れない)。

@@ -112,19 +112,26 @@ export function createPegQueue(deps: PegQueueDeps) {
   const persist = () =>
     deps.storage?.save(JSON.stringify(store.getState().entries))
 
-  // 見え方の計算は同じ状態なら 1 回だけ (画面の selector が何度も呼ぶ)
-  let cachedState: PegQueueState | null = null
+  // タグの名前 (code → 読む形)。配信データのタグ名が届いてから差し替える (setWorkOf)
+  let workOf = deps.workOf
+  // 見え方の計算は bases と entries が同じなら 1 回だけ (画面の selector が何度も呼ぶ)。
+  // 保存の印 (marks) だけ変わったときに全部の見え方を作り直さないよう、state 全体では比べない
+  let cachedBases: PegQueueState['bases'] | null = null
+  let cachedEntries: Entry[] | null = null
   let cachedViews: Record<string, PegView> = {}
   const viewsOf = (state: PegQueueState) => {
-    if (state !== cachedState) {
-      cachedState = state
+    if (state.bases !== cachedBases || state.entries !== cachedEntries) {
+      cachedBases = state.bases
+      cachedEntries = state.entries
       cachedViews = state.entries.reduce(
-        (views, e) => applyOp(views, e.op, deps.workOf),
+        (views, e) => applyOp(views, e.op, workOf),
         state.bases
       )
     }
     return cachedViews
   }
+  // 見え方ごとに、サーバから最後に読んだ時刻。配信データで上書きするときに、それより新しい読みを残す
+  const loadedAt = new Map<string, number>()
 
   const setMark = (key: string, mark: SaveMark | null) =>
     store.setState((s) => {
@@ -142,6 +149,7 @@ export function createPegQueue(deps: PegQueueDeps) {
 
   async function load(pegId: string, category: PegCategory) {
     const view = await deps.read(pegId, category)
+    loadedAt.set(`${pegId}|${category}`, Date.now())
     store.setState((s) => ({
       bases: { ...s.bases, [`${pegId}|${category}`]: view },
     }))
@@ -166,6 +174,8 @@ export function createPegQueue(deps: PegQueueDeps) {
       chunks.map((ids) => readMany(ids, category))
     )
     const found = Object.assign({}, ...parts) as Record<string, PegView>
+    const now = Date.now()
+    for (const id of Object.keys(found)) loadedAt.set(`${id}|${category}`, now)
     store.setState((s) => ({
       bases: {
         ...s.bases,
@@ -273,6 +283,30 @@ export function createPegQueue(deps: PegQueueDeps) {
   }
 
   /** 通信が戻った: 待たずに送り直す */
+  /**
+   * 配信データ (/api/app/data の db) から作った見え方をまとめて置く。
+   * 取りに行った時刻 (startedAt) より後に 1 件ずつ読み直した見え方は、そちらが新しいので残す
+   */
+  function seed(views: Record<string, PegView>, startedAt: number) {
+    store.setState((s) => ({
+      bases: {
+        ...s.bases,
+        ...Object.fromEntries(
+          Object.entries(views).filter(
+            ([key]) => (loadedAt.get(key) ?? 0) <= startedAt
+          )
+        ),
+      },
+    }))
+  }
+
+  /** タグの code → 読む形を差し替える (見え方は次に作るときから効く) */
+  function setWorkOf(next: (code: string) => PegWork) {
+    workOf = next
+    // 見え方を作り直させる (bases を新しくすると viewsOf が計算し直し、画面も描き直す)
+    store.setState((s) => ({ bases: { ...s.bases } }))
+  }
+
   function resume() {
     if (retryTimer) clearTimeout(retryTimer)
     retryTimer = null
@@ -286,6 +320,8 @@ export function createPegQueue(deps: PegQueueDeps) {
     store,
     load,
     loadMany,
+    seed,
+    setWorkOf,
     enqueue,
     resume,
     viewsOf,
@@ -339,6 +375,12 @@ function defaultDeps(): PegQueueDeps {
 export function usePegView(key: string): PegView | undefined {
   const queue = pegQueue()
   return useStoreSelector(queue.store, (s) => queue.viewsOf(s)[key])
+}
+
+/** すべての見え方 (key → PegView)。保存待ちの操作を当てたもの */
+export function usePegAllViews(): Record<string, PegView> {
+  const queue = pegQueue()
+  return useStoreSelector(queue.store, (s) => queue.viewsOf(s))
 }
 
 /** いくつもの見え方 (並びは keys のまま)。どれかが変わったときだけ描き直す */

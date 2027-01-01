@@ -49,27 +49,6 @@ export function normalizeTag(input: string): string {
     .replace(/[\s#,]/g, '')
 }
 
-/** 末尾のラベル群 ( -a -x) の手前の位置。タグはラベルより前に置く */
-function labelTailStart(word: string): number {
-  const match = word.match(/(\s+-[a-z])+\s*$/)
-  return match ? word.length - match[0].length : word.trimEnd().length
-}
-
-export function addTag(word: string, input: string): string {
-  const tag = normalizeTag(input)
-  if (!tag || parseWord(word).tags.includes(tag)) return word
-  const at = labelTailStart(word)
-  return word.slice(0, at) + `#${tag}` + word.slice(at)
-}
-
-export function removeTag(word: string, tag: string): string {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return word
-    .replace(new RegExp(`#${escaped}(?=[\\s#,]|$)`, 'g'), '')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-}
-
 /**
  * ラベルの一覧。表は src/db4/marks.js (DB と共通、D-0177)。
  * retired: 新しくは付けないラベル (旧データの表示と取り外しだけ)。-n は評価 -1、-s は廃止、-m / -p / -a はよみから計算

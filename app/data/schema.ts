@@ -1,103 +1,18 @@
 import { z } from 'zod'
+import { DeliveredSchema } from '../lib/delivered'
 
-const GoroSlotSchema = z.object({ k: z.string(), d: z.string() }).nullable()
+import type { NumberView } from '../lib/numberView'
 
-const CandidateSlotSchema = {
-  word: z.string().optional(),
-  kana: z.string().optional(),
-  image: z.string().optional(),
-  /** タグ違いで分けた語の画像 (出典タグ → URL)。D-0039 */
-  tagImages: z.record(z.string(), z.string()).optional(),
-}
+/**
+ * 番号 1 件 (3 桁) と日付 1 件 (月 + 日 2 桁)。DB の割り当てを構造化した形のまま持つ (D-0367)。
+ * 形は番号の見え方 (NumberView) そのもの。配信データの db から端末で作る (app/lib/delivered.ts)
+ */
+export type NumberEntry = NumberView
 
-type CandidateRank = 1 | 2 | 3
-type CandidateSlotShape<Prefix extends 'wh' | 'wm'> = {
-  [Key in `${Prefix}${CandidateRank}`]: typeof CandidateSlotSchema.word
-} & {
-  [Key in `${Prefix}${CandidateRank}k`]: typeof CandidateSlotSchema.kana
-} & {
-  [Key in `${Prefix}${CandidateRank}Img`]: typeof CandidateSlotSchema.image
-} & {
-  [Key in `${Prefix}${CandidateRank}TagImg`]: typeof CandidateSlotSchema.tagImages
-}
+/** 日付 1 件。形は番号と同じ (num が日付キー) */
+export type DateEntry = NumberView
 
-function buildCandidateSlotShape<Prefix extends 'wh' | 'wm'>(
-  prefix: Prefix
-): CandidateSlotShape<Prefix> {
-  return {
-    [`${prefix}1`]: CandidateSlotSchema.word,
-    [`${prefix}1k`]: CandidateSlotSchema.kana,
-    [`${prefix}1Img`]: CandidateSlotSchema.image,
-    [`${prefix}1TagImg`]: CandidateSlotSchema.tagImages,
-    [`${prefix}2`]: CandidateSlotSchema.word,
-    [`${prefix}2k`]: CandidateSlotSchema.kana,
-    [`${prefix}2Img`]: CandidateSlotSchema.image,
-    [`${prefix}2TagImg`]: CandidateSlotSchema.tagImages,
-    [`${prefix}3`]: CandidateSlotSchema.word,
-    [`${prefix}3k`]: CandidateSlotSchema.kana,
-    [`${prefix}3Img`]: CandidateSlotSchema.image,
-    [`${prefix}3TagImg`]: CandidateSlotSchema.tagImages,
-  } as CandidateSlotShape<Prefix>
-}
-
-export const GoroAllocSchema = z.object({
-  t1: GoroSlotSchema,
-  t2: GoroSlotSchema,
-  t3: GoroSlotSchema.optional(),
-  t4: GoroSlotSchema.optional(),
-  h1: GoroSlotSchema,
-  h2: GoroSlotSchema,
-  h3: GoroSlotSchema.optional(),
-  h4: GoroSlotSchema.optional(),
-})
-
-export type GoroAlloc = z.infer<typeof GoroAllocSchema>
-
-export const NumberEntrySchema = z.object({
-  num: z.string().regex(/^\d{3}$/),
-  w1: z.string().default(''),
-  w1k: z.string().default(''),
-  w2: z.string().default(''),
-  w2k: z.string().default(''),
-  hito: z.string().default(''),
-  mono: z.string().default(''),
-  gainen: z.string().default(''),
-  catScore: z.number().nullable().default(null),
-  w1Score: z.number().nullable().default(null),
-  w1Pattern: z.string().optional(),
-  w1Error: z.union([z.boolean(), z.string()]).optional(),
-  w2Score: z.number().nullable().default(null),
-  w2Error: z.union([z.boolean(), z.string()]).optional(),
-  w1Img: z.string().optional(),
-  w2Img: z.string().optional(),
-  w1_2: z.string().optional(),
-  w2_2: z.string().optional(),
-  w1_2Img: z.string().optional(),
-  w2_2Img: z.string().optional(),
-  ...buildCandidateSlotShape('wh'),
-  ...buildCandidateSlotShape('wm'),
-  ga: GoroAllocSchema.optional(),
-})
-
-export type NumberEntry = z.infer<typeof NumberEntrySchema>
-
-export const CardEntrySchema = z.object({
-  suit: z.enum(['S', 'H', 'C', 'D']),
-  rank: z.string().min(1),
-  person: z.string().default(''),
-  actionP: z.string().default(''),
-  personScore: z.number().nullable().default(null),
-  object: z.string().default(''),
-  actionO: z.string().default(''),
-  objectScore: z.number().nullable().default(null),
-  action: z.string().default(''),
-  actionScore: z.number().nullable().default(null),
-  personImg: z.string().optional(),
-  actionImg: z.string().optional(),
-  objectImg: z.string().optional(),
-})
-
-export type CardEntry = z.infer<typeof CardEntrySchema>
+export type { CardEntry } from '../lib/cardView'
 
 export const TierBucketSchema = z.object({
   core: z.array(z.string()).default([]),
@@ -114,30 +29,10 @@ export const RulesDataSchema = z.object({
 
 export type RulesData = z.infer<typeof RulesDataSchema>
 
-/** かな2文字の読み → 割当先 (build:data で集計)。
- *  2文字読みの割当先。slot = 本命語(w1) / 対抗語(w2) のどちらが根拠か */
-export const YomiUseHitSchema = z.object({
-  num: z.string(),
-  slot: z.enum(['w1', 'w2']),
-})
-
-export const YomiUseSchema = z.record(z.string(), z.array(YomiUseHitSchema))
-
-export type YomiUseHit = z.infer<typeof YomiUseHitSchema>
-
-export type YomiUse = z.infer<typeof YomiUseSchema>
-
-/** 日付 (10〜12月) の 4 桁エントリ。1〜9月は numbers の 3 桁をそのまま使う */
-export const DateEntrySchema = NumberEntrySchema.extend({
-  num: z.string().regex(/^\d{4}$/),
-})
-
 export const AppDataSchema = z.object({
-  numbers: z.array(NumberEntrySchema),
-  dates: z.array(DateEntrySchema).default([]),
-  cards: z.array(CardEntrySchema),
+  /** DB の語と割り当て。番号・日付はここから作る (app/lib/delivered.ts) */
+  db: DeliveredSchema,
   rules: RulesDataSchema.optional(),
-  yomiUse: YomiUseSchema.optional(),
   /** タグの表示名 (res → アトリエ)。short_title、無ければ title (src/data/tags*.json = シートの tags タブ) */
   tagNames: z.record(z.string(), z.string()).optional(),
   /** タグの正式名 (シートの tags タブの title)。グループ画面のタグのカードで使う */

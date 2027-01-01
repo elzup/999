@@ -1,124 +1,79 @@
-// カードの語の読み書き。サーバーの汎用の口 (GET /db/pegs/:pegId, POST /db/ops) だけを使う
-import type { CardEntry } from '../data/schema'
-import {
-  detailOps,
-  placeOps,
-  toEntry,
-  type CardDraft,
-  type PegItem,
-} from './cardWords'
+// カードの語の読み書き。番号と同じ汎用の口 (GET /db/pegs/:pegId, POST /db/ops) を使い、
+// 読み直した見え方は保存キュー (pegQueue) に置く。一覧・テスト・番号の画面はそこから描き直す
+// (サーバーは /db/ops と同じトランザクションで配信データも直すので、端末に上書きを残さない)
+import type { CardEntry } from './cardView'
+import { cardPegId } from './cardView'
+import { detailOps, placeOps, type CardDraft, type PegItem } from './cardWords'
+import { postOp } from './pegApi'
+import type { DbOp, PegCategory } from './pegOps'
+import { pegQueue } from './pegQueue'
 
-/** App が受け取って配信データのカードを差し替える */
-export const CARD_SAVED_EVENT = 'card:saved'
+export { cardPegId }
 
-// この端末で編集したカードの欄。配信データには /db/ops の書き込みが入らないので、
-// データを受け取るたびに重ねる (null は中身をまだ読めていない)
-const EDITED_KEY = 'editedCards999'
-
-type Edited = Record<string, CardEntry | null>
-
-function loadEdited(): Edited {
-  try {
-    const saved = JSON.parse(localStorage.getItem(EDITED_KEY) ?? '{}')
-    // 前の版は ID の配列だけを持つ
-    return Array.isArray(saved)
-      ? Object.fromEntries(saved.map((id: string) => [id, null]))
-      : saved
-  } catch {
-    return {}
-  }
-}
-
-const remember = (pegId: string, entry: CardEntry | null) =>
-  localStorage.setItem(
-    EDITED_KEY,
-    JSON.stringify({ ...loadEdited(), [pegId]: entry })
-  )
-
-async function request(path: string, token: string, body?: unknown) {
-  const res = await fetch(`/api/db/${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  })
-  const data = await res.json().catch(() => null)
-  if (!res.ok || !data?.ok) {
-    throw new Error(data?.error ?? `通信に失敗しました (${res.status})`)
-  }
-  return data
-}
-
+/** 読み直して保存キューに置き、割り当ての並びを返す */
 export async function fetchPeg(
   pegId: string,
-  category: 'card' | 'number',
-  token: string
+  category: PegCategory
 ): Promise<PegItem[]> {
-  const path = `pegs/${encodeURIComponent(pegId)}?category=${category}`
-  return (await request(path, token)).view.items
+  return (await pegQueue().load(pegId, category)).items
 }
 
-export const cardPegId = (c: Pick<CardEntry, 'suit' | 'rank'>) =>
-  `card:${c.suit}${c.rank}`
-
-export function overlayEdited(cards: CardEntry[]): CardEntry[] {
-  const edited = loadEdited()
-  return cards.map((c) => ({ ...c, ...edited[cardPegId(c)] }))
-}
-
-function publish(c: CardEntry, items: PegItem[]) {
-  const entry = toEntry(c, items)
-  remember(cardPegId(c), entry)
-  window.dispatchEvent(
-    new CustomEvent<CardEntry>(CARD_SAVED_EVENT, { detail: entry })
+/**
+ * word を書き換える操作を送ったあと、その word を出しているほかの peg (番号・日付) も読み直す。
+ * word は番号と共有するので、番号の画面に古い表記・タグが残らないように
+ */
+async function reloadWordPegs(ops: DbOp[], skip: string) {
+  const wordIds = new Set(
+    ops.flatMap((op) => (op.op === 'word' ? [op.wordId] : []))
   )
+  if (wordIds.size === 0) return
+  const queue = pegQueue()
+  const views = queue.viewsOf(queue.store.getState())
+  const byCategory = new Map<PegCategory, string[]>()
+  for (const [key, view] of Object.entries(views)) {
+    const [pegId, category] = key.split('|') as [string, PegCategory]
+    if (pegId === skip) continue
+    if (!view.items.some((item) => wordIds.has(item.word.id))) continue
+    byCategory.set(category, [...(byCategory.get(category) ?? []), pegId])
+  }
+  await Promise.all(
+    [...byCategory].map(([category, ids]) => queue.loadMany(ids, category))
+  )
+}
+
+async function sendAll(ops: DbOp[], token: string) {
+  for (const op of ops) await postOp(op, token)
 }
 
 /** 操作を順に送り、読み直した中身を返す。途中で失敗したら例外 (そこまでは保存されている) */
 export async function saveCard(
-  c: CardEntry,
+  c: Pick<CardEntry, 'suit' | 'rank'>,
   token: string,
   items: PegItem[],
   draft: CardDraft
 ): Promise<PegItem[]> {
   const pegId = cardPegId(c)
-  // 途中で失敗しても次に読み直せるように、先に印を残す
-  if (!(pegId in loadEdited())) remember(pegId, null)
-  for (const op of placeOps(pegId, items, draft.rows))
-    await request('ops', token, op)
-  let next = await fetchPeg(pegId, 'card', token)
-  const rest = detailOps(pegId, next, draft)
-  for (const op of rest) await request('ops', token, op)
-  if (rest.length) next = await fetchPeg(pegId, 'card', token)
-  publish(c, next)
-  return next
+  await sendAll(placeOps(pegId, items, draft.rows), token)
+  const placed = await fetchPeg(pegId, 'card')
+  const rest = detailOps(pegId, placed, draft)
+  await sendAll(rest, token)
+  return rest.length ? fetchPeg(pegId, 'card') : placed
 }
 
 /**
- * 下書きに入れずその場で送る操作 (word の側・タグ・印)。word は番号と共有するので、番号の側も変わる。
+ * 下書きに入れずその場で送る操作 (word の側・タグ・印)。word は番号と共有するので、番号の側も読み直す。
  * 順に送って読み直した中身を返す
  */
 export async function sendCardOps(
-  c: CardEntry,
+  c: Pick<CardEntry, 'suit' | 'rank'>,
   token: string,
-  ops: object[]
+  ops: DbOp[]
 ): Promise<PegItem[]> {
   const pegId = cardPegId(c)
-  if (!(pegId in loadEdited())) remember(pegId, null)
-  for (const op of ops) await request('ops', token, op)
-  const next = await fetchPeg(pegId, 'card', token)
-  publish(c, next)
+  await sendAll(ops, token)
+  const [next] = await Promise.all([
+    fetchPeg(pegId, 'card'),
+    reloadWordPegs(ops, pegId),
+  ])
   return next
-}
-
-/** この端末で編集したカードだけ読み直して画面に重ねる */
-export async function refreshEditedCards(cards: CardEntry[], token: string) {
-  const edited = loadEdited()
-  await Promise.all(
-    cards
-      .filter((c) => cardPegId(c) in edited)
-      .map(async (c) => publish(c, await fetchPeg(cardPegId(c), 'card', token)))
-  )
 }

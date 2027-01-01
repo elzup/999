@@ -10,8 +10,7 @@ import { YearResultGroups } from './D3Tab'
 import ReviewPanel, { type ReviewItem } from './ReviewPanel'
 import type { TestFeatureAction } from './TestFeatureList'
 import { useNumberContext } from '../lib/numberContext'
-import { useRepSlots } from '../lib/useRepSlots'
-import { candidateAt, resolveSlot } from '../lib/choice'
+import { leadOf } from '../lib/choice'
 import CodeCheckScreen, {
   type CodeCheckAnswer,
   type CodeCheckItem,
@@ -63,14 +62,12 @@ export function useD3CheckTest(): {
 
   // 結果の行に 2桁 XY (番号 0XY) の語を添える。語は年マップと同じ代表①
   const numbers = useNumberContext()?.numbers ?? NO_NUMBERS
-  const { slots: repSlots } = useRepSlots(0, numbers)
   const wordOf = useCallback(
     (xy: string) => {
       const entry = numbers.find((n) => n.num === '0' + xy)
-      if (!entry) return undefined
-      return candidateAt(entry, resolveSlot(entry, repSlots))?.word
+      return entry ? leadOf(entry)?.word.text : undefined
     },
-    [numbers, repSlots]
+    [numbers]
   )
 
   const onEnd = useCallback(

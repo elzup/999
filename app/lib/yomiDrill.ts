@@ -1,18 +1,31 @@
 import { encode } from '../../src/encoder.js'
-import type {
-  NumberEntry,
-  RulesData,
-  YomiUse,
-  YomiUseHit,
-} from '../data/schema'
+import { buildYomiUse, type YomiUseHit } from '../../src/yomi.js'
+import type { NumberEntry, RulesData } from '../data/schema'
 import type { KeypadQuestion } from '../components/KeypadQuiz'
 import type { ChoiceQuestion } from '../components/ChoiceQuiz'
 import { buildAssocQuiz, type AssocItem } from './assocQuiz'
-import { candidateAt } from './choice'
+import { candidateById, objectsOf, personsOf } from './choice'
 
 export type YomiKind = 'youon' | 'long'
 
-/** かな2文字の読み1件。uses = 割当先 (番号 × スロット)、nums = その番号 (重複なし) */
+/** かな2文字の読み → それを使っている割り当て */
+export type YomiUse = Record<string, YomiUseHit[]>
+
+/**
+ * 番号の本命 (人の先頭) と対抗 (物の先頭) のよみに出てくる 2 文字読みを集める。
+ * それ以外の候補は編集途中のことが多いので数えない
+ */
+export function yomiUseOf(numbers: readonly NumberEntry[]): YomiUse {
+  return buildYomiUse(
+    numbers.flatMap((entry) =>
+      [personsOf(entry)[0], objectsOf(entry)[0]].flatMap((cand) =>
+        cand ? [{ num: entry.num, id: cand.id, kana: cand.kana }] : []
+      )
+    )
+  )
+}
+
+/** かな2文字の読み1件。uses = 割当先 (番号 × 割り当て)、nums = その番号 (重複なし) */
 export type YomiItem = {
   kana: string
   digits: string
@@ -123,39 +136,27 @@ export function buildYomiQuestions(
 }
 
 /**
- * 語からタグ (#akn) と末尾ラベル (-j) を落とす。4択の選択肢に編集用の記号が
- * 混ざると、語そのものより記号で見分けられてしまう。
- */
-const quizWord = (word: string) =>
-  word
-    .split('#')[0]
-    .replace(/\s+-\w+$/, '')
-    .trim()
-
-/**
  * 範囲内の読みを使う番号を (num, word) に落とす。
- * word は yomiUse が記録している根拠スロットの語。番号だけで先頭候補を採ると、
+ * word は yomiUse が記録している割り当ての語 (表記だけ。タグ・印は出さない)。番号だけで先頭候補を採ると、
  * 773 (本命 ななみん / 対抗 にゅさ=入札) のように読みを含まない語が出てしまう。
- * 同じ番号が複数スロットで当たる場合は最初の 1 つだけ出題する。
+ * 同じ番号で複数の割り当てが当たる場合は最初の 1 つだけ出題する。
  */
 export function yomiWordPool(
   entries: readonly NumberEntry[],
   items: readonly YomiItem[]
 ): AssocItem[] {
-  const slotsByNum = new Map<string, YomiUseHit['slot'][]>()
+  const idsByNum = new Map<string, string[]>()
   for (const item of items) {
     for (const use of item.uses) {
-      slotsByNum.set(use.num, [...(slotsByNum.get(use.num) ?? []), use.slot])
+      idsByNum.set(use.num, [...(idsByNum.get(use.num) ?? []), use.id])
     }
   }
   return entries.flatMap((entry) => {
-    const slots = slotsByNum.get(entry.num)
-    if (!slots) return []
-    for (const slot of slots) {
-      const word = quizWord(candidateAt(entry, slot)?.word ?? '')
-      if (word) return [{ num: entry.num, word }]
-    }
-    return []
+    const ids = idsByNum.get(entry.num) ?? []
+    const word = ids
+      .map((id) => candidateById(entry, id)?.word.text ?? '')
+      .find(Boolean)
+    return word ? [{ num: entry.num, word }] : []
   })
 }
 

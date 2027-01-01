@@ -13,7 +13,8 @@ export type NumberContextValue = {
   onToggleBm: (key: string) => void
   /** 編集をオーバーレイで開く。今のタブ (テストの結果ビュー) は閉じない */
   /** slot を渡すとその枠のカードに入力を当てて開く (画像のピッカーの «✎ 語» から) */
-  openEditor: (num: string, slot?: string, readAs?: ReadAs) => void
+  /** focus = 選んで開く行 (割り当ての ID。画像の画面からは枠の名前) */
+  openEditor: (num: string, focus?: string, readAs?: ReadAs) => void
   /** タグの表示名 (res → アトリエ)。シートの tags タブから配信データに載せる */
   tagNames?: Record<string, string>
   /** タグの正式名 (title)。略称でなく正式名で見せたい所 (グループ画面) 用 */

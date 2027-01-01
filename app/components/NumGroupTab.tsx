@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import type { NumberEntry, RulesData, YomiUse } from '../data/schema'
+import type { NumberEntry, RulesData } from '../data/schema'
 import NumberTab from './NumberTab'
 import NumMapTab from './NumMapTab'
 import AssocTestTab from './AssocTestTab'
@@ -11,19 +11,12 @@ type Props = {
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
   rules?: RulesData
-  yomiUse?: YomiUse
 }
 
 // グループ (d2) は Tab Bar の «タグ» に移した (QA-0116)
 type SubTab = 'all' | 'yomi' | 'map' | 'test'
 
-function NumGroupTab({
-  numbers,
-  bookmarks,
-  onToggleBm,
-  rules,
-  yomiUse,
-}: Props) {
+function NumGroupTab({ numbers, bookmarks, onToggleBm, rules }: Props) {
   return (
     <SubTabGroup<SubTab>
       storageKey="subtab.num"
@@ -42,9 +35,7 @@ function NumGroupTab({
         {
           id: 'yomi',
           label: '読み',
-          render: () => (
-            <YomiTab numbers={numbers} rules={rules} yomiUse={yomiUse} />
-          ),
+          render: () => <YomiTab numbers={numbers} rules={rules} />,
         },
         {
           id: 'map',

@@ -6,12 +6,11 @@
 import { h } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import { candidatesOf, type Candidate } from '../lib/choice'
+import { candidatesOf, labelsOf, workOf, type Candidate } from '../lib/choice'
 import { useNumberContext } from '../lib/numberContext'
 import {
   isAttrTag,
   MARK_TOGGLES,
-  parseWord,
   suggestTags,
   type TagSuggestion,
 } from '../lib/wordTags'
@@ -39,12 +38,12 @@ export type TagRow = TagSuggestion & {
 }
 
 /**
- * 語が属するグループのキー。出典タグと属性 (g / i) はそのまま、ラベルは «-j» のように
- * - を付けて出典タグと分ける (属性・ラベルもタグと同じく語の集まりとして一覧に並べる。D-0183)
+ * 語が属するグループのキー。タグ (works の code。属性 g / i も work) はそのまま、印は «-j» のように
+ * - を付けてタグと分ける (印もタグと同じく語の集まりとして一覧に並べる。D-0183)
  */
-const groupKeysOf = (word: string) => {
-  const { tags, labels } = parseWord(word)
-  return [...tags, ...labels.map((l) => '-' + l)]
+const groupKeysOf = (cand: Candidate) => {
+  const work = workOf(cand)
+  return [...(work ? [work] : []), ...labelsOf(cand).map((l) => '-' + l)]
 }
 
 /** 属性・ラベルのグループ。見つけやすいよう一覧の最後にまとめて並べる */
@@ -57,7 +56,7 @@ const isSourceKey = (key: string) => !key.startsWith('-') && !isAttrTag(key)
 
 /** その番号の、そのタグが付いた語 (複数あれば先頭) */
 const taggedCand = (d: NumberEntry, tag: string) =>
-  candidatesOf(d).find((cand) => groupKeysOf(cand.word).includes(tag))
+  candidatesOf(d).find((cand) => groupKeysOf(cand).includes(tag))
 
 /** そのタグの語を持つ番号 */
 function numbersWithTag(numbers: NumberEntry[], tag: string): NumberEntry[] {
@@ -74,11 +73,11 @@ export function tagStats(numbers: NumberEntry[]): Map<string, TagStat> {
   const stats = new Map<string, TagStat>()
   for (const d of numbers)
     for (const cand of candidatesOf(d))
-      for (const t of groupKeysOf(cand.word)) {
+      for (const t of groupKeysOf(cand)) {
         const prev = stats.get(t)
         stats.set(t, {
           count: (prev?.count ?? 0) + 1,
-          cand: prev?.cand ?? (cand.img ? cand : undefined),
+          cand: prev?.cand ?? (cand.imageUrl ? cand : undefined),
         })
       }
   return stats

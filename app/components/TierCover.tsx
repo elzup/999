@@ -149,7 +149,7 @@ function CoverSvg({
     }
     const d = pts.map((p, k) => `${k ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')
     return (
-      <g key={w.slot} class={'tc-path kind-' + w.kind}>
+      <g key={w.id} class={'tc-path kind-' + w.kind}>
         <path d={d} style={{ strokeWidth: s.stroke }} />
         {w.nodes.length === 1 && !w.rest ? (
           <circle cx={pts[0].x} cy={pts[0].y} r={s.stroke + 0.5} />

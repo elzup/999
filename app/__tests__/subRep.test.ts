@@ -1,51 +1,32 @@
 import { describe, it, expect } from 'vitest'
-import type { NumberEntry } from '../data/schema'
-import { restSlotsOf, withAllReps } from '../lib/subRep'
+import { restRepsOf, withAllReps } from '../lib/subRep'
 import type { RenderedCell } from '../lib/yearMap'
+import { item, viewOf } from './numberViewFixture'
 
-const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
-  num,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+const full = viewOf('116', [
+  item('いいろ', 'いいろ', { repRank: 1, imageUrl: 'h1' }),
+  item('いろ', 'いろ', { role: 'object', repRank: 2, imageUrl: 'm1' }),
+  item('いろは', 'いろは', { repRank: 3, imageUrl: 'h2', work: 'g' }),
+  item('いろり', 'いろり', { role: 'object', imageUrl: 'm2' }),
+])
 
-const full = entry('116', {
-  wh1: 'いいろ',
-  wh1k: 'いいろ',
-  wh1Img: 'h1',
-  wh2: 'いろは',
-  wh2k: 'いろは',
-  wh2Img: 'h2',
-  wm1: 'いろ',
-  wm1k: 'いろ',
-  wm1Img: 'm1',
-})
-
-describe('restSlotsOf (代表②以降、D-0314)', () => {
-  it('代表に付けた順に返す', () => {
-    expect(restSlotsOf(full, 'wh1', { '116': ['wm1', 'wh2'] })).toEqual([
-      'wm1',
-      'wh2',
+describe('restRepsOf (代表②以降、D-0314)', () => {
+  it('代表の順位の順に返す。代表でない語では埋めない', () => {
+    expect(restRepsOf(full, 'a_いいろ').map((c) => c.word.text)).toEqual([
+      'いろ',
+      'いろは',
     ])
   })
 
-  it('代表②が無ければ空 (代表でない語では埋めない)', () => {
-    expect(restSlotsOf(full, 'wh1', {})).toEqual([])
+  it('マスに出している候補は除く', () => {
+    expect(restRepsOf(full, 'a_いろ').map((c) => c.word.text)).toEqual([
+      'いろは',
+    ])
   })
 
-  it('① と同じ枠・今の候補に無い枠・重なりは除く', () => {
-    expect(
-      restSlotsOf(full, 'wh1', { '116': ['wh1', 'wm3', 'wm1', 'wm1'] })
-    ).toEqual(['wm1'])
+  it('代表②が無ければ空', () => {
+    const one = viewOf('116', [item('いいろ', 'いいろ', { repRank: 1 })])
+    expect(restRepsOf(one, 'a_いいろ')).toEqual([])
   })
 })
 
@@ -62,20 +43,17 @@ describe('withAllReps', () => {
         group: '3',
         order: null,
         tiles: [
-          { xy: '16', z: '3', num: '116', slot: 'wh1', img: 'h1' },
-          { xy: '99', z: '3', num: '199', slot: null },
+          { xy: '16', z: '3', num: '116', id: 'a_いいろ', img: 'h1' },
+          { xy: '99', z: '3', num: '199', id: null },
         ],
       },
     ] as RenderedCell[]
-    const byNum = new Map([['116', full]])
-    const [cell] = withAllReps(cells, byNum, { '116': ['wm1', 'wh2'] })
+    const [cell] = withAllReps(cells, new Map([['116', full]]))
     expect(cell.tiles[0].rest).toEqual([
-      { img: 'm1', word: 'いろ' },
-      { img: 'h2', word: 'いろは' },
+      { img: 'm1', word: 'いろ', concept: false },
+      { img: 'h2', word: 'いろは', concept: true },
     ])
-    // 辞書に無い番号・代表②の無い番号は割らない
+    // 辞書に無い番号は割らない
     expect(cell.tiles[1].rest).toBeUndefined()
-    const [plain] = withAllReps(cells, byNum, {})
-    expect(plain.tiles[0].rest).toBeUndefined()
   })
 })

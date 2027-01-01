@@ -4,12 +4,14 @@ import { useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import type { CardEntry } from '../data/schema'
 import { useNumberContext } from '../lib/numberContext'
+import { cardTopOf } from '../lib/cardView'
+import { isConcept, labelsOf, workOf, type Candidate } from '../lib/choice'
 import { wordImage } from '../lib/wordImage'
 import CardEditor from './CardEditor'
 import { CardFace } from './CardFace'
 import { IconEdit } from './Icons'
 import { BookmarkButton } from './Screen'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 import { WordLine, type Kind } from './WordLine'
 
 type Props = {
@@ -24,10 +26,10 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
   const [editing, setEditing] = useState(false)
   const token = useNumberContext()?.token
 
-  const rows: [Kind, string, string | undefined][] = [
-    ['kind-h', c.person, c.personImg],
-    ['kind-m', c.object, c.objectImg],
-    ['kind-a', c.action, c.actionImg],
+  const rows: [Kind, Candidate | null][] = [
+    ['kind-h', cardTopOf(c, 'person')],
+    ['kind-m', cardTopOf(c, 'object')],
+    ['kind-a', cardTopOf(c, 'action')],
   ]
 
   return (
@@ -39,23 +41,31 @@ function CardDetailPanel({ c, bookmarks, onToggleBm }: Props) {
           </span>
         </div>
         <div class="word-list">
-          {rows.map(([kind, word, img]) => (
+          {rows.map(([kind, cand]) => (
             <WordLine
               key={kind}
               kind={kind}
               image={
-                img ? (
+                cand?.imageUrl ? (
                   <img
                     class="wl-img"
                     loading="lazy"
-                    {...wordImage(img, 34, word)}
-                    alt={word}
+                    {...wordImage(cand.imageUrl, 34, isConcept(cand))}
+                    alt={cand.word.text}
                   />
                 ) : (
                   <span class="wl-img empty" />
                 )
               }
-              word={<TaggedWord word={word} showNames />}
+              word={
+                cand ? (
+                  <StructuredWord
+                    text={cand.word.text}
+                    work={workOf(cand)}
+                    labels={labelsOf(cand)}
+                  />
+                ) : null
+              }
             />
           ))}
         </div>

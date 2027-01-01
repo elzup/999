@@ -19,7 +19,7 @@ import {
   type SlotImage,
 } from '../lib/imagePicker'
 import { loadSubTab, saveSubTab } from '../data/storage'
-import { wordImage } from '../lib/wordImage'
+import { isConceptWord, wordImage } from '../lib/wordImage'
 import ImagePickerSheet from './ImagePickerSheet'
 import {
   DIGITS,
@@ -81,7 +81,7 @@ function ItemCard({
       <span class="cand-thumb">
         {image ? (
           <img
-            {...wordImage(image.url, THUMB_PX, item.word)}
+            {...wordImage(image.url, THUMB_PX, isConceptWord(item.word))}
             alt=""
             loading="lazy"
           />

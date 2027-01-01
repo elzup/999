@@ -24,17 +24,13 @@ export const productNum = (item: KukuItem) =>
 /** 下の句 = yomi から上の句 (左辺の読み prob) を除いた残り */
 export const bakedLower = (item: KukuItem) => item.yomi.slice(item.prob.length)
 
-/** 積の番号の百の位 (代表を読む単位)。描くたびに作り直さないよう呼び出し側で 1 回だけ作る */
-export const kukuHundreds = (items: readonly KukuItem[]): number[] =>
-  [...new Set(items.map((item) => Number(productNum(item)[0])))].sort(
-    (a, b) => a - b
-  )
-
 export type KukuRep = {
   num: string
   entry: NumberEntry | null
-  /** 代表の語 (タグ込み)。表示は nameOf で、絵の #g の枠は wordImage がタグで決める */
+  /** 代表の語の表記 */
   word: string
+  /** 概念 (タグ g) の語。絵に枠を付ける */
+  concept: boolean
   img?: string
   /** 今の代表から読んだ下の句。代表が無ければ焼き込みのまま */
   lower: string
@@ -46,16 +42,16 @@ export type KukuRep = {
 export function kukuRepOf(
   item: KukuItem,
   byNum: ReadonlyMap<string, NumberEntry>,
-  overrides: Readonly<Record<string, string>>,
   images?: ImageStoreState
 ): KukuRep {
-  const peg = pegFieldsOf(productNum(item), byNum, overrides, images)
+  const peg = pegFieldsOf(productNum(item), byNum, images)
   const baked = bakedLower(item)
   const live = peg.kana ? readPart(peg.kana) : ''
   return {
     num: peg.num,
     entry: peg.entry,
     word: peg.word ?? '',
+    concept: peg.concept ?? false,
     img: peg.img,
     lower: live || baked,
     baked,

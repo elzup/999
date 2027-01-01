@@ -17,7 +17,7 @@ export type WordImageProps = {
   'data-concept'?: true
 }
 
-/** 概念 (#g) の語か */
+/** 概念 (#g) の語か。語をまだ文字列で持つ画面 (カード・画像の画面) 用 */
 export const isConceptWord = (word: string | undefined) =>
   Boolean(word) && parseWord(word as string).tags.includes('g')
 
@@ -25,14 +25,14 @@ export const isConceptWord = (word: string | undefined) =>
  * <img> に渡す src / srcset / sizes。
  * @param url 配信データの画像 URL (原本)
  * @param displayPx CSS での表示幅 (px)
- * @param word その画像の語。#g (概念) なら枠を付ける印を足す
+ * @param isConcept その画像の語が概念 (タグ g) なら枠を付ける印を足す
  */
 export function wordImage(
   url: string,
   displayPx: number,
-  word?: string
+  isConcept = false
 ): WordImageProps {
-  const concept = isConceptWord(word) ? { 'data-concept': true as const } : {}
+  const concept = isConcept ? { 'data-concept': true as const } : {}
   const match = BUCKET_IMAGE.exec(url)
   // バケットの外の画像 (手で貼った URL など) は縮小版が無いのでそのまま
   if (!match) return { src: url, ...concept }

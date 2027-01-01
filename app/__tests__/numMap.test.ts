@@ -1,22 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { buildNumMap, hasHundredLayout, HUNDRED_LAYOUTS } from '../lib/numMap'
 import { buildYearMap } from '../lib/yearMap'
-import type { NumberEntry } from '../data/schema'
+import { item, viewOf } from './numberViewFixture'
 
-const num = (n: string, over: Partial<NumberEntry> = {}): NumberEntry => ({
-  num: n,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+const num = (n: string) => viewOf(n, [])
 
 const ALL_1XX = Array.from({ length: 100 }, (_, i) =>
   num(String(100 + i).padStart(3, '0'))
@@ -87,7 +74,10 @@ describe('buildNumMap', () => {
   })
 
   it('tile は下2桁を表示し、画像は採用候補から引く', () => {
-    const cells = buildNumMap([num('123', { w1: 'A', w1Img: 'imgA' })], 1)!
+    const cells = buildNumMap(
+      [viewOf('123', [item('A', 'あ', { imageUrl: 'imgA' })])],
+      1
+    )!
     const t = cells.flatMap((c) => c.tiles).find((x) => x.num === '123')!
     expect(t.xy).toBe('23')
     expect(t.img).toBe('imgA')

@@ -1,21 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { allDateDays, buildDateEntries, dateKey } from '../lib/dateKeys'
-import type { NumberEntry } from '../data/schema'
+import { leadOf } from '../lib/choice'
+import { item, viewOf } from './numberViewFixture'
 
-const entry = (num: string, w1 = ''): NumberEntry =>
-  ({
-    num,
-    w1,
-    w1k: '',
-    w2: '',
-    w2k: '',
-    hito: '',
-    mono: '',
-    gainen: '',
-    catScore: null,
-    w1Score: null,
-    w2Score: null,
-  }) as NumberEntry
+const entry = (num: string, word: string) => viewOf(num, [item(word, '')])
 
 describe('dateKey', () => {
   it('月はそのまま、日は2桁ゼロ埋め', () => {
@@ -50,10 +38,11 @@ describe('buildDateEntries', () => {
       [entry('1001', 'じゅう')]
     )
     expect(list).toHaveLength(365)
-    expect(list[0].entry.w1).toBe('いち')
-    expect(list.find((d) => d.key === '1001')?.entry.w1).toBe('じゅう')
+    const wordAt = (key: string) =>
+      leadOf(list.find((d) => d.key === key)!.entry)?.word.text
+    expect(wordAt('101')).toBe('いち')
+    expect(wordAt('1001')).toBe('じゅう')
     const empty = list.find((d) => d.key === '1231')!
-    expect(empty.entry.num).toBe('1231')
-    expect(empty.entry.w1).toBe('')
+    expect(empty.entry).toEqual({ num: '1231', repConfirmed: false, items: [] })
   })
 })

@@ -5,7 +5,14 @@ import type { CardEntry, NumberEntry } from '../data/schema'
 import { D3_LIST, PI_1000_DIGITS, YEAR_DATA } from '../data/constants'
 import { cardPao, cardValues } from '../data/cards'
 import { CardFace } from './CardFace'
-import { candidateAt } from '../lib/choice'
+import {
+  isConcept,
+  labelsOf,
+  objectsOf,
+  personsOf,
+  workOf,
+  type Candidate,
+} from '../lib/choice'
 import { ETYMOLOGY_DATA } from '../data/etymology'
 import { getFfRows, isValidFfRow } from '../lib/ffQuiz'
 import { danItems } from '../lib/kukuDan'
@@ -13,10 +20,9 @@ import { exprLeft, getKukuItems } from '../lib/kukuQuiz'
 import { bakedLower, kukuParts } from '../lib/kukuRep'
 import type { SlideDeck } from '../lib/slideDeck'
 import { spellOut, wordSpeech } from '../lib/slideSpeech'
-import { parseWord } from '../lib/wordTags'
 import { wordImage } from '../lib/wordImage'
 import { YM_LIST, ymCodeOf } from '../lib/ymCode'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 
 // 各グループのデータを SlideDeck (問題面 → 答え面) に写す。
 // 表示部品はここに閉じ、SlidePlayer には中身を意識させない。
@@ -40,71 +46,75 @@ const kukuAnswerFace = (yomi: string, expr: string) => (
   </div>
 )
 
-const hasWord = (d: NumberEntry) => Boolean(d.wh1 || d.w1 || d.wm1 || d.w2)
+/** 答え面に出す 2 語: 本命 (人の先頭) と対抗 (物の先頭) */
+const answerCands = (d: NumberEntry): (Candidate | undefined)[] => [
+  personsOf(d)[0],
+  objectsOf(d)[0],
+]
 
-function WordRow({
-  word,
-  kana,
-  img,
-  isSub,
-}: {
-  word: string
-  kana?: string
-  img?: string
-  isSub?: boolean
-}) {
+const hasWord = (d: NumberEntry) => answerCands(d).some(Boolean)
+
+function WordRow({ cand, isSub }: { cand: Candidate; isSub?: boolean }) {
   return (
     <div class={'slide-word-row' + (isSub ? ' sub' : '')}>
-      {img ? (
+      {cand.imageUrl ? (
         <img
           class="slide-word-img"
           loading="lazy"
-          {...wordImage(img, 72, word)}
-          alt={word}
+          {...wordImage(cand.imageUrl, 72, isConcept(cand))}
+          alt={cand.word.text}
         />
       ) : null}
       <div class="slide-word-text">
         <span class="slide-word-main">
-          <TaggedWord word={word} />
+          <StructuredWord
+            text={cand.word.text}
+            work={workOf(cand)}
+            labels={labelsOf(cand)}
+          />
         </span>
-        {kana ? <Yomi class="slide-word-kana" kana={kana} /> : null}
+        {cand.kana ? <Yomi class="slide-word-kana" kana={cand.kana} /> : null}
       </div>
     </div>
   )
 }
 
-const TAG_LABELS: [key: 'hito' | 'mono' | 'gainen', label: string][] = [
-  ['hito', '人'],
-  ['mono', '物'],
-  ['gainen', '念'],
+/** 答え面の下の 人 / 物 の欄 (語をタグ付きの見た目で «、» で並べる) */
+const TAG_GROUPS: [label: string, of: (d: NumberEntry) => Candidate[]][] = [
+  ['人', personsOf],
+  ['物', (d) => d.items.filter((item) => item.word.role !== 'person')],
 ]
 
-// 数字 1 件ぶんの答え面 (代表語 2 つ + 人/物/念)。数字デッキと π デッキで共有する。
+// 数字 1 件ぶんの答え面 (代表語 2 つ + 人/物)。数字デッキと π デッキで共有する。
 function NumberAnswer({ d }: { d: NumberEntry }) {
-  const first = candidateAt(d, 'wh1')
-  const second = candidateAt(d, 'wm1')
+  const [first, second] = answerCands(d)
   return (
     <>
       <div class="slide-words">
-        {first ? (
-          <WordRow word={first.word} kana={first.kana} img={first.img} />
-        ) : null}
-        {second ? (
-          <WordRow
-            word={second.word}
-            kana={second.kana}
-            img={second.img}
-            isSub
-          />
-        ) : null}
+        {first ? <WordRow cand={first} /> : null}
+        {second ? <WordRow cand={second} isSub /> : null}
       </div>
       <div class="slide-tags">
-        {TAG_LABELS.filter(([key]) => d[key]).map(([key, label]) => (
-          <div key={key} class="detail-chip">
-            <span class="dc-label">{label}</span>
-            <span class="dc-val">{d[key]}</span>
-          </div>
-        ))}
+        {TAG_GROUPS.map(([label, of]) => [label, of(d)] as const)
+          .filter(([, cands]) => cands.length > 0)
+          .map(([label, cands]) => (
+            <div key={label} class="detail-chip">
+              <span class="dc-label">{label}</span>
+              <span class="dc-val">
+                {cands.map((cand, i) => (
+                  <span key={cand.id}>
+                    {i > 0 ? '、' : null}
+                    <StructuredWord
+                      text={cand.word.text}
+                      work={workOf(cand)}
+                      labels={labelsOf(cand)}
+                      short
+                    />
+                  </span>
+                ))}
+              </span>
+            </div>
+          ))}
       </div>
     </>
   )
@@ -112,8 +122,8 @@ function NumberAnswer({ d }: { d: NumberEntry }) {
 
 // 数字 1 件ぶんの答え面の読み (代表語 2 つ)。
 function numberAnswerSpeech(d: NumberEntry): string {
-  return [candidateAt(d, 'wh1'), candidateAt(d, 'wm1')]
-    .flatMap((c) => (c ? [wordSpeech(c.word, c.kana)] : []))
+  return answerCands(d)
+    .flatMap((c) => (c ? [wordSpeech(c.word.text, c.kana)] : []))
     .filter(Boolean)
     .join('、')
 }
@@ -178,7 +188,7 @@ export function cardDeck(cards: CardEntry[]): SlideDeck {
         prompt: cardSpeech(card),
         answer: [...cardPao(card)]
           .sort((a, b) => b.score - a.score)
-          .map((item) => parseWord(item.word).base)
+          .map((item) => item.cand.word.text)
           .join('、'),
       },
     })),

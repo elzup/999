@@ -1,5 +1,4 @@
 import type { NumberEntry } from '../data/schema'
-import { SLOTS } from './choice'
 import { checkReading, type ReadingTables } from './reading'
 
 // 読みが怪しい (⚠) 語の一覧 (W-2, D-0307)。編集画面のカードの ⚠ と同じ判定 (checkReading) を
@@ -7,7 +6,10 @@ import { checkReading, type ReadingTables } from './reading'
 
 export type ReadingWarn = {
   num: string
-  slot: string
+  /** 割り当ての ID (編集を開いたときにこの行を選ぶ) */
+  id: string
+  /** 人1 / 物2 (その番号の人・物のうち何番目か) */
+  label: string
   word: string
   kana: string
   /** 日付の辞書の語 (編集を日付の見出しで開く) */
@@ -20,9 +22,20 @@ export type ReadingWarnGroup = {
   items: ReadingWarn[]
 }
 
-/** 枠の短い名前 (wh1 → 人1、wm2 → 物2) */
-export const slotLabelOf = (slot: string) =>
-  `${slot.startsWith('wm') ? '物' : '人'}${slot.slice(-1)}`
+/** 割り当ての短い名前 (人1 / 物2)。人以外 (物・行動) はまとめて物で数える */
+function labelsOf(entry: NumberEntry): Map<string, string> {
+  const sideOf = (item: NumberEntry['items'][number]) =>
+    item.word.role === 'person' ? '人' : '物'
+  return new Map(
+    entry.items.map((item, i) => {
+      const side = sideOf(item)
+      const order = entry.items
+        .slice(0, i + 1)
+        .filter((other) => sideOf(other) === side).length
+      return [item.id, `${side}${order}`]
+    })
+  )
+}
 
 /**
  * 番号と日付の辞書から ⚠ の語を集め、読みの番号の順にまとめる (読めないかなの組は最後)。
@@ -42,14 +55,20 @@ export function buildReadingWarns(
   ]
   const groups = new Map<string, ReadingWarn[]>()
   for (const { entry, isDate } of entries) {
-    for (const slot of SLOTS) {
-      const word = entry[slot]
-      const kana = entry[`${slot}k`]
-      if (!word || !kana) continue
-      const check = checkReading(tables, kana, entry.num)
+    const labels = labelsOf(entry)
+    for (const cand of entry.items) {
+      if (!cand.kana) continue
+      const check = checkReading(tables, cand.kana, entry.num)
       if (check.status !== 'mismatch' && check.status !== 'unreadable') continue
       const read = check.status === 'mismatch' ? check.suggest[0] : ''
-      const item = { num: entry.num, slot, word, kana, isDate }
+      const item: ReadingWarn = {
+        num: entry.num,
+        id: cand.id,
+        label: labels.get(cand.id) ?? '',
+        word: cand.word.text,
+        kana: cand.kana,
+        isDate,
+      }
       groups.set(read, [...(groups.get(read) ?? []), item])
     }
   }

@@ -14,8 +14,6 @@ import {
 import { type CardPrompt, formatCardId, pickCardPrompt } from '../data/cards'
 import { CardFace } from './CardFace'
 import CardTrainTest from './CardTrainTest'
-import { refreshEditedCards } from '../lib/cardApi'
-import { useNumberContext } from '../lib/numberContext'
 import { addAnswer, addRecall } from '../lib/cardStats'
 import { CardCell } from './Cells'
 import { useCardShow } from './CardShowSwitch'
@@ -129,12 +127,7 @@ function CardTab({
   const [records, setRecords] = useState<TestRecord[]>(loadCardRecords)
   const [stats, setStats] = useState<CardStats>(loadCardStats)
   const { imageCount, controls: showControls } = useCardShow()
-  const token = useNumberContext()?.token
 
-  // この端末で編集したカードは、語を読み直して重ねる
-  useEffect(() => {
-    if (token) refreshEditedCards(cards, token).catch(() => {})
-  }, [token])
   const [showRecords, setShowRecords] = useState(false)
   const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
   const [reviewMeta, setReviewMeta] = useState({ score: 0, total: 0, time: 0 })

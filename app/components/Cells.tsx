@@ -5,10 +5,17 @@ import { CardFace } from './CardFace'
 import { h } from 'preact'
 import type { CardEntry, CardStats, NumberEntry } from '../data/schema'
 import { averageMs, OUTLIER_MS, SLOW_MS } from '../lib/cardStats'
-import { candidatesOf, type Candidate } from '../lib/choice'
-import { nameOf } from '../lib/numberDetail'
+import {
+  candidatesOf,
+  isConcept,
+  objectsOf,
+  personsOf,
+  type Candidate,
+} from '../lib/choice'
+import { leadScoreOf } from '../lib/entryScore'
+import { cardTopOf } from '../lib/cardView'
 import { wordImage } from '../lib/wordImage'
-import { imageSlotOf, useImageOverride } from '../lib/imagePicker'
+import { useItemImage } from '../lib/imageStore'
 
 export function scoreColor(score: number | null): string | null {
   if (score === null || score === undefined) return null
@@ -23,8 +30,7 @@ type NumCellProps = {
 
 export function NumCell({ d, selected, onSelect }: NumCellProps) {
   const hasWord = candidatesOf(d).length > 0
-  const sc = d.w1Score != null ? d.w1Score : d.w2Score
-  const color = scoreColor(sc)
+  const color = scoreColor(leadScoreOf(d))
   const borderStyle = color && !selected ? { borderColor: color + '66' } : {}
 
   return (
@@ -53,13 +59,14 @@ type CardCellProps = {
   imageCount?: 1 | 2
 }
 
-/** カードの候補 (人 → 物 → 動作 の順で、語のあるもの)。文字の一覧・詳細と同じ並び */
-export function cardCandidates(c: CardEntry) {
-  return [
-    { word: c.person, img: c.personImg },
-    { word: c.object, img: c.objectImg },
-    { word: c.action, img: c.actionImg },
-  ].filter((cand) => cand.word)
+const CARD_ROLE_ORDER = ['person', 'object', 'action'] as const
+
+/** カードの候補 (人 → 物 → 動作 の順に、それぞれの先頭)。文字の一覧・詳細と同じ並び */
+export function cardCandidates(c: CardEntry): Candidate[] {
+  return CARD_ROLE_ORDER.flatMap((role) => {
+    const top = cardTopOf(c, role)
+    return top ? [top] : []
+  })
 }
 
 export function CardCell({
@@ -87,9 +94,9 @@ export function CardCell({
       <CardFace c={c} />
       <div class="card-info">
         {/* 札の横は 人・物・動作の語と、テストの成績 */}
-        {[c.person, c.object, c.action].map((word, i) => (
-          <span class="card-word" key={i}>
-            {nameOf(word)}
+        {CARD_ROLE_ORDER.map((role) => (
+          <span class="card-word" key={role}>
+            {cardTopOf(c, role)?.word.text ?? ''}
           </span>
         ))}
         {stat && (stat.attempts > 0 || avgSec !== null) ? (
@@ -115,27 +122,30 @@ export function CardCell({
 }
 
 /** 札の横の画像。地図のタイル (.ymap-tile) と同じ見た目で、2 つのときは縦に割って ① の下に ② */
-function CardImages({ cands }: { cands: { word: string; img?: string }[] }) {
+function CardImages({ cands }: { cands: Candidate[] }) {
   return (
     <span
       class={'ymap-tile card-img' + (cands.length > 1 ? ' split' : '')}
       style={cands.length > 1 ? { '--reps': cands.length } : undefined}
-      title={cands.map((cand) => nameOf(cand.word)).join(' / ')}
+      title={cands.map((cand) => cand.word.text).join(' / ')}
     >
       {cands.length === 0 ? <span class="ymap-tile-noimg" /> : null}
       {cands.map((cand, i) =>
-        cand.img ? (
+        cand.imageUrl ? (
           <img
-            key={i}
+            key={cand.id}
             class={'ymap-tile-img' + (i > 0 ? ' is-sub' : '')}
             loading="lazy"
-            {...wordImage(cand.img, CARD_IMG_PX, cand.word)}
+            {...wordImage(cand.imageUrl, CARD_IMG_PX, isConcept(cand))}
             alt=""
           />
         ) : (
           // 画像の無い候補は語の頭文字で場所を取る (段がずれないように)
-          <span key={i} class={'ymap-tile-noimg' + (i > 0 ? ' is-sub' : '')}>
-            {nameOf(cand.word).slice(0, 1)}
+          <span
+            key={cand.id}
+            class={'ymap-tile-noimg' + (i > 0 ? ' is-sub' : '')}
+          >
+            {cand.word.text.slice(0, 1)}
           </span>
         )
       )}
@@ -153,10 +163,9 @@ const MD_CARD_PX = 170
 
 /** 人 / 物 の先頭の候補を 1 つずつ (人 → 物 の順) */
 function leadCandidates(d: NumberEntry): Candidate[] {
-  const all = candidatesOf(d)
-  const hito = all.find((c) => c.slot.startsWith('wh'))
-  const mono = all.find((c) => c.slot.startsWith('wm'))
-  return [hito, mono].filter((c): c is Candidate => c !== undefined)
+  return [personsOf(d)[0], objectsOf(d)[0]].filter(
+    (c): c is Candidate => c !== undefined
+  )
 }
 
 /**
@@ -178,11 +187,8 @@ export function NumMdCard({
   selected: boolean
   onSelect: () => void
 }) {
-  // 画像はどの画面とも同じ順 (この端末で選んだ画像 → imageSlots → 配信データ) で引く (imageStore.ts)。
-  // タグ違いで分けた語は «枠#タグ» の画像 (枠の画像とは別物)
-  const slot = cand ? imageSlotOf(cand.slot, cand.variant) : ''
-  const override = useImageOverride(num, slot, cand?.word)
-  const img = override?.url ?? cand?.img
+  // 画像はどの画面とも同じ順 (この端末で選んだ画像 → imageSlots → word の画像) で引く (imageStore.ts)
+  const img = useItemImage(num, cand)
   if (!open) {
     return (
       <div
@@ -198,17 +204,17 @@ export function NumMdCard({
       {cand && img ? (
         <img
           class="md-card-img"
-          {...wordImage(img, MD_CARD_PX, cand.word)}
+          {...wordImage(img, MD_CARD_PX, isConcept(cand))}
           alt=""
           loading="lazy"
         />
       ) : (
         <span class="md-card-img is-empty">
-          {cand ? nameOf(cand.word).slice(0, 1) : ''}
+          {cand ? cand.word.text.slice(0, 1) : ''}
         </span>
       )}
       <span class="md-card-num">{num}</span>
-      <span class="md-card-word">{cand ? nameOf(cand.word) : '語なし'}</span>
+      <span class="md-card-word">{cand ? cand.word.text : '語なし'}</span>
     </div>
   )
 }
@@ -236,7 +242,10 @@ export function BmCardCard({
   selected,
   onSelect,
 }: Omit<CardCellProps, 'stat'>) {
-  const names = [c.person, c.object].filter(Boolean)
+  const names = (['person', 'object'] as const).flatMap((role) => {
+    const top = cardTopOf(c, role)
+    return top ? [top.word.text] : []
+  })
   return (
     <div class={'bm-card' + (selected ? ' selected' : '')} onClick={onSelect}>
       <CardFace c={c} />
@@ -273,10 +282,10 @@ export function TagMdCard({
       onClick={onSelect}
       data-tag={tag}
     >
-      {cand?.img ? (
+      {cand?.imageUrl ? (
         <img
           class="md-card-img"
-          {...wordImage(cand.img, MD_CARD_PX, cand.word)}
+          {...wordImage(cand.imageUrl, MD_CARD_PX, isConcept(cand))}
           alt=""
           loading="lazy"
         />

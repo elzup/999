@@ -1,22 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import type { NumberEntry } from '../data/schema'
 import { tablesFromRules } from '../lib/reading'
-import { buildReadingWarns, slotLabelOf } from '../lib/readingWarn'
-
-const entry = (num: string, over: Partial<NumberEntry>): NumberEntry => ({
-  num,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+import { buildReadingWarns } from '../lib/readingWarn'
+import { item, viewOf } from './numberViewFixture'
 
 // 1 かな = 1 桁の表だけで足りる (い = 1・こ = 5・ろ = 6 の組み合わせしか使わない)
 function singleRules() {
@@ -45,27 +30,44 @@ const tables = tablesFromRules(singleRules())
 describe('buildReadingWarns (設定 › 読み、W-2)', () => {
   it('読みで別の番号になる語を、読んだ番号ごとにまとめる', () => {
     const numbers = [
-      entry('116', { wh1: 'いいろ', wh1k: 'いいろ', wm1: 'X', wm1k: 'いいこ' }),
-      entry('117', { wh1: 'Y', wh1k: 'いいこ' }),
+      viewOf('116', [
+        item('いいろ', 'いいろ'),
+        item('X', 'いいこ', { role: 'object' }),
+      ]),
+      viewOf('117', [item('Y', 'いいこ')]),
     ]
     const groups = buildReadingWarns(tables, numbers)
     expect(groups).toEqual([
       {
         read: '115',
         items: [
-          { num: '116', slot: 'wm1', word: 'X', kana: 'いいこ', isDate: false },
-          { num: '117', slot: 'wh1', word: 'Y', kana: 'いいこ', isDate: false },
+          {
+            num: '116',
+            id: 'a_X',
+            label: '物1',
+            word: 'X',
+            kana: 'いいこ',
+            isDate: false,
+          },
+          {
+            num: '117',
+            id: 'a_Y',
+            label: '人1',
+            word: 'Y',
+            kana: 'いいこ',
+            isDate: false,
+          },
         ],
       },
     ])
   })
 
   it('日付の辞書は番号と同じ番号を数えず、4 桁は 4 桁で読む', () => {
-    const numbers = [entry('115', { wh1: 'A', wh1k: 'いいこ' })]
+    const numbers = [viewOf('115', [item('A', 'いいこ')])]
     const dates = [
-      entry('115', { wh1: 'A', wh1k: 'いいこ' }),
-      entry('1115', { wh1: 'B', wh1k: 'いいいこ' }),
-      entry('1116', { wh1: 'C', wh1k: 'いいいこ' }),
+      viewOf('115', [item('A', 'いいこ')]),
+      viewOf('1115', [item('B', 'いいいこ')]),
+      viewOf('1116', [item('C', 'いいいこ')]),
     ]
     const groups = buildReadingWarns(tables, numbers, dates)
     expect(groups).toEqual([
@@ -74,7 +76,8 @@ describe('buildReadingWarns (設定 › 読み、W-2)', () => {
         items: [
           {
             num: '1116',
-            slot: 'wh1',
+            id: 'a_C',
+            label: '人1',
             word: 'C',
             kana: 'いいいこ',
             isDate: true,
@@ -84,8 +87,16 @@ describe('buildReadingWarns (設定 › 読み、W-2)', () => {
     ])
   })
 
-  it('枠の短い名前', () => {
-    expect(slotLabelOf('wh1')).toBe('人1')
-    expect(slotLabelOf('wm3')).toBe('物3')
+  it('短い名前は人・物ごとの並びの順 (動作は物で数える)', () => {
+    const numbers = [
+      viewOf('116', [
+        item('P', 'いいろ'),
+        item('Q', 'いいこ', { role: 'action' }),
+        item('R', 'いいこ'),
+        item('S', 'いいこ', { role: 'object' }),
+      ]),
+    ]
+    const [group] = buildReadingWarns(tables, numbers)
+    expect(group.items.map((w) => w.label)).toEqual(['物1', '人2', '物2'])
   })
 })

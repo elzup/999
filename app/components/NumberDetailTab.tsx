@@ -104,7 +104,7 @@ export default function NumberDetailTab({
   readAs,
   token,
   initialNum = '000',
-  focusSlot,
+  focus,
   numbers,
   rules,
   onClose,
@@ -118,7 +118,8 @@ export default function NumberDetailTab({
   numbers?: NumberEntry[]
   initialNum?: string
   /** 999 タブで語をタップして入ったとき、その語にカーソルを置く (REQ-NDV-012) */
-  focusSlot?: string
+  /** 開いたときに選ぶ行 (割り当ての ID。画像の画面からは枠の名前 wh1 など) */
+  focus?: string
   onClose?: () => void
 }) {
   const [num, setNum] = useState(initialNum)
@@ -207,9 +208,9 @@ export default function NumberDetailTab({
   const changedCount = rows.filter((r) => r.isChanged).length
   const isDirty = changedCount > 0
   const focusKey = useMemo(
-    () => focusKeyOf(rows, focusSlot),
+    () => focusKeyOf(rows, focus),
     // 開いた番号の最初の並びで決める (並びが変わってもカーソルを動かさない)
-    [focusSlot, num, Boolean(view)]
+    [focus, num, Boolean(view)]
   )
   const picks = (view?.items ?? [])
     .filter((i) => i.repRank)
@@ -691,7 +692,7 @@ function RowCard({
               <img
                 class="nd-img"
                 loading="lazy"
-                {...wordImage(imageUrl, 40, text)}
+                {...wordImage(imageUrl, 40, item?.word.work?.code === 'g')}
                 alt={text}
               />
             ) : (

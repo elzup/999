@@ -124,9 +124,6 @@ export function classifyYm(num: string): string {
   return code
 }
 
-/** 絵を読む百の位。番号は全部 101〜412 の 3 桁なので日付の辞書は使わない */
-export const YM_HUNDREDS: readonly number[] = YM_RESIDUES
-
 const UP_DOWN = '#22c55e'
 
 /**
@@ -179,13 +176,12 @@ export type YmTile = YmCode & CodeTile
 /** YMマップの 48 枚 (番号の順)。絵は番号の peg の代表 (無ければ 1 番手) */
 export function buildYmTiles(
   numbers: readonly NumberEntry[],
-  overrides: Readonly<Record<string, string>> = {},
   images?: ImageStoreState
 ): YmTile[] {
   const byNum = new Map(numbers.map((e) => [e.num, e]))
   return [...buildYmCodes()].map(([n, ym]) => ({
     ...ym,
-    ...pegFieldsOf(String(n), byNum, overrides, images),
+    ...pegFieldsOf(String(n), byNum, images),
   }))
 }
 

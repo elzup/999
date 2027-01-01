@@ -27,7 +27,7 @@ import { useNumberContext } from '../lib/numberContext'
 import { buildSearchWord } from '../lib/searchWord'
 import { useLongTagNames } from '../lib/tagNames'
 import { plainWord } from '../lib/wordTags'
-import { wordImage } from '../lib/wordImage'
+import { isConceptWord, wordImage } from '../lib/wordImage'
 import CropEditor, { type CropChoice } from './CropEditor'
 import TaggedWord from './TaggedWord'
 
@@ -119,7 +119,7 @@ function cropLabel(choice: CropChoice) {
 
 function Tile({
   image,
-  word,
+  concept,
   label,
   crop,
   isSelected,
@@ -127,7 +127,8 @@ function Tile({
   onSelect,
 }: {
   image: SlotImage | null
-  word: string
+  /** 概念 (タグ g) の語。絵に枠を付ける */
+  concept: boolean
   label?: string
   /** 決めた切り抜き (保存前の下書き)。元画像で範囲だけ見せる */
   crop?: CropChoice
@@ -152,7 +153,7 @@ function Tile({
           style={cropImageStyle(rect)}
         />
       ) : image ? (
-        <img {...wordImage(image.url, TILE_PX, word)} alt="" />
+        <img {...wordImage(image.url, TILE_PX, concept)} alt="" />
       ) : (
         <span class="ip-tile-empty">画像なし</span>
       )}
@@ -190,6 +191,8 @@ export default function ImagePickerSheet({
   const [currentImage, setCurrentImage] = useState(current)
   // 検索は必ず正式名 (tagTitles = シートの title) で展開する。表示用の略称 (tagNames) は使わない
   const tagMap = useNumberContext()?.tagTitles ?? {}
+  // 語を構造化して持つ画面は work で、まだ文字列の画面 (画像コンソール) は表記のタグで見る
+  const concept = work !== undefined ? work === 'g' : isConceptWord(word)
   const autoQuery = withWork(buildSearchWord(word, tagMap), work, tagMap)
   const longNames = useLongTagNames()
   const [query, setQuery] = useState(autoQuery)
@@ -586,7 +589,7 @@ export default function ImagePickerSheet({
         <div class="ip-grid">
           <Tile
             image={currentImage}
-            word={word}
+            concept={concept}
             label="今"
             crop={crops[CURRENT] ?? undefined}
             isSelected={selected === null}
@@ -597,7 +600,7 @@ export default function ImagePickerSheet({
             <Tile
               key={image.hash}
               image={image}
-              word={word}
+              concept={concept}
               crop={crops[image.hash] ?? undefined}
               isSelected={selected?.hash === image.hash}
               isDisabled={!canPickTile}

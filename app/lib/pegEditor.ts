@@ -134,10 +134,13 @@ export function repStateOf(view: PegView): RepState {
  * 999 タブで語を押して入ったときの枠 (wh1・wm2、旧の w1・w2) → その行。
  * 枠は 人・物 ごとの順番なので、同じ側の n 番目の行にする
  */
-export function focusKeyOf(rows: EditRow[], focusSlot?: string) {
-  if (!focusSlot) return undefined
+export function focusKeyOf(rows: EditRow[], focus?: string) {
+  if (!focus) return undefined
+  // 割り当ての ID で指されたらその行。画像の画面 (CandidateTab) は置き場の位置 (wh1) で指すので、人・物の何番目かで引く
+  const byId = rows.find((r) => r.key === focus)
+  if (byId) return byId.key
   const legacy: Record<string, string> = { w1: 'wh1', w2: 'wm1' }
-  const slot = legacy[focusSlot] ?? focusSlot
+  const slot = legacy[focus] ?? focus
   const match = slot.match(/^w([hm])(\d+)$/)
   if (!match) return undefined
   const role: PegRole = match[1] === 'h' ? 'person' : 'object'

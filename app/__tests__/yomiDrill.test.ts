@@ -8,11 +8,12 @@ import {
   filterScope,
   shuffle,
   usageNote,
+  yomiUseOf,
 } from '../lib/yomiDrill'
+import { item, viewOf } from './numberViewFixture'
 
-/** かな → 割当先。テストでは既定で本命語 (w1) を根拠にする */
-const use = (...nums: string[]) =>
-  nums.map((num) => ({ num, slot: 'w1' as const }))
+/** かな → 割当先。テストでは既定で人の語 (割り当て p<番号>) を根拠にする */
+const use = (...nums: string[]) => nums.map((num) => ({ num, id: 'p' + num }))
 
 const emptyMatrix = () =>
   Array.from({ length: 10 }, () =>
@@ -119,8 +120,35 @@ describe('usageNote', () => {
   })
 })
 
-const entry = (num: string, w1: string, w2 = '') =>
-  ({ num, w1, w1k: '', w2, w2k: '' }) as unknown as NumberEntry
+/** 人の語 (割り当て p<番号>) と物の語 (o<番号>) を持つ番号。空の語は割り当てなし */
+const entry = (num: string, person: string, object = ''): NumberEntry =>
+  viewOf(num, [
+    ...(person ? [{ ...item(person, ''), id: 'p' + num }] : []),
+    ...(object
+      ? [{ ...item(object, '', { role: 'object' }), id: 'o' + num }]
+      : []),
+  ])
+
+describe('yomiUseOf', () => {
+  it('人と物の先頭の語のよみを数える。2 番手以降は数えない', () => {
+    const numbers = [
+      viewOf('428', [
+        { ...item('A', 'しちゃは'), id: 'p428' },
+        { ...item('B', 'しつぁは'), id: 'p428b' },
+        { ...item('C', 'しつぁは', { role: 'object' }), id: 'o428' },
+      ]),
+    ]
+    const uses = yomiUseOf(numbers)
+    expect(Object.values(uses).flat()).not.toContainEqual({
+      num: '428',
+      id: 'p428b',
+    })
+    expect(Object.values(uses).flat()).toContainEqual({
+      num: '428',
+      id: 'o428',
+    })
+  })
+})
 
 describe('yomiWordPool', () => {
   const numbers = [
@@ -139,7 +167,7 @@ describe('yomiWordPool', () => {
 
   it('根拠が対抗語なら対抗語を出す (773 ななみん / にゅさ の取り違え)', () => {
     const items773 = buildYomiItems(makeRules(), {
-      ちゃ: [{ num: '773', slot: 'w2' as const }],
+      ちゃ: [{ num: '773', id: 'o773' }],
     })
     const numbers773 = [entry('773', 'ななみん', '入札')]
     expect(yomiWordPool(numbers773, items773)).toEqual([
@@ -147,8 +175,15 @@ describe('yomiWordPool', () => {
     ])
   })
 
-  it('タグと末尾ラベルは落とす', () => {
-    const tagged = [entry('428', 'チャンピオン -j#g')]
+  it('語は表記だけを出す (タグ・印は別の欄)', () => {
+    const tagged = [
+      viewOf('428', [
+        {
+          ...item('チャンピオン', '', { work: 'g', wordMarks: ['j'] }),
+          id: 'p428',
+        },
+      ]),
+    ]
     expect(yomiWordPool(tagged, items)[0].word).toBe('チャンピオン')
   })
 

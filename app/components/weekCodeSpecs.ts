@@ -1,12 +1,6 @@
 import { MY_LIST, classifyMy, myCodeOf } from '../lib/myCode'
+import { MY_MAP_LAYOUT, buildMyMap, buildMyTiles } from '../lib/myMap'
 import {
-  MY_HUNDREDS,
-  MY_MAP_LAYOUT,
-  buildMyMap,
-  buildMyTiles,
-} from '../lib/myMap'
-import {
-  YM_HUNDREDS,
   YM_LIST,
   YM_FLAT_KEY,
   YM_MAP_FLAT_LAYOUT,
@@ -51,18 +45,14 @@ export const YM_CODE_SPEC: WeekCodeSpec = {
   codeOf: ymCodeOf,
   headOf: ymHeadOf,
   readAsOf: noReadAs,
-  hundreds: YM_HUNDREDS,
-  buildTiles: (numbers, _dates, overrides, images) =>
-    buildYmTiles(numbers, overrides, images),
+  buildTiles: (numbers, _dates, images) => buildYmTiles(numbers, images),
   imagesKey: 'ymCodeTab.images',
   janFebNote: '1・2 月は前の年で引く (閏の判定なし)',
 }
 
 export const YM_MAP_SPEC: WeekMapSpec = {
   layout: YM_MAP_LAYOUT,
-  hundreds: YM_HUNDREDS,
-  buildTiles: (numbers, _dates, overrides, images) =>
-    buildYmTiles(numbers, overrides, images),
+  buildTiles: (numbers, _dates, images) => buildYmTiles(numbers, images),
   buildMap: (tiles) => buildYmMap(tiles),
   headOf: ymHeadOf,
   readAsOf: noReadAs,

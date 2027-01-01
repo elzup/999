@@ -13,8 +13,7 @@ import {
   saveAppDataCache,
   clearAppDataCache,
 } from './data/storage'
-import type { AppData, CardEntry } from './data/schema'
-import { CARD_SAVED_EVENT, overlayEdited } from './lib/cardApi'
+import type { AppData } from './data/schema'
 import { TAG_SAVED_EVENT, type TagName } from './lib/tagApi'
 import type { TabId } from './data/constants'
 import { BAR_TAB_LABELS, VALID_TABS } from './data/constants'
@@ -36,7 +35,6 @@ import { consumeEditorTokenFromUrl } from './lib/editorAuth'
 import { refreshSessionToken } from './lib/passkeyApi'
 import {
   fetchAppData,
-  fetchAppNumberEntry,
   UnauthorizedError,
   type AppDataProgress,
 } from './lib/appDataApi'
@@ -45,13 +43,19 @@ import { setKukuItems } from './lib/kukuQuiz'
 import type { KukuItem } from './lib/kukuQuiz'
 import { isBookmarkReviewDue } from './lib/bookmarkReview'
 import { useBackGuard } from './lib/useBackGuard'
-import { pegQueue } from './lib/pegQueue'
+import { pegQueue, usePegAllViews } from './lib/pegQueue'
+import {
+  datesFromViews,
+  numbersFromViews,
+  viewsFromDelivered,
+  workOfNames,
+} from './lib/delivered'
+import { cardsFromViews } from './lib/cardView'
 import {
   ensureServerImages,
   imageSaveQueue,
   refreshServerImages,
 } from './lib/imagePicker'
-import { parseNumberEntry, withNumberEntry } from './lib/liveEntry'
 import { NumberContext, type NumberContextValue } from './lib/numberContext'
 import { TAB_ICONS } from './components/tabIcons'
 import { TagNamesContext, TagTitlesContext } from './lib/tagNames'
@@ -84,6 +88,12 @@ export function App() {
     _setTab(t)
   }, [])
   const [data, setData] = useState<AppData | null>(null)
+  // 番号と日付は保存キューの見え方から作る (配信データの db を入れたもの + まだ送っていない操作)。
+  // 編集・代表選びで書いた内容は、保存を待たずにどの画面にも出る
+  const allViews = usePegAllViews()
+  const numbers = useMemo(() => numbersFromViews(allViews), [allViews])
+  const dates = useMemo(() => datesFromViews(allViews), [allViews])
+  const cards = useMemo(() => cardsFromViews(allViews), [allViews])
   // 保存の購読は描画の外で動くので、最新の辞書データを ref で読めるようにする
   const dataRef = useRef<AppData | null>(null)
   useEffect(() => {
@@ -113,13 +123,18 @@ export function App() {
     let hasData = false
     let cachedText: string | null = null
 
-    const applyData = (raw: unknown) => {
+    /** startedAt = 配信データを取りに行った時刻。それより後に読み直した番号は上書きしない */
+    const applyData = (raw: unknown, startedAt: number) => {
       const parsed = validateAppData(raw)
+      const workOf = workOfNames(parsed.tagNames, parsed.tagTitles)
+      const queue = pegQueue()
+      queue.setWorkOf(workOf)
+      queue.seed(viewsFromDelivered(parsed.db, workOf), startedAt)
       // ff / kuku は公開バンドルに焼かず、この認証付き payload で届く。
       // 描画前に注入しないと出題側が空データで動いてしまう
       setFfRows((parsed.ff ?? []) as unknown as FfRow[])
       setKukuItems((parsed.kuku ?? []) as unknown as KukuItem[])
-      setData({ ...parsed, cards: overlayEdited(parsed.cards) })
+      setData(parsed)
       hasData = true
     }
 
@@ -128,7 +143,8 @@ export function App() {
     const cached = loadAppDataCache()
     if (cached) {
       try {
-        applyData(JSON.parse(cached))
+        // 端末の写しはどの読み直しより古いので、読み直した番号は上書きしない
+        applyData(JSON.parse(cached), 0)
         cachedText = cached
         setRevalidating(true)
       } catch {
@@ -137,6 +153,7 @@ export function App() {
       }
     }
 
+    const startedAt = Date.now()
     fetchAppData(token, (next) => {
       if (!cancelled) setProgress(next)
     })
@@ -148,7 +165,7 @@ export function App() {
         // キャッシュと完全一致なら再描画も再保存も要らない
         if (text === cachedText) return
         saveAppDataCache(text)
-        applyData(json)
+        applyData(json, startedAt)
       })
       .catch((error) => {
         if (cancelled) return
@@ -163,24 +180,7 @@ export function App() {
     }
   }, [token])
 
-  // 保存が済んだ番号は、読み込み済みの辞書データ (一覧・詳細・テストが読む) も差し替える。
-  // 辞書データは deploy のときの写しなので、差し替えないと次の起動まで古い語のまま出る
-  // カードを保存したら、配信データのカードをその場で差し替える (画像の欄は残す)
   useEffect(() => {
-    const onSaved = (event: Event) => {
-      const card = (event as CustomEvent<CardEntry>).detail
-      const current = dataRef.current
-      if (!current || !card) return
-      const next = {
-        ...current,
-        cards: current.cards.map((c) =>
-          c.suit === card.suit && c.rank === card.rank ? { ...c, ...card } : c
-        ),
-      }
-      dataRef.current = next
-      saveAppDataCache(JSON.stringify(next))
-      setData(next)
-    }
     // タグの名前: 表示用 (略称 → 正式名) と正式名の表を差し替える (サーバの withLiveTagNames と同じ規則)
     const onTagSaved = (event: Event) => {
       const saved = (event as CustomEvent<TagName>).detail
@@ -200,13 +200,11 @@ export function App() {
       dataRef.current = next
       saveAppDataCache(JSON.stringify(next))
       setData(next)
+      // 語のタグの表示名も同じ表から引くので、見え方を作り直させる
+      pegQueue().setWorkOf(workOfNames(next.tagNames, next.tagTitles))
     }
-    window.addEventListener(CARD_SAVED_EVENT, onSaved)
     window.addEventListener(TAG_SAVED_EVENT, onTagSaved)
-    return () => {
-      window.removeEventListener(CARD_SAVED_EVENT, onSaved)
-      window.removeEventListener(TAG_SAVED_EVENT, onTagSaved)
-    }
+    return () => window.removeEventListener(TAG_SAVED_EVENT, onTagSaved)
   }, [])
 
   useEffect(() => {
@@ -215,32 +213,9 @@ export function App() {
     ensureServerImages(token)
     // 端末に残った画像の保存は、画像の画面を開かなくても起動した時点で送り始める
     imageSaveQueue()
-    const refreshNumber = (num: string) => {
-      // 移動・削除はサーバが画像を語と同じ枠へ動かすので読み直す
-      refreshServerImages(token)
-      fetchAppNumberEntry(num, token)
-        .then((raw) => {
-          const entry = parseNumberEntry(raw)
-          if (!entry) return
-          const current = dataRef.current
-          if (!current) return
-          const next = withNumberEntry(current, entry)
-          if (next === current) return
-          dataRef.current = next
-          // 差し替えた中身もキャッシュへ書く。書かないと、次の起動で保存前の語に戻って見える
-          saveAppDataCache(JSON.stringify(next))
-          setData(next)
-        })
-        // 差し替えられなくても保存は済んでいる。次に開いたときサーバが最新を重ねて返す
-        .catch((error) => console.error('app/numbers', num, error))
-    }
-    // /db/ops で書いた番号は、サーバが配信データの写しを作り直しているので取り直す (段 4 で消す)
+    // 移動・削除はサーバが画像を語と同じ枠へ動かすので、送り終えたら画像の正本を読み直す
     const stopPegs = pegQueue().listen({
-      onSettled: (keys) =>
-        keys
-          .map((key) => key.match(/^dec:(\d{3})\|number$/)?.[1])
-          .filter((num): num is string => Boolean(num))
-          .forEach(refreshNumber),
+      onSettled: () => refreshServerImages(token),
     })
     return stopPegs
   }, [token])
@@ -280,13 +255,13 @@ export function App() {
   // タブを切り替えるとテストの結果ビューなどが消えるので、閉じたら元の画面へ戻す
   const [overlayEdit, setOverlayEdit] = useState<{
     num: string
-    slot?: string
+    focus?: string
     readAs?: ReadAs
   } | null>(null)
   const overlayEditNum = overlayEdit?.num ?? null
   const openOverlayEditor = useCallback(
-    (num: string, slot?: string, readAs?: ReadAs) =>
-      setOverlayEdit({ num, slot, readAs }),
+    (num: string, focus?: string, readAs?: ReadAs) =>
+      setOverlayEdit({ num, focus, readAs }),
     []
   )
   // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードは保存キューから読む: pegQueue.ts)。
@@ -302,7 +277,7 @@ export function App() {
 
   const numberCtx = useMemo<NumberContextValue>(
     () => ({
-      numbers: data?.numbers ?? [],
+      numbers: numbers,
       bookmarks,
       onToggleBm: toggleBm,
       openEditor: openOverlayEditor,
@@ -310,7 +285,7 @@ export function App() {
       tagTitles: data?.tagTitles,
       token,
     }),
-    [data, bookmarks, toggleBm, openOverlayEditor, token]
+    [numbers, data, bookmarks, toggleBm, openOverlayEditor, token]
   )
 
   // サブタブを持たないグループのスライド用デッキ。kuku は applyData で注入済みの
@@ -319,14 +294,14 @@ export function App() {
     () =>
       data
         ? {
-            card: cardDeck(data.cards),
-            pi: piDeck(data.numbers),
+            card: cardDeck(cards),
+            pi: piDeck(numbers),
             year: yearDeck(),
             kuku: kukuDeck(),
             gogen: gogenDeck(),
           }
         : null,
-    [data]
+    [data, numbers]
   )
 
   const bmReviewDue = isBookmarkReviewDue(bookmarks, bmViews, Date.now())
@@ -349,17 +324,16 @@ export function App() {
             <Suspense fallback={null}>
               {tab === 'num' && (
                 <NumGroupTab
-                  numbers={data.numbers}
+                  numbers={numbers}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                   rules={data.rules}
-                  yomiUse={data.yomiUse}
                 />
               )}
               {tab === 'date' && (
                 <DateTab
-                  numbers={data.numbers}
-                  dates={data.dates}
+                  numbers={numbers}
+                  dates={dates}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                 />
@@ -375,14 +349,14 @@ export function App() {
                     <CardTab
                       view="test"
                       slide={slide}
-                      cards={data.cards}
+                      cards={cards}
                       bookmarks={bookmarks}
                       onToggleBm={toggleBm}
                     />
                   )}
                 >
                   <CardTab
-                    cards={data.cards}
+                    cards={cards}
                     bookmarks={bookmarks}
                     onToggleBm={toggleBm}
                   />
@@ -399,14 +373,14 @@ export function App() {
                     <PiTab
                       view="test"
                       slide={slide}
-                      numbers={data.numbers}
+                      numbers={numbers}
                       bookmarks={bookmarks}
                       onToggleBm={toggleBm}
                     />
                   )}
                 >
                   <PiTab
-                    numbers={data.numbers}
+                    numbers={numbers}
                     bookmarks={bookmarks}
                     onToggleBm={toggleBm}
                   />
@@ -421,14 +395,14 @@ export function App() {
                     <YearTab
                       view="test"
                       slide={slide}
-                      numbers={data.numbers}
+                      numbers={numbers}
                       bookmarks={bookmarks}
                       onToggleBm={toggleBm}
                     />
                   )}
                 >
                   <YearTab
-                    numbers={data.numbers}
+                    numbers={numbers}
                     bookmarks={bookmarks}
                     onToggleBm={toggleBm}
                   />
@@ -436,8 +410,8 @@ export function App() {
               )}
               {tab === 'weekday' && (
                 <WeekdayTab
-                  numbers={data.numbers}
-                  dates={data.dates}
+                  numbers={numbers}
+                  dates={dates}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                 />
@@ -451,14 +425,14 @@ export function App() {
                     <KukuTab
                       view="test"
                       slide={slide}
-                      numbers={data.numbers}
+                      numbers={numbers}
                       bookmarks={bookmarks}
                       onToggleBm={toggleBm}
                     />
                   )}
                 >
                   <KukuTab
-                    numbers={data.numbers}
+                    numbers={numbers}
                     bookmarks={bookmarks}
                     onToggleBm={toggleBm}
                   />
@@ -475,29 +449,27 @@ export function App() {
               )}
               {tab === 'slide' && (
                 <SlideshowTab
-                  numbers={data.numbers}
+                  numbers={numbers}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                 />
               )}
               {tab === 'bm' && (
                 <BookmarkTab
-                  numbers={data.numbers}
-                  cards={data.cards}
+                  numbers={numbers}
+                  cards={cards}
                   bookmarks={bookmarks}
                   onToggleBm={toggleBm}
                   onView={recordBookmarkView}
                 />
               )}
-              {tab === 'tag' && <TagFilterTab numbers={data.numbers} />}
+              {tab === 'tag' && <TagFilterTab numbers={numbers} />}
               {tab === 'hex' && <FFTab />}
-              {tab === 'cand' && (
-                <PickTab token={token} numbers={data.numbers} />
-              )}
+              {tab === 'cand' && <PickTab token={token} numbers={numbers} />}
               {tab === 'misc' && (
                 <MiscTab
-                  numbers={data.numbers}
-                  dates={data.dates}
+                  numbers={numbers}
+                  dates={dates}
                   rules={data.rules}
                   visibility={visibility}
                   onVisibilityChange={updateVisibility}
@@ -525,9 +497,9 @@ export function App() {
                 <NumberDetailTab
                   token={token}
                   initialNum={overlayEditNum}
-                  focusSlot={overlayEdit?.slot}
+                  focus={overlayEdit?.focus}
                   readAs={overlayEdit?.readAs}
-                  numbers={data.numbers}
+                  numbers={numbers}
                   rules={data.rules}
                   onClose={closeOverlayEditor}
                 />

@@ -7,6 +7,12 @@ type ItemOver = {
   work?: string | null
   rating?: number | null
   repRank?: number | null
+  /** word の印 (j・u・f) */
+  wordMarks?: string[]
+  /** assignment の印 (x・r) */
+  marks?: string[]
+  imageUrl?: string | null
+  imageSlot?: string
 }
 
 /** 割り当て 1 つ。id は a_ + 表記 */
@@ -21,13 +27,14 @@ export const item = (
     text,
     role: over.role ?? 'person',
     work: over.work ? { code: over.work, title: '', short: '' } : null,
-    marks: [],
+    marks: over.wordMarks ?? [],
   },
   kana,
   rating: over.rating ?? null,
   repRank: over.repRank ?? null,
-  imageUrl: null,
-  marks: [],
+  imageUrl: over.imageUrl ?? null,
+  marks: over.marks ?? [],
+  ...(over.imageSlot ? { imageSlot: over.imageSlot } : {}),
 })
 
 export const viewOf = (

@@ -10,7 +10,6 @@ import {
   snapshotIdOf,
 } from '../db4/snapshot.js'
 import { SYMBOLS, WORDS } from '../db4/write-layer.js'
-import { DateEntrySchema } from '../../app/data/schema'
 import { dateEntriesFromDocs } from '../firestore/app-entry.js'
 import { computeDerived } from '../firestore/derived.js'
 
@@ -104,6 +103,5 @@ describe('配信データの日付', () => {
     })
     expect(entries.map((e) => e.num)).toEqual(['1101'])
     expect(entries[0]).toMatchObject({ wh1: 'ヒドイデ', wm1: '酷い' })
-    expect(DateEntrySchema.safeParse(entries[0]).success).toBe(true)
   })
 })

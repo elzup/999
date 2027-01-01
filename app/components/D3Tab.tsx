@@ -9,7 +9,7 @@ import { getLastD3Answers } from './D3CheckTest'
 import { navAround, useSelection } from '../lib/useSelection'
 import DetailSheet from './DetailSheet'
 import { classifyXY, groupByEdge, tileFromNum } from '../lib/yearMap'
-import { useRepSlots } from '../lib/useRepSlots'
+import { repStatusAt } from '../lib/numberView'
 import { useImageOverrides } from '../lib/imagePicker'
 import { MapTileView } from './MapView'
 import CodeGroups, { toCodeGroups } from './CodeGroups'
@@ -58,21 +58,20 @@ function ImageTiles({
   onSelect: (xyz: string) => void
   render: (renderOne: (xyz: string) => h.JSX.Element) => h.JSX.Element
 }) {
-  const { slots, status } = useRepSlots(0, numbers)
   const images = useImageOverrides()
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
   )
   return render((xyz) => {
-    const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots, images)
+    const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, images)
     return (
       <div key={xyz} class="d3-img-cell">
         <MapTileView
           tile={tile}
           selected={selected === xyz}
           onSelect={() => onSelect(xyz)}
-          rep={status[tile.num]}
+          rep={repStatusAt(byNum, tile.num)}
         />
       </div>
     )
@@ -92,7 +91,6 @@ export function YearResultGroups({
   wrong: ReadonlySet<string>
   onOpen: (num: string) => void
 }) {
-  const { slots } = useRepSlots(0, numbers)
   const images = useImageOverrides()
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
@@ -102,7 +100,7 @@ export function YearResultGroups({
     <CodeGroups
       groups={CODE_GROUPS}
       renderOne={(xyz) => {
-        const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, slots, images)
+        const tile = tileFromNum('0' + xyz.slice(0, 2), byNum, images)
         return (
           <div key={xyz} class="d3-img-cell">
             <MapTileView

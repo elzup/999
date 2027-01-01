@@ -1,4 +1,11 @@
 import type { NumberEntry, RulesData } from '../data/schema'
+import {
+  objectsOf,
+  personsOf,
+  type Candidate,
+  labelsOf,
+  workOf,
+} from './choice'
 import { readPart } from './kanaNotation'
 
 export type Tier = 'core' | 'sub' | 'bad' | 'double'
@@ -11,7 +18,12 @@ export type ReadingPart = {
 
 export type Example = {
   num: string
+  /** 表記 */
   word: string
+  /** タグ (works の code)。無ければ null */
+  work: string | null
+  /** word の印と割り当ての印 */
+  labels: string[]
 }
 
 export type Combo = {
@@ -40,7 +52,8 @@ export type RecallTree = {
   tail: string
   combos: Combo[]
   dist: Distribution
-  assigned: NumberEntry | null
+  /** この番号の本命 (人の先頭、無ければ物の先頭) */
+  assigned: Candidate | null
 }
 
 const TIER_RANK: Record<Tier, number> = { core: 0, sub: 1, bad: 2, double: -1 }
@@ -60,20 +73,26 @@ function pairDoubleReadings(y: number, z: number, rules: RulesData): string[] {
   return [...new Set([...dbl, ...lng])]
 }
 
-/** 単語表記からタグ(#)・注釈(,括弧)を除いた表示名を取り出す */
-function cleanWord(w: string): string {
-  return w
-    .split('#')[0]
-    .split(',')[0]
-    .replace(/\([^)]*\)/g, '')
-    .trim()
-}
+const leadWordOf = (entry: NumberEntry | undefined): Candidate | null =>
+  entry ? (personsOf(entry)[0] ?? objectsOf(entry)[0] ?? null) : null
 
-/** 同じ下2桁を持つ兄弟番号の中で、末尾がこの読みに一致する語を集める */
+/** 番号の本命 (人の先頭の候補) のよみ。無ければ空 */
+const leadKana = (entry: NumberEntry) => personsOf(entry)[0]?.kana ?? ''
+
+/** 同じ下2桁を持つ兄弟番号の中で、本命のよみの末尾がこの読みに一致する語を集める */
 function findExamples(siblings: NumberEntry[], kana: string): Example[] {
-  return siblings
-    .filter((s) => s.w1k && readPart(s.w1k).endsWith(kana))
-    .map((s) => ({ num: s.num, word: cleanWord(s.w1) || s.w1k }))
+  return siblings.flatMap((s) => {
+    const lead = personsOf(s)[0]
+    if (!lead?.kana || !readPart(lead.kana).endsWith(kana)) return []
+    return [
+      {
+        num: s.num,
+        word: lead.word.text,
+        work: workOf(lead),
+        labels: labelsOf(lead),
+      },
+    ]
+  })
 }
 
 function comboSortKey(c: Combo): number {
@@ -136,7 +155,7 @@ export function buildRecallTree(
     tail,
     combos,
     dist: buildDistribution(siblings, combos),
-    assigned: numbers.find((n) => n.num === num) ?? null,
+    assigned: leadWordOf(numbers.find((n) => n.num === num)),
   }
 }
 
@@ -148,12 +167,12 @@ function buildDistribution(
   siblings: NumberEntry[],
   combos: Combo[]
 ): Distribution {
-  const registered = siblings.filter((s) => s.w1k)
+  const registered = siblings.filter((s) => leadKana(s))
   const items = combos
     .filter((c) => c.examples.length > 0)
     .map((c) => ({ kana: c.kana, count: c.examples.length }))
   const matched = registered.filter((s) =>
-    combos.some((c) => readPart(s.w1k).endsWith(c.kana))
+    combos.some((c) => readPart(leadKana(s)).endsWith(c.kana))
   ).length
   return {
     items,

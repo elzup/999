@@ -76,7 +76,7 @@ function RepCard({ view, mark, onPick, onConfirm, onOpen }: Props) {
                   {row.imageUrl ? (
                     <img
                       class="wl-img"
-                      {...wordImage(row.imageUrl, 34, row.word)}
+                      {...wordImage(row.imageUrl, 34, row.work === 'g')}
                       alt=""
                       loading="lazy"
                     />

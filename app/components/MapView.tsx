@@ -8,8 +8,7 @@ import {
   type MapTile,
   type RenderedCell,
 } from '../lib/yearMap'
-import type { Slot } from '../lib/choice'
-import { useRepSlots } from '../lib/useRepSlots'
+import { repStatusMap } from '../lib/numberView'
 import { useImageOverrides } from '../lib/imagePicker'
 import type { ImageStoreState } from '../lib/imageStore'
 import { REP_STATUS_LABEL, type RepStatus } from '../lib/numberView'
@@ -33,13 +32,8 @@ type Props = {
   numbers: NumberEntry[]
   bookmarks: Set<string>
   onToggleBm: (key: string) => void
-  /** 代表① (num → スロット) を受けて cells/bounds を組み立てる (代表が読めたら再構築) */
-  build: (
-    repSlots: Record<string, Slot>,
-    images: ImageStoreState
-  ) => BuildResult
-  /** 代表①を読む百の位 (年マップは 0) */
-  hundred: number
+  /** 画像のストアを受けて cells/bounds を組み立てる (絵を選び直したら再構築) */
+  build: (images: ImageStoreState) => BuildResult
   hint?: string
   /** dock の最下段 (サブタブの直上) に差し込む追加コントロール (マップ切替など) */
   controls?: ComponentChildren
@@ -107,10 +101,10 @@ export function MapTileView({
       {rep && rep !== 'confirmed' ? (
         <span class={'ymap-tile-rep ' + rep} aria-hidden="true" />
       ) : null}
-      <TileImage img={tile.img} word={tile.word} />
+      <TileImage img={tile.img} concept={tile.concept} />
       {/* 代表②以降 (D-0314): ① の下に縦に並べる。同じ peg の絵は白い枠でまとめる */}
       {rest.map((r, i) => (
-        <TileImage key={i} img={r.img} word={r.word} isSub />
+        <TileImage key={i} img={r.img} concept={r.concept} isSub />
       ))}
       <span class="ymap-tile-num">{tile.xy}</span>
     </button>
@@ -119,18 +113,18 @@ export function MapTileView({
 
 function TileImage({
   img,
-  word,
+  concept = false,
   isSub = false,
 }: {
   img?: string
-  word?: string
+  concept?: boolean
   isSub?: boolean
 }) {
   return img ? (
     <img
       class={'ymap-tile-img' + (isSub ? ' is-sub' : '')}
       loading="lazy"
-      {...wordImage(img, 48, word)}
+      {...wordImage(img, 48, concept)}
       alt=""
     />
   ) : (
@@ -246,14 +240,8 @@ function MapView({
   build,
   hint,
   controls,
-  hundred,
 }: Props) {
-  const {
-    slots: repSlots,
-    restSlots,
-    status: repStatusOf,
-    state: repState,
-  } = useRepSlots(hundred, numbers)
+  const repStatusOf = useMemo(() => repStatusMap(numbers), [numbers])
   const [withSub, setWithSub] = useSubRepMode()
   const byNum = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
@@ -262,13 +250,12 @@ function MapView({
   // 選び直した絵 (ストア) が入ったら組み直す
   const images = useImageOverrides()
   const { cells: baseCells, bounds } = useMemo(
-    () => build(repSlots, images),
-    [build, repSlots, images]
+    () => build(images),
+    [build, images]
   )
   const cells = useMemo(
-    () =>
-      withSub ? withAllReps(baseCells, byNum, restSlots, images) : baseCells,
-    [withSub, baseCells, byNum, restSlots, images]
+    () => (withSub ? withAllReps(baseCells, byNum, images) : baseCells),
+    [withSub, baseCells, byNum, images]
   )
 
   // 前へ / 次へ は番号順 (マップ上の位置はばらばらなので、番号で隣へ送る)
@@ -298,13 +285,6 @@ function MapView({
     </DetailSheet>
   ) : null
 
-  const repNote =
-    repState === 'loading'
-      ? '代表を読み込み中…'
-      : repState === 'error'
-        ? '代表を読めないので人の 1 番手で表示中'
-        : null
-
   // 代表が確定していない番号の数 (タイル右上の印と同じ)
   const unconfirmed = order.filter(
     (num) => repStatusOf[num] && repStatusOf[num] !== 'confirmed'
@@ -315,19 +295,17 @@ function MapView({
       {selEntry ? null : (
         <DockRow>
           <span class="dock-row-label ymap-hint">
-            {repNote ?? hint ?? '数字をタップで詳細 ・ 絵は代表①'}
+            {hint ?? '数字をタップで詳細 ・ 絵は代表①'}
           </span>
-          {repState === 'ready' ? (
-            <span class="ymap-rep-count">
-              {unconfirmed > 0 ? (
-                <>
-                  <span class="ymap-rep-dot" /> 未確定 {unconfirmed}
-                </>
-              ) : (
-                '代表すべて確定'
-              )}
-            </span>
-          ) : null}
+          <span class="ymap-rep-count">
+            {unconfirmed > 0 ? (
+              <>
+                <span class="ymap-rep-dot" /> 未確定 {unconfirmed}
+              </>
+            ) : (
+              '代表すべて確定'
+            )}
+          </span>
         </DockRow>
       )}
       {selEntry ? null : (

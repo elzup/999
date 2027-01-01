@@ -1,38 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { buildAllocation } from '../lib/allocation'
-import type { NumberEntry, GoroAlloc } from '../data/schema'
+import { item, viewOf } from './numberViewFixture'
 
-function mkNum(num: string, ga: GoroAlloc): NumberEntry {
-  return {
-    num,
-    w1: '',
-    w1k: '',
-    w2: '',
-    w2k: '',
-    hito: '',
-    mono: '',
-    gainen: '',
-    catScore: null,
-    w1Score: null,
-    w2Score: null,
-    ga,
-  }
-}
-
-const slot = (k: string, d: string) => ({ k, d })
-
-const numbers: NumberEntry[] = [
-  // tail 00
-  mkNum('100', { t1: slot('ま', 'double'), t2: null, h1: null, h2: null }),
-  mkNum('300', {
-    t1: slot('れん', 'single'),
-    t2: slot('おん', 'single'),
-    h1: null,
-    h2: null,
-  }),
-  mkNum('200', { t1: null, t2: null, h1: null, h2: null }),
-  // head 20 (for XY_ test)
-  mkNum('201', { t1: null, t2: null, h1: slot('ふん', 'double'), h2: null }),
+// 語呂の切り出し (src/goro-extract.js の classify) は語のよみから読む。人①・物①だけを数える
+const numbers = [
+  // 下 2 桁 00: ま (double) / れん・おん (同じ数字の別のかな = mix)
+  viewOf('100', [item('いまま', 'いまま')]),
+  viewOf('300', [
+    item('されん', 'されん'),
+    item('さおん', 'さおん', { role: 'object' }),
+  ]),
+  viewOf('200', []),
+  // 上 2 桁 20 (XY_ の確かめ)
+  viewOf('201', [item('ふんい', 'ふんい')]),
 ]
 
 describe('buildAllocation', () => {
@@ -63,6 +43,16 @@ describe('buildAllocation', () => {
   it('counts fully unregistered numbers as (none)', () => {
     const none = alloc._YZ['00'].find((i) => i.key === '(none)')!
     expect(none.count).toBe(1) // 200
+  })
+
+  it('人②・物②は予備を含めるときだけ数える', () => {
+    const extra = [
+      viewOf('100', [item('いまま', 'いまま'), item('いれん', 'いれん')]),
+    ]
+    const keysOf = (includeExtras: boolean) =>
+      buildAllocation(extra, includeExtras)._YZ['00'].map((i) => i.key)
+    expect(keysOf(false)).toEqual(['ま'])
+    expect(keysOf(true).sort()).toEqual(['ま', 'れん'])
   })
 
   it('uses head positions for XY_ mode', () => {

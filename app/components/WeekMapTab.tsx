@@ -9,7 +9,7 @@ import {
   type LayoutCell,
   type RenderedCell,
 } from '../lib/yearMap'
-import { useHundredsRepSlots } from '../lib/useRepSlots'
+import { repStatusMap } from '../lib/numberView'
 import { useImageOverrides } from '../lib/imagePicker'
 import { useSelection } from '../lib/useSelection'
 import { MapGrid, SubRepSwitch } from './MapView'
@@ -25,19 +25,16 @@ import { FlatSwitch, useFlatMode } from './FlatSwitch'
 /** タブごとに違うところ */
 export type WeekMapSpec = {
   layout: LayoutCell[]
-  /** 代表①を読む百の位 */
-  hundreds: readonly number[]
   buildTiles: (
     numbers: readonly NumberEntry[],
     dates: readonly NumberEntry[],
-    overrides: Readonly<Record<string, string>>,
     images: ImageStoreState
   ) => CodeTile[]
   buildMap: (tiles: readonly CodeTile[]) => RenderedCell[]
   /** 詳細の見出し (コードの手前まで) */
   headOf: (num: string) => string
   readAsOf: (num: string) => ReadAs | undefined
-  /** 読み込みが済んだときの dock の一言 */
+  /** dock の一言 */
   hint: string
   /** «up/dw なし» の配置 (YMマップだけ、D-0313)。あると dock に切り替えが出る */
   flat?: {
@@ -57,18 +54,14 @@ type Props = {
 }
 
 function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
-  const { slots, restSlots, status, state } = useHundredsRepSlots(
-    spec.hundreds,
-    numbers
-  )
   const [withSub, setWithSub] = useSubRepMode()
   const [isFlat, setFlat] = useFlatMode(spec.flat?.storageKey)
   const flat = isFlat ? spec.flat : undefined
   const layout = flat ? flat.layout : spec.layout
   const images = useImageOverrides()
   const tiles = useMemo(
-    () => spec.buildTiles(numbers, dates, slots, images),
-    [spec, numbers, dates, slots, images]
+    () => spec.buildTiles(numbers, dates, images),
+    [spec, numbers, dates, images]
   )
   const entries = useMemo(
     () => new Map([...numbers, ...dates].map((entry) => [entry.num, entry])),
@@ -76,8 +69,9 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
   )
   const cells = useMemo(() => {
     const base = flat ? flat.buildMap(tiles) : spec.buildMap(tiles)
-    return withSub ? withAllReps(base, entries, restSlots, images) : base
-  }, [spec, flat, tiles, withSub, entries, restSlots, images])
+    return withSub ? withAllReps(base, entries, images) : base
+  }, [spec, flat, tiles, withSub, entries, images])
+  const status = useMemo(() => repStatusMap([...entries.values()]), [entries])
   const bounds = useMemo(() => getMapBounds(layout), [layout])
   const byNum = useMemo(
     () => new Map(tiles.map((tile) => [tile.num, tile])),
@@ -120,12 +114,7 @@ function WeekMapTab({ spec, numbers, dates, bookmarks, onToggleBm }: Props) {
     </DetailSheet>
   ) : null
 
-  const hint =
-    state === 'loading'
-      ? '代表を読み込み中…'
-      : state === 'error'
-        ? '代表を読めないので人の 1 番手で表示中'
-        : spec.hint
+  const hint = spec.hint
 
   return (
     <Screen

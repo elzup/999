@@ -1,78 +1,57 @@
 import { describe, it, expect } from 'vitest'
-import { candidatesOf, resolveSlot, candidateAt } from '../lib/choice'
-import type { NumberEntry } from '../data/schema'
+import {
+  candidateById,
+  isConcept,
+  labelsOf,
+  leadOf,
+  objectsOf,
+  personsOf,
+  workOf,
+} from '../lib/choice'
+import { item, viewOf } from './numberViewFixture'
 
-const base = (over: Partial<NumberEntry>): NumberEntry => ({
-  num: '079',
-  wh1: '',
-  wh1k: '',
-  wh1Img: '',
-  wh2: '',
-  wh2k: '',
-  wh2Img: '',
-  wh3: '',
-  wh3k: '',
-  wh3Img: '',
-  wm1: '',
-  wm1k: '',
-  wm1Img: '',
-  wm2: '',
-  wm2k: '',
-  wm2Img: '',
-  wm3: '',
-  wm3k: '',
-  wm3Img: '',
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-  ...over,
-})
+const e = viewOf('079', [
+  item('ナギ', 'なぎ', { repRank: 1 }),
+  item('泣く', 'なく', { role: 'action' }),
+  item('梨', 'なし', { role: 'object', work: 'g', wordMarks: ['u'] }),
+])
 
-describe('candidatesOf', () => {
-  it('語句が空でないスロットだけ返す', () => {
-    const e = base({ wh1: 'ナギ', wh1Img: 'a', wm1: '泣く', wm1Img: 'b' })
-    const cs = candidatesOf(e)
-    expect(cs.map((c) => c.slot)).toEqual(['wh1', 'wm1'])
-    expect(cs[1]).toMatchObject({ word: '泣く', img: 'b' })
+describe('leadOf', () => {
+  it('並びの先頭 (代表①) を返す', () => {
+    expect(leadOf(e)?.word.text).toBe('ナギ')
   })
 
-  it('wh2 / wm2 も候補に含む', () => {
-    const e = base({ wh1: 'A', wh2: 'B', wh2Img: 'i' })
-    expect(candidatesOf(e).map((c) => c.slot)).toEqual(['wh1', 'wh2'])
+  it('割り当てが無ければ null', () => {
+    expect(leadOf(viewOf('079', []))).toBeNull()
   })
 })
 
-describe('resolveSlot', () => {
-  const e = base({ num: '055', wh1: 'ナギ', wm1: '泣く' })
-
-  it('override を最優先', () => {
-    expect(resolveSlot(e, { '055': 'wm1' })).toBe('wm1')
-  })
-
-  it('override もリポジトリ既定も無ければ最初の候補', () => {
-    expect(resolveSlot(e, {})).toBe('wh1')
-  })
-
-  it('存在しないスロット指定は無視して候補にフォールバック', () => {
-    expect(resolveSlot(e, { '055': 'w9' })).toBe('wh1')
-  })
-
-  it('候補ゼロなら null', () => {
-    expect(resolveSlot(base({}), {})).toBeNull()
+describe('personsOf / objectsOf', () => {
+  it('役で分ける。動作は人にも物にも入らない', () => {
+    expect(personsOf(e).map((c) => c.word.text)).toEqual(['ナギ'])
+    expect(objectsOf(e).map((c) => c.word.text)).toEqual(['梨'])
   })
 })
 
-describe('candidateAt', () => {
-  it('指定スロットの候補を返す', () => {
-    const e = base({ wh1: 'ナギ', wm1: '泣く', wm1Img: 'b' })
-    expect(candidateAt(e, 'wm1')).toMatchObject({ word: '泣く', img: 'b' })
-    expect(candidateAt(e, null)).toBeNull()
+describe('candidateById', () => {
+  it('割り当ての ID で引く。無い ID と null は null', () => {
+    expect(candidateById(e, 'a_泣く')?.kana).toBe('なく')
+    expect(candidateById(e, 'a_無い')).toBeNull()
+    expect(candidateById(e, null)).toBeNull()
+  })
+})
+
+describe('タグ・印の欄', () => {
+  const pear = e.items[2]
+
+  it('タグは work の code、印は word と割り当ての印をつなげた配列', () => {
+    expect(workOf(pear)).toBe('g')
+    expect(workOf(e.items[0])).toBeNull()
+    expect(labelsOf({ ...pear, marks: ['x'] })).toEqual(['u', 'x'])
+  })
+
+  it('概念はタグ g の語', () => {
+    expect(isConcept(pear)).toBe(true)
+    expect(isConcept(e.items[0])).toBe(false)
   })
 })

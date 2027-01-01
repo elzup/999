@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { NumberEntrySchema, type NumberEntry } from '../data/schema'
+import type { NumberEntry } from '../data/schema'
 import { makeRng } from '../lib/kukuQuiz'
 import {
   assocPool,
@@ -7,10 +7,11 @@ import {
   buildAssocQuestion,
   buildAssocQuiz,
 } from '../lib/assocQuiz'
+import { item, viewOf } from './numberViewFixture'
 
-/** wh1 に語を持つ最小の NumberEntry を作る(空欄は語なし扱い) */
-const entry = (num: string, wh1: string, wh1k = ''): NumberEntry =>
-  NumberEntrySchema.parse({ num, wh1, wh1k })
+/** 人の語を 1 つ持つ番号 (空欄は語なし) */
+const entry = (num: string, word: string, kana = ''): NumberEntry =>
+  viewOf(num, word ? [item(word, kana)] : [])
 
 const ENTRIES: NumberEntry[] = [
   entry('101', 'いちおう', 'イチオウ'),

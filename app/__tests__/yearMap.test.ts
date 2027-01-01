@@ -11,7 +11,7 @@ import {
 } from '../lib/yearMap'
 import { XY_TO_Z } from '../data/constants'
 import { createImageStore } from '../lib/imageStore'
-import type { NumberEntry } from '../data/schema'
+import { item, viewOf } from './numberViewFixture'
 
 describe('classifyXY', () => {
   it('X(十の位)==Z は up', () => {
@@ -58,19 +58,9 @@ describe('membersByGroup', () => {
   })
 })
 
-const num = (n: string): NumberEntry => ({
-  num: n,
-  w1: '',
-  w1k: '',
-  w2: '',
-  w2k: '',
-  hito: '',
-  mono: '',
-  gainen: '',
-  catScore: null,
-  w1Score: null,
-  w2Score: null,
-})
+const hina = viewOf('017', [
+  item('ヒナ', 'ひな', { imageUrl: 'img017', imageSlot: 'w1' }),
+])
 
 describe('buildYearMap', () => {
   it('全 member を漏れなく配置する (合計 100 件・容量不足でも欠落しない)', () => {
@@ -92,7 +82,7 @@ describe('buildYearMap', () => {
 
   it('対応する 3桁 年コード番号 0XY (000-099) の画像を tile に紐付ける', () => {
     // 17 → 年コード番号 017
-    const cells = buildYearMap([{ ...num('017'), w1Img: 'img017', w1: 'ヒナ' }])
+    const cells = buildYearMap([hina])
     const tile = cells.flatMap((c) => c.tiles).find((t) => t.xy === '17')
     expect(tile?.num).toBe('017')
     expect(tile?.img).toBe('img017')
@@ -101,8 +91,7 @@ describe('buildYearMap', () => {
   it('選び直した絵 (ストア) があれば配信データの絵より先に出す', () => {
     const store = createImageStore()
     store.getState().pick('017', 'w1', { url: 'new017', hash: 'h' }, 'ヒナ')
-    const entry = { ...num('017'), w1Img: 'img017', w1: 'ヒナ' }
-    const cells = buildYearMap([entry], {}, undefined, store.getState())
+    const cells = buildYearMap([hina], undefined, store.getState())
     const tile = cells.flatMap((c) => c.tiles).find((t) => t.xy === '17')
     expect(tile?.img).toBe('new017')
   })

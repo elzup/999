@@ -124,7 +124,7 @@ function PickChip({
       {row.imageUrl ? (
         <img
           class="rp-thumb"
-          {...wordImage(row.imageUrl, 44, row.word)}
+          {...wordImage(row.imageUrl, 44, row.work === 'g')}
           alt=""
           loading="lazy"
         />

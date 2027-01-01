@@ -1,149 +1,42 @@
+// 番号 1 件の候補 = 割り当て 1 つ (PegItem)。並びは代表 → 評価 → 登録順 (サーバの byOrder)。
+// 語はタグ・印と分けたまま持つ (表記は word.text、タグは word.work、印は word.marks と marks。D-0367)
 import type { NumberEntry } from '../data/schema'
-import { splitVariants, variantTag } from './tagVariants'
-import { parseWord } from './wordTags'
+import type { PegItem } from './pegOps'
 
-const LEGACY_SLOT_MAP = {
-  w1: 'wh1',
-  w1_2: 'wh2',
-  w2: 'wm1',
-  w2_2: 'wm2',
-} as const
+export type Candidate = PegItem
 
-type CanonicalSlot = 'wh1' | 'wh2' | 'wh3' | 'wm1' | 'wm2' | 'wm3'
+/** 語のある候補。並びのまま */
+export const candidatesOf = (entry: NumberEntry): Candidate[] => entry.items
 
-type LegacySlot = keyof typeof LEGACY_SLOT_MAP
+/** 先頭の候補 (代表①、代表が無ければ評価の高い順の先頭)。語が無ければ null */
+export const leadOf = (entry: NumberEntry): Candidate | null =>
+  entry.items[0] ?? null
 
-/** 年マップが採用しうる候補スロット */
-export const SLOTS = ['wh1', 'wm1', 'wh2', 'wm2', 'wh3', 'wm3'] as const
-export type Slot = CanonicalSlot | LegacySlot
+/** 人の候補 (並びのまま) */
+export const personsOf = (entry: NumberEntry): Candidate[] =>
+  entry.items.filter((item) => item.word.role === 'person')
 
-export function normalizeSlot(slot?: string | null): CanonicalSlot | null {
-  if (!slot) return null
-  if ((SLOTS as readonly string[]).includes(slot)) return slot as CanonicalSlot
-  return (LEGACY_SLOT_MAP as Record<string, CanonicalSlot>)[slot] ?? null
-}
+/** 物の候補 (並びのまま) */
+export const objectsOf = (entry: NumberEntry): Candidate[] =>
+  entry.items.filter((item) => item.word.role === 'object')
 
-export type Candidate = {
-  slot: Slot
-  word: string
-  kana: string
-  img?: string
-  /** タグ違いで分けた語の出典タグ (D-0039)。分けていない語は undefined */
-  variant?: string
-}
-
-const SLOT_FIELDS: Record<
-  CanonicalSlot,
-  { word: keyof NumberEntry; kana?: keyof NumberEntry; img: keyof NumberEntry }
-> = {
-  wh1: { word: 'wh1', kana: 'wh1k', img: 'wh1Img' },
-  wm1: { word: 'wm1', kana: 'wm1k', img: 'wm1Img' },
-  wh2: { word: 'wh2', kana: 'wh2k', img: 'wh2Img' },
-  wm2: { word: 'wm2', kana: 'wm2k', img: 'wm2Img' },
-  wh3: { word: 'wh3', kana: 'wh3k', img: 'wh3Img' },
-  wm3: { word: 'wm3', kana: 'wm3k', img: 'wm3Img' },
-}
-
-/**
- * entry が実際に持つ (語句が空でない) 候補。出典タグが 2 つ以上ある語は
- * タグ 1 つずつの候補に分ける (同じ slot が続く)。分けた語の画像は
- * そのタグの画像だけを使い、スロットの画像は流用しない (別人の画像になるため)
- */
-export function candidatesOf(entry: NumberEntry): Candidate[] {
-  return slotCandidates(entry).flatMap((cand) => {
-    const words = splitVariants(cand.word)
-    if (words.length < 2) return [cand]
-    const tagImages = entry[`${cand.slot as CanonicalSlot}TagImg`] ?? {}
-    return words.map((word) => {
-      const variant = variantTag(word) ?? undefined
-      const img = variant ? tagImages[variant] || undefined : undefined
-      return { slot: cand.slot, word, kana: cand.kana, img, variant }
-    })
-  })
-}
-
-/** スロット単位の候補 (分けない)。スロットの位置で引く candidateAt や編集フォーム用 */
-export function slotCandidates(entry: NumberEntry): Candidate[] {
-  const out: Candidate[] = []
-  for (const slot of SLOTS) {
-    const canonical = normalizeSlot(slot)
-    if (!canonical) continue
-    const f = SLOT_FIELDS[canonical]
-    const word = slotText(entry, f.word, canonical, 'word')
-    if (!word) continue
-    out.push({
-      slot: canonical,
-      word,
-      kana: f.kana ? slotText(entry, f.kana, canonical, 'kana') : '',
-      img: slotText(entry, f.img, canonical, 'img') || undefined,
-    })
-  }
-  return out
-}
-
-/**
- * マップのタイルに出すスロットを決める。
- * 優先順位: 代表① (overrides = 編集画面で選んだ代表を num → スロットにしたもの) > 最初の候補。
- *
- * 以前はマップ専用の «採用» (端末の localStorage + ymapPicks.json) を別に持っていたが、
- * 編集画面の代表と二重になり、端末ごとにずれていた。代表 1 本に寄せた。
- */
-export function resolveSlot(
+/** 割り当ての ID で引く */
+export const candidateById = (
   entry: NumberEntry,
-  overrides: Readonly<Record<string, string>>
-): Slot | null {
-  const cands = candidatesOf(entry)
-  if (cands.length === 0) return null
-  const has = (s?: string | null): s is Slot =>
-    !!s && cands.some((c) => c.slot === normalizeSlot(s))
-  const ov = normalizeSlot(overrides[entry.num])
-  if (has(ov)) return ov
-  return cands[0].slot
-}
+  id: string | null | undefined
+): Candidate | null =>
+  (id ? entry.items.find((item) => item.id === id) : undefined) ?? null
 
-export function candidateAt(
-  entry: NumberEntry,
-  slot: Slot | null
-): Candidate | null {
-  if (!slot) return null
-  const canonical = normalizeSlot(slot)
-  if (!canonical) return null
-  return slotCandidates(entry).find((c) => c.slot === canonical) ?? null
-}
+/** 表示・検索に出す印 (word の印と割り当ての印) */
+export const labelsOf = (cand: Candidate): string[] => [
+  ...cand.word.marks,
+  ...cand.marks,
+]
 
-/**
- * DB の割り当て (表記 + よみ) が、配信データのこの番号の候補のどのスロットに当たるか。
- * 配信データの語はまだタグをつないだ形なので、本体 (parseWord の base) で比べる (段 4 で消す)
- */
-export function slotOfRow(
-  entry: NumberEntry,
-  row: { word: string; kana: string }
-): Slot | null {
-  const cands = [...candidatesOf(entry), ...slotCandidates(entry)]
-  const sameText = (c: Candidate) => parseWord(c.word).base === row.word
-  const exact = cands.find((c) => sameText(c) && c.kana === row.kana)
-  return (exact ?? cands.find(sameText))?.slot ?? null
-}
+/** 概念 (タグ g) の語か。画像に枠を付ける */
+export const isConcept = (cand: Pick<Candidate, 'word'>): boolean =>
+  cand.word.work?.code === 'g'
 
-function slotText(
-  entry: NumberEntry,
-  field: keyof NumberEntry,
-  slot: CanonicalSlot,
-  kind: 'word' | 'kana' | 'img'
-) {
-  const value = String(entry[field] || '').trim()
-  if (value) return value
-  if (slot === 'wh1' && kind === 'word') return String(entry.w1 || '').trim()
-  if (slot === 'wh1' && kind === 'kana') return String(entry.w1k || '').trim()
-  if (slot === 'wh1' && kind === 'img') return String(entry.w1Img || '').trim()
-  if (slot === 'wh2' && kind === 'word') return String(entry.w1_2 || '').trim()
-  if (slot === 'wh2' && kind === 'img')
-    return String(entry.w1_2Img || '').trim()
-  if (slot === 'wm1' && kind === 'word') return String(entry.w2 || '').trim()
-  if (slot === 'wm1' && kind === 'kana') return String(entry.w2k || '').trim()
-  if (slot === 'wm1' && kind === 'img') return String(entry.w2Img || '').trim()
-  if (slot === 'wm2' && kind === 'word') return String(entry.w2_2 || '').trim()
-  if (slot === 'wm2' && kind === 'img')
-    return String(entry.w2_2Img || '').trim()
-  return ''
-}
+/** タグ (works の code)。無ければ null */
+export const workOf = (cand: Candidate): string | null =>
+  cand.word.work?.code ?? null
