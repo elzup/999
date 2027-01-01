@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   HISTORY_LIMIT,
-  countFiles,
   fromSlotDocs,
   replaceImage,
   splitSlotKey,
@@ -54,15 +53,6 @@ describe('toSlotDocs / fromSlotDocs', () => {
     const input = files()
     toSlotDocs(input)
     expect(input).toEqual(files())
-  })
-
-  it('件数を数える', () => {
-    expect(countFiles(files())).toEqual({
-      images: 2,
-      keep: 1,
-      redo: 1,
-      candidates: 2,
-    })
   })
 })
 

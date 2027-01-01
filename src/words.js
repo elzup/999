@@ -71,16 +71,6 @@ export function splitConceptFields(monoRaw, gainenRaw = '') {
   }
 }
 
-export function mergeConceptFields(monoRaw, gainenRaw = '') {
-  const monoItems = parseTaggedItems(monoRaw)
-  const gainenItems = parseTaggedItems(gainenRaw).map((item) => ({
-    ...item,
-    tags: [...new Set([...stripTag(item.tags, 'g'), 'g'])],
-  }))
-
-  return serializeTaggedItems([...monoItems, ...gainenItems])
-}
-
 function firstString(raw, keys) {
   for (const key of keys) {
     const value = String(raw?.[key] ?? '').trim()

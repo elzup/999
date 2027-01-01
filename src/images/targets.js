@@ -12,10 +12,6 @@ import { expandVariants } from './tag-variants.js'
 // 保存済みのため旧名のまま持ち、3 番目は wh3 / wm3 の名前で持つ
 const WORD_SLOTS = ['w1', 'w1_2', 'wh3', 'w2', 'w2_2', 'wm3']
 
-// 番号の一括パイプライン (search/fetch スクリプト、words.tsv の旧 4 列) が受け持つ枠。
-// それ以外 (3 番目・タグ違いの枠) は語から直接検索する
-export const PIPELINE_SLOTS = ['w1', 'w2', 'w1_2', 'w2_2']
-
 /** 枠の正式名 (シート・DB の名前)。console の見出しに出す */
 export const CANONICAL_SLOT = {
   w1: 'wh1',

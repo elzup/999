@@ -32,21 +32,8 @@ export function writeJson(path, data) {
   renameSync(tmp, path)
 }
 
-export function loadCandidates() {
-  return readJson(PATHS.candidates, { version: 1, items: {} })
-}
-
 export function loadManifest() {
   return readJson(PATHS.manifest, { version: 1, images: {} })
-}
-
-export function loadRedo() {
-  return readJson(PATHS.redo, { version: 1, redo: {} })
-}
-
-// ロック: 気に入った画像を一括処理から保護する ("<num>:<slot>" -> true)
-export function loadKeep() {
-  return readJson(PATHS.keep, { version: 1, keep: {} })
 }
 
 export function isKept(keep, num, slot) {

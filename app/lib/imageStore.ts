@@ -159,19 +159,6 @@ const sameImage = (
   b: ReturnType<typeof slotImageOf>
 ) => a?.url === b?.url && a?.source === b?.source
 
-/** 1 枠に出す画像の URL (slotImageOf の順)。無ければ undefined */
-export function useSlotImage(
-  id: string,
-  slot: string,
-  word?: string,
-  fallback?: string
-) {
-  return useImageStore(
-    (state) => slotImageOf(state, id, slot, word, fallback),
-    sameImage
-  )
-}
-
 /** 枠の保存の状態 */
 export const useSlotSave = (id: string, slot: string) =>
   useImageStore((state) => state.saves[slotKeyOf(id, slot)])

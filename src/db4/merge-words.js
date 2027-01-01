@@ -9,8 +9,6 @@ import { roleFamily } from './roles.js'
 
 const MERGE_FAMILIES = ['person', 'thing']
 
-export const spellingKey = (word) => `${word.text}|${word.source ?? ''}`
-
 /** 語が使われている所: role の集まりと、kind ごとの記号・枠 */
 function usageOf(symbols) {
   return symbols.reduce((acc, symbol) => {
@@ -93,31 +91,6 @@ function spellingGroups(words) {
   })
 }
 
-/** @returns Map<まとめられる語の ID, まとめ先の ID> */
-export function mergePlan({ symbols, words }) {
-  const usage = usageOf(symbols)
-  const groups = spellingGroups(words)
-  const pairs = groups.flatMap((group) => {
-    if (group.length < 2) return []
-    const familiesOf = (w) =>
-      [...(usage.get(w.id)?.roles ?? [])].map((r) => roleFamily(r))
-    const groupFamilies = new Set(group.flatMap(familiesOf))
-    const byFamily = Object.groupBy(group, (w) =>
-      familyOf(usage.get(w.id)?.roles ?? new Set(), groupFamilies)
-    )
-    // まとめ先はタグ付きの語 (タグ無しをまとめ先にするとタグが消える)
-    const tagged = new Set(group.filter((w) => w.source).map((w) => w.id))
-    return Object.values(byFamily).flatMap((members) =>
-      bucketsOf(
-        members.map((w) => w.id),
-        usage,
-        tagged
-      ).flatMap(({ ids: [keep, ...rest] }) => rest.map((id) => [id, keep]))
-    )
-  })
-  return new Map(pairs)
-}
-
 /**
  * 保存のとき: この記号に新しく足した語を、他の記号にある同じ表記の語に結び付けるか (D-0178 / D-0179)。
  * @param word    新しく足した語 ({ text, source })
@@ -184,52 +157,3 @@ export function nearMatch({ word, role, symbol, near, usageOf: usage }) {
 }
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])]
-
-/** まとめた後の記号と語。語の性質 (属性・ラベル) は足し合わせ、画像はまとめ先を優先する */
-export function applyMerge({ symbols, words }, plan) {
-  const to = (id) => plan.get(id) ?? id
-  const nextSymbols = symbols.map((symbol) => {
-    const links = symbol.links.map((l) => ({ ...l, wordId: to(l.wordId) }))
-    const picks = symbol.rep?.picks
-      ?.map((p) => (p.wordId ? { ...p, wordId: to(p.wordId) } : p))
-      .filter(
-        (p, i, all) =>
-          !p.wordId || all.findIndex((q) => q.wordId === p.wordId) === i
-      )
-    return {
-      ...symbol,
-      links,
-      wordIds: [...new Set(links.map((l) => l.wordId))],
-      ...(symbol.rep ? { rep: { ...symbol.rep, picks } } : {}),
-    }
-  })
-  const byId = new Map(words.map((w) => [w.id, w]))
-  const absorbed = [...plan].reduce((acc, [from, keep]) => {
-    const base = acc.get(keep) ?? byId.get(keep)
-    const other = byId.get(from)
-    const attrs = union(base.attrs, other.attrs)
-    return new Map([
-      ...acc,
-      [
-        keep,
-        {
-          ...base,
-          labels: union(base.labels, other.labels),
-          ...(attrs.length ? { attrs } : {}),
-          ...(base.imageUrl || !other.imageUrl
-            ? {}
-            : { imageUrl: other.imageUrl }),
-        },
-      ],
-    ])
-  }, new Map())
-  const nextWords = words
-    .filter((w) => !plan.has(w.id))
-    .map((w) => absorbed.get(w.id) ?? w)
-  return {
-    symbols: nextSymbols,
-    words: nextWords,
-    removedIds: [...plan.keys()],
-    changedWordIds: [...absorbed.keys()],
-  }
-}

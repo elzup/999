@@ -27,10 +27,3 @@ export function buildSearchWord(w, tagMap = {}) {
     .replace(/\s+/g, ' ')
     .trim()
 }
-
-/**
- * 画像検索に渡すクエリ。title「語呂 999」は付与しない方針。
- */
-export function buildQuery(w) {
-  return buildSearchWord(w)
-}

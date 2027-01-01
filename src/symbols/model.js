@@ -92,25 +92,6 @@ const wordOf = (category, parsed) => ({
 
 const byId = (words) => Object.fromEntries(words.map((w) => [w.id, w]))
 
-/**
- * 記号ごとの語を 1 つの表にまとめる。語は id (種別 + 本体 + 出典) から中身が決まるので、
- * 同じ id なら中身も同じ。違ったら id の作り方の誤りなので、食い違いとして返す
- */
-export function mergeWords(lists) {
-  const sameWord = (a, b) =>
-    a.category === b.category && a.text === b.text && a.source === b.source
-  return lists.flat().reduce(
-    (acc, word) => {
-      const seen = acc.words[word.id]
-      if (!seen) return { ...acc, words: { ...acc.words, [word.id]: word } }
-      return sameWord(seen, word)
-        ? acc
-        : { ...acc, conflicts: [...acc.conflicts, [seen, word]] }
-    },
-    { words: {}, conflicts: [] }
-  )
-}
-
 /** 結び付き 1 つを、表記に戻せる形 (本体 + その記号でのタグ・ラベル) にする */
 const notationOf = (link, words) => ({
   text: words[link.wordId]?.text ?? '',

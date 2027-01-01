@@ -104,11 +104,6 @@ async function readNear(io, legacy, prevIds, tags) {
   return { near, nearUsage }
 }
 
-/** @returns {{ symbol, upsertWords, deleteWordIds }} 書いた中身 */
-/** カードなど番号以外: legacy は fromLegacy の入力 ({ cards: [card] }) */
-export const commitSymbolWrite = (io, plan, legacy) =>
-  commitNumberWrite(io, plan, undefined, legacy)
-
 export function commitNumberWrite(io, plan, nextDoc, legacy) {
   const result = syncNumber({
     prevSymbol: plan.prevSymbol,

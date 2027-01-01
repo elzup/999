@@ -18,11 +18,3 @@ export type TestFeature = {
   // このリスト内で最後に実施したテストに true。「前回」マーカーを表示する。
   lastDone?: boolean
 }
-
-export function groupTestFeaturesByInputMethod(features: TestFeature[]) {
-  return TEST_INPUT_METHODS.map((inputMethod) => ({
-    inputMethod,
-    label: TEST_INPUT_METHOD_LABEL[inputMethod],
-    features: features.filter((feature) => feature.inputMethod === inputMethod),
-  })).filter((group) => group.features.length > 0)
-}

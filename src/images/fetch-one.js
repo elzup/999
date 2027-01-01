@@ -199,7 +199,3 @@ async function loadOriginal(image, { saveOriginal, download }) {
   }
   return { buffer, originalUrl: await storeOriginal(buffer, saveOriginal) }
 }
-
-/** 上寄せで切り抜き直す (recropAt の上寄せ) */
-export const recropTop = ({ image, uploadWebp, saveOriginal }) =>
-  recropAt({ image, uploadWebp, saveOriginal, position: 'top' })

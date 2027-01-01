@@ -35,14 +35,6 @@ export function splitVariants(word) {
 
 export const variantSlot = (slot, tag) => `${slot}#${tag}`
 
-/** «w1_2#res» → { base: 'w1_2', tag: 'res' }。タグ無しは tag が null */
-export function parseSlot(slot) {
-  const at = slot.indexOf('#')
-  return at < 0
-    ? { base: slot, tag: null }
-    : { base: slot.slice(0, at), tag: slot.slice(at + 1) }
-}
-
 /**
  * 対象の枠を、タグ違いで分けた枠に置き換えて並べる。
  * 分けた枠の語は target[«旧スロット#タグ»] に入れて返す (console はこれを 1 枚のカードにする)

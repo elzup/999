@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_DOC_BYTES,
-  assertPreserves,
   buildNumberDoc,
   canonicalJson,
   docSizeBytes,
@@ -116,32 +115,6 @@ describe('firestore number document', () => {
 
     expect('rep' in doc).toBe(false)
     expect('ratings' in doc).toBe(false)
-  })
-
-  it('REQ-FS-008: refuses a write that would drop an existing rep', () => {
-    const current = { rep, ratings }
-
-    expect(assertPreserves(current, build())).toMatchObject({
-      error: 'rep would be dropped',
-    })
-    expect(assertPreserves(current, build({ rep, ratings })).ok).toBe(true)
-  })
-
-  it('REQ-FS-008: refuses a write that would overwrite ratings', () => {
-    const current = { ratings }
-    const clobbered = build({ ratings: [{ k: 'こい', w: '鯉', v: -1 }] })
-
-    expect(assertPreserves(current, clobbered)).toMatchObject({
-      error: 'ratings would be overwritten',
-    })
-  })
-
-  it('REQ-FS-008: is not fooled by field order coming back from Firestore', () => {
-    const current = {
-      rep: { confirmed: true, picks: [{ w: '鯉', k: 'こい' }] },
-    }
-
-    expect(assertPreserves(current, build({ rep })).ok).toBe(true)
   })
 
   it('REQ-FS-010: returns an error instead of throwing on null entries', () => {

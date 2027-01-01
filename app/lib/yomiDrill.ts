@@ -122,11 +122,6 @@ export function buildYomiQuestions(
   }))
 }
 
-/** scope 内の読みを 1 つでも使っている番号の集合 */
-export function scopedNums(items: readonly YomiItem[]): Set<string> {
-  return new Set(items.flatMap((item) => item.nums))
-}
-
 /**
  * 語からタグ (#akn) と末尾ラベル (-j) を落とす。4択の選択肢に編集用の記号が
  * 混ざると、語そのものより記号で見分けられてしまう。

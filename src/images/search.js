@@ -51,12 +51,3 @@ export async function searchImages(
   }
   return []
 }
-
-/**
- * 先頭候補だけ返す。
- * @returns {Promise<{imageUrl:string, sourcePage:string}|null>}
- */
-export async function searchImage(query, rejected = [], safe = true) {
-  const results = await searchImages(query, rejected, safe)
-  return results[0] || null
-}

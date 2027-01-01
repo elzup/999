@@ -3,15 +3,6 @@ import { encode } from './encoder.js'
 
 const TARGET_DIGITS = 3
 
-/** num -> w1k の Map（3桁番号のみ） */
-export function loadByNum() {
-  const byNum = new Map()
-  for (const e of loadWords()) {
-    if (/^\d{3}$/.test(e.num)) byNum.set(e.num, e.w1k)
-  }
-  return byNum
-}
-
 /** 3桁番号エントリ一覧（w1k/w2k 等を含む） */
 export function loadEntries() {
   return loadWords().filter((e) => /^\d{3}$/.test(e.num))

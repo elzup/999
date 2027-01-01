@@ -178,25 +178,3 @@ const SMALL_VOWEL_MAP = {
 export function normalizeSmallVowel(token) {
   return [...token].map((ch) => SMALL_VOWEL_MAP[kataToHira(ch)] ?? ch).join('')
 }
-
-export function buildReverseTable() {
-  const addEntry = (acc, key, kana) => ({
-    ...acc,
-    [key]: [...(acc[key] ?? []), kana],
-  })
-
-  const fromSingle = Object.entries(SINGLE_DIGIT).reduce(
-    (acc, [kana, digit]) => addEntry(acc, String(digit), kana),
-    {}
-  )
-
-  const fromDouble = Object.entries(DOUBLE_DIGIT).reduce(
-    (acc, [kana, digits]) => addEntry(acc, digits, kana),
-    fromSingle
-  )
-
-  return Object.entries(LONG_DIGIT).reduce(
-    (acc, [kana, digits]) => addEntry(acc, digits, kana),
-    fromDouble
-  )
-}

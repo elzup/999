@@ -4,8 +4,6 @@
 // 正本は Firestore、手元の 4 ファイルはその cache (D-0084)。
 // fromSlotDocs(toSlotDocs(files)) が元と一致することを投入の条件にする (REQ-IMG-003)。
 
-export const IMAGE_SLOTS = 'imageSlots'
-
 /** 差し替え前の画像を残す数。撮り直しを数回ぶん巻き戻せれば足りる */
 export const HISTORY_LIMIT = 5
 
@@ -70,16 +68,6 @@ export function fromSlotDocs(docs) {
     if (doc.candidate) candidates.items[key] = doc.candidate
   }
   return { manifest, keep, redo, candidates }
-}
-
-/** 件数の要約。投入前後の照合に使う */
-export function countFiles({ manifest, keep, redo, candidates }) {
-  return {
-    images: manifestKeys(manifest).length,
-    keep: Object.keys(keep.keep ?? {}).length,
-    redo: Object.keys(redo.redo ?? {}).length,
-    candidates: Object.keys(candidates.items ?? {}).length,
-  }
 }
 
 /**

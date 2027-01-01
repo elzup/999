@@ -33,23 +33,3 @@ export function snapshotEntryOf(symbol, wordsById) {
   }
   return null
 }
-
-/** 全件から写しを作る。@returns { [snapshotId]: { docs: { key: 旧の形 } } } */
-export function buildSnapshots({ symbols, words }) {
-  const wordsById = Object.fromEntries(words.map((w) => [w.id, w]))
-  const empty = Object.fromEntries(
-    [...NUMBER_SNAPSHOTS, DATES_SNAPSHOT, CARDS_SNAPSHOT].map((id) => [
-      id,
-      { docs: {} },
-    ])
-  )
-  return symbols.reduce((acc, symbol) => {
-    const id = snapshotIdOf(symbol.id)
-    const entry = id && snapshotEntryOf(symbol, wordsById)
-    if (!entry) return acc
-    return {
-      ...acc,
-      [id]: { docs: { ...acc[id].docs, [entry[0]]: entry[1] } },
-    }
-  }, empty)
-}

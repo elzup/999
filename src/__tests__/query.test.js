@@ -45,9 +45,3 @@ describe('buildSearchWord with tagMap', () => {
     expect(buildSearchWord('マオ#コードギアス', map)).toBe('マオ コードギアス')
   })
 })
-
-describe('buildQuery', () => {
-  it('title は付与しない (語のみ)', () => {
-    expect(buildQuery('マオ#コードギアス')).toBe('マオ コードギアス')
-  })
-})

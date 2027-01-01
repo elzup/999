@@ -41,20 +41,6 @@ const ymHeadOf = (num: string) => {
 }
 const noReadAs = () => undefined
 
-export const MY_CODE_SPEC: WeekCodeSpec = {
-  title: 'MYコード',
-  sub: '月 × 年頭 → 1桁 (120)',
-  list: MY_LIST,
-  cols: 10,
-  classify: classifyMy,
-  codeOf: myCodeOf,
-  headOf: myHeadOf,
-  readAsOf: myReadAs,
-  hundreds: MY_HUNDREDS,
-  buildTiles: buildMyTiles,
-  imagesKey: 'myCodeTab.images',
-}
-
 export const YM_CODE_SPEC: WeekCodeSpec = {
   title: 'YMコード',
   sub: '年頭 mod 4 (0→4) × 月 → 1桁 (48)',
@@ -70,16 +56,6 @@ export const YM_CODE_SPEC: WeekCodeSpec = {
     buildYmTiles(numbers, overrides, images),
   imagesKey: 'ymCodeTab.images',
   janFebNote: '1・2 月は前の年で引く (閏の判定なし)',
-}
-
-export const MY_MAP_SPEC: WeekMapSpec = {
-  layout: MY_MAP_LAYOUT,
-  hundreds: MY_HUNDREDS,
-  buildTiles: buildMyTiles,
-  buildMap: (tiles) => buildMyMap(tiles),
-  headOf: myHeadOf,
-  readAsOf: myReadAs,
-  hint: '区画 = MYコードの組 ・ 絵は代表① (10〜12 月は日付)',
 }
 
 export const YM_MAP_SPEC: WeekMapSpec = {

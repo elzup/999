@@ -1,4 +1,4 @@
-// zustand の vanilla ストアを Preact から購読するフック (imageStore / symbolStore で共用)。
+// zustand の vanilla ストアを Preact から購読するフック (imageStore / pegQueue で共用)。
 // zustand の React 用フックは react を要るので、Preact の hooks で同じことをする。
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { StoreApi } from 'zustand/vanilla'
@@ -30,7 +30,3 @@ export function useStoreSelector<S, T>(
   const now = selector(store.getState())
   return equal(value, now) ? value : now
 }
-
-/** 配列を中身の同一性 (Object.is) で比べる。selector が毎回新しい配列を返すとき用 */
-export const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
-  a.length === b.length && a.every((item, i) => Object.is(item, b[i]))

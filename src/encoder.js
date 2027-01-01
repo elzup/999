@@ -152,12 +152,3 @@ function encodePlain(input) {
   const digits = tokens.map((t) => t.value).join('')
   return { digits, tokens, youon4: false }
 }
-
-export function countDigits(input) {
-  return encode(input).digits.length
-}
-
-export function isThreeDigits(input) {
-  const { digits } = encode(input)
-  return digits.length === 3 && digits[0] !== '0'
-}

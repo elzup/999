@@ -202,14 +202,6 @@ export function saveCardTrainSettings(settings: CardTrainSettings) {
   saveJson('cardTrainSettings999', settings)
 }
 
-export function loadWeekdayRecords(): QuizRecord[] {
-  return loadJson('weekday999', RecordsSchema, [])
-}
-
-export function saveWeekdayRecords(records: QuizRecord[]) {
-  saveJson('weekday999', records)
-}
-
 // 九九 1 問ずつの成績 (キーは左辺 "27x4")。段の画面の線と表に使う。
 // 段ごとの最高点だけを持っていた旧 kukuAbScores999 は読まない (1 問ずつに置き換え、D-0323)
 export function loadKukuStats(): KukuStats {

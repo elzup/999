@@ -140,27 +140,3 @@ describe('encode', () => {
     expect(() => encode('ゑ')).toThrow('Unknown kana')
   })
 })
-
-describe('countDigits', () => {
-  it.each([
-    ['きれい', 3],
-    ['にし', 2],
-    ['きゃく', 3],
-    ['まち', 4],
-    ['はいく', 3],
-  ])('%s → %d桁', (input, expected) => {
-    expect(countDigits(input)).toBe(expected)
-  })
-})
-
-describe('isThreeDigits', () => {
-  it.each([
-    ['きれい', true],
-    ['きゃく', true],
-    ['はいく', true],
-    ['にし', false],
-    ['まち', false],
-  ])('%s → %s', (input, expected) => {
-    expect(isThreeDigits(input)).toBe(expected)
-  })
-})

@@ -11,17 +11,6 @@ export function IconNum() {
   )
 }
 
-export function IconD2() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  )
-}
-
 export function IconKuku() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -119,16 +108,6 @@ export function IconPi() {
       <path d="M6 5h12" />
       <path d="M10 5v14" />
       <path d="M16 5v10c0 2.2 1.8 4 4 4" />
-    </svg>
-  )
-}
-
-export function IconD3() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="8.5" y="14" width="7" height="7" rx="1" />
     </svg>
   )
 }

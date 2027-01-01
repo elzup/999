@@ -50,12 +50,6 @@ const TO_HANKAKU = new Map([
   ['゚', 'ﾟ'],
 ])
 
-/** ひらがな → 読まないかなの書き方 (半角カナ)。ざ → ｻﾞ。半角に無い字 (ゎ など) はそのまま */
-export const toSkipKana = (hira) =>
-  [...toKata(hira).normalize('NFD')]
-    .map((ch) => TO_HANKAKU.get(ch) ?? ch)
-    .join('')
-
 const toKata = (s) =>
   s.replace(/[ぁ-ゖ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60))
 

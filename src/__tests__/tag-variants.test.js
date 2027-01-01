@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  expandVariants,
-  parseSlot,
-  splitVariants,
-} from '../images/tag-variants.js'
+import { expandVariants, splitVariants } from '../images/tag-variants.js'
 import { splitVariants as appSplitVariants } from '../../app/lib/tagVariants.ts'
 import { buildTargets, imageFieldsOf } from '../images/targets.js'
 import { tagImagesOf } from '../images/tag-images.js'
@@ -69,10 +65,5 @@ describe('expandVariants', () => {
     expect(tagImagesOf({ 'wm3#x': { url: 'v' } })).toEqual({
       wm3TagImg: { x: 'v' },
     })
-  })
-
-  it('parseSlot', () => {
-    expect(parseSlot('w1_2#res')).toEqual({ base: 'w1_2', tag: 'res' })
-    expect(parseSlot('P')).toEqual({ base: 'P', tag: null })
   })
 })

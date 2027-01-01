@@ -104,9 +104,6 @@ export function originalKey(webpBuffer) {
   return `words/orig/${hashKey(webpBuffer).hash}.webp`
 }
 
-/** 上寄せで 400x400 にクロップ (顔が上にある画像の救済用) */
-export const toWebpTop = (input) => toWebpAt(input, 'top')
-
 // 画面での表示は最大 72px (スライド)。3 倍密度でも 216px で足りるので 240px、
 // 28〜34px の一覧 (一度に大量に出る) は 3 倍で 102px 前後なので 96px を用意する。
 // 400px の原本は console など大きく出す場所のために残す

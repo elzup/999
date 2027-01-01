@@ -5,7 +5,6 @@ import {
   fromCard,
   fromNumberDoc,
   fromNumberEntry,
-  mergeWords,
   parseNotation,
   resolveRefs,
   splitSources,
@@ -154,14 +153,5 @@ describe('カード', () => {
     const { symbol, words } = fromCard(card)
     expect(symbol.links.find((l) => l.wordId === 'mono|ニス|').rating).toBe(3)
     expect(toCard(symbol, byId(words))).toEqual(card)
-  })
-
-  it('番号の物のニスと、カードの物のニスは同じ語', () => {
-    const fromNumber = fromNumberEntry(
-      entry({ num: '233', mono: 'ニス', wm1: 'ニス' })
-    )
-    const merged = mergeWords([fromNumber.words, fromCard(card).words])
-    expect(Object.keys(merged.words)).toContain('mono|ニス|')
-    expect(merged.conflicts).toEqual([])
   })
 })
