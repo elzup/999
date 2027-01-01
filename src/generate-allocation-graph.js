@@ -1,12 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadEntries, analyzeGroups } from './goro-extract.js'
-import { extractName, isKanaOnly, toHiragana } from './words.js'
+import { analyzeGroups } from './goro-extract.js'
+import { extractName, isKanaOnly, loadWords, toHiragana } from './words.js'
 
 // --- compute distributions ---------------------------------------------------
 
-const entries = loadEntries()
+const entries = loadWords().filter((e) => /^\d{3}$/.test(e.num))
 
 /** 予備語(w1_2/w2_2)はかな化できる語のみ読みにする(漢字は除外) */
 function kanaOf(word) {

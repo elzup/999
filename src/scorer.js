@@ -139,6 +139,27 @@ export function score(input, targetDigits = 3) {
   }
 }
 
+/**
+ * 割り当て 1 つのスコア (よみ + 印の減点)。語をタグ・印と分けて持つ形 (D-0367) 用。
+ * 減点は scoreWithLabel と同じ: 語呂強引 (割り当ての印 x) と 馴染みがない (評価 -1、旧 -n)
+ */
+export function scoreOfAssignment(
+  { kana, marks = [], rating = null },
+  targetDigits = 3
+) {
+  const result = score(kana, targetDigits)
+  const tags = [
+    ...(marks.includes('x') ? ['-x'] : []),
+    ...(rating === -1 ? ['-n'] : []),
+  ]
+  const penalty = tags.reduce((sum, tag) => sum + LABEL_PENALTIES[tag], 0)
+  return {
+    ...result,
+    labelPenalty: { tags, penalty },
+    score: round1(result.score + penalty),
+  }
+}
+
 export function scoreWithLabel(input, label, targetDigits = 3) {
   const result = score(input, targetDigits)
   const labelPenalty = getLabelPenalty(label)

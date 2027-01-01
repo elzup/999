@@ -36,24 +36,30 @@ describe('toYomiKey', () => {
 })
 
 describe('buildYomiUse', () => {
-  it('w1k/w2k に現れた読みの番号を集める', () => {
+  // 割り当て 1 つ = 番号・割り当ての ID・よみ
+  const row = (num, id, kana) => ({ num, id, kana })
+
+  it('よみに現れた読みの割り当てを集める', () => {
     const use = buildYomiUse([
-      { num: '428', w1k: 'ちゃんぴおん', w2k: '' },
-      { num: '283', w1k: '', w2k: 'ちゃぶだい' },
-      { num: '058', w1k: 'ふぁん', w2k: '' },
+      row('428', 'a_p428', 'ちゃんぴおん'),
+      row('283', 'a_o283', 'ちゃぶだい'),
+      row('058', 'a_p058', 'ふぁん'),
     ])
     expect(use['ちゃ']).toEqual([
-      { num: '283', slot: 'w2' },
-      { num: '428', slot: 'w1' },
+      { num: '283', id: 'a_o283' },
+      { num: '428', id: 'a_p428' },
     ])
-    expect(use['ふぁ']).toEqual([{ num: '058', slot: 'w1' }])
+    expect(use['ふぁ']).toEqual([{ num: '058', id: 'a_p058' }])
   })
 
-  it('同じ番号・同じスロットは重複させない (スロット違いは残す)', () => {
-    const use = buildYomiUse([{ num: '288', w1k: 'ちゃちゃ', w2k: 'ちゃ' }])
+  it('同じ割り当ては重複させない (同じ番号の別の割り当ては残す)', () => {
+    const use = buildYomiUse([
+      row('288', 'a_p', 'ちゃちゃ'),
+      row('288', 'a_o', 'ちゃ'),
+    ])
     expect(use['ちゃ']).toEqual([
-      { num: '288', slot: 'w1' },
-      { num: '288', slot: 'w2' },
+      { num: '288', id: 'a_o' },
+      { num: '288', id: 'a_p' },
     ])
   })
 
@@ -65,27 +71,25 @@ describe('buildYomiUse', () => {
 
   it('長音を母音でつづった語も長音の読みに数える (かあ = かー)', () => {
     const use = buildYomiUse([
-      { num: '985', w1k: 'かあこ', w2k: '' },
-      { num: '985', w1k: '', w2k: 'があこ' },
-      { num: '506', w1k: 'こおろ', w2k: '' },
-      { num: '111', w1k: 'いいい', w2k: '' },
+      row('985', 'a_1', 'かあこ'),
+      row('985', 'a_2', 'があこ'),
+      row('506', 'a_3', 'こおろ'),
+      row('111', 'a_4', 'いいい'),
     ])
     expect(use['かー']).toEqual([
-      { num: '985', slot: 'w1' },
-      { num: '985', slot: 'w2' },
+      { num: '985', id: 'a_1' },
+      { num: '985', id: 'a_2' },
     ])
-    expect(use['こー']).toEqual([{ num: '506', slot: 'w1' }])
-    expect(use['いー']).toEqual([{ num: '111', slot: 'w1' }])
+    expect(use['こー']).toEqual([{ num: '506', id: 'a_3' }])
+    expect(use['いー']).toEqual([{ num: '111', id: 'a_4' }])
   })
 
   it('母音でつづっても数字が長音と違えば数えない (すう は 337、すー は 37)', () => {
-    const use = buildYomiUse([{ num: '337', w1k: 'すう', w2k: '' }])
+    const use = buildYomiUse([row('337', 'a_1', 'すう')])
     expect(use['すー']).toEqual([])
   })
 
   it('表に無いかなを含む語は飛ばす (throw しない)', () => {
-    expect(() =>
-      buildYomiUse([{ num: '000', w1k: 'abc', w2k: '' }])
-    ).not.toThrow()
+    expect(() => buildYomiUse([row('000', 'a_1', 'abc')])).not.toThrow()
   })
 })

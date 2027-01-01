@@ -287,7 +287,11 @@ export async function prepareSlotViews(db, get, ids) {
     )
 }
 
-export function createTableSlotStore({ db }) {
+/**
+ * derive を渡すと、画像を書くのと同じ transaction でほかの写しも直す (配信データの delivered.js)。
+ * 渡し方は store.js の runOperation と同じ ({ db, get, after, changes } → [{ collection, id, data }])
+ */
+export function createTableSlotStore({ db, derive }) {
   let docs = null
   let pulledAt = null
 
@@ -372,6 +376,10 @@ export function createTableSlotStore({ db }) {
       )
       const at = applied.doc.updatedAt ?? new Date().toISOString()
       const views = build(changes, at)
+      // 写しの読みも書く前に済ませる (transaction は読み終えてから書く)
+      const derived = derive
+        ? await derive({ db, get, after: applyChanges(t, changes), changes })
+        : []
 
       for (const change of changes) {
         const ref = refOf(db, change.table, change.put ?? change.remove)
@@ -380,6 +388,8 @@ export function createTableSlotStore({ db }) {
       }
       for (const view of views)
         tx.set(db.collection(SLOT_VIEWS).doc(view.id), view)
+      for (const doc of derived)
+        tx.set(db.collection(doc.collection).doc(doc.id), doc.data)
       return applied
     })
   }

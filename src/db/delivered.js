@@ -3,8 +3,9 @@
 //
 // 写しは collection «delivered» の文書に分けて持つ (Firestore の 1 文書 1MiB に収めるため):
 //   words_<n>       { words: { [wordId]: { text, role, work, marks, imageUrl } } }   (word の id で 4 つに分ける)
-//   pegs_<category> { pegs: { [pegId]: { repConfirmed, items: [{ id, wordId, kana, rating, repRank, marks }] } } }
+//   pegs_<category> { pegs: { [pegId]: { repConfirmed, items: [{ id, wordId, kana, rating, repRank, marks, imageSlot }] } } }
 // word を書き換えると、その word を出すすべての peg に効く (peg ごとに語を埋め込まない)
+import { imageSlotsOf } from './slot-store.js'
 import { byOrder } from './view.js'
 
 export const DELIVERED = 'delivered'
@@ -19,6 +20,9 @@ export function wordShardOf(wordId) {
 }
 
 export const pegShardOf = (category) => `pegs_${category}`
+
+/** 画像の置き場 (043:w1) を持つカテゴリ。画面の画像の口はまだ位置で引くので、割り当てに位置を添える (段 5 で消す) */
+const IMAGE_SLOT_CATEGORIES = new Set(['number', 'date', 'card'])
 
 /** 配信する word 1 件。画像は word に付く (word_images の current) */
 export function deliveredWord(t, word) {
@@ -45,6 +49,9 @@ export function deliveredPeg(t, pegId, category) {
   const state = t.peg_categories.find(
     (r) => r.peg_id === pegId && r.category === category
   )
+  const slots = IMAGE_SLOT_CATEGORIES.has(category)
+    ? imageSlotsOf(t, pegId, category)
+    : new Map()
   const items = t.assignments
     .filter((a) => a.peg_id === pegId && a.category === category)
     .sort(byOrder)
@@ -58,6 +65,7 @@ export function deliveredPeg(t, pegId, category) {
         .filter((m) => m.assignment_id === a.id)
         .map((m) => m.mark)
         .sort(),
+      imageSlot: slots.get(a.id) ?? null,
     }))
   return { repConfirmed: Boolean(state?.rep_confirmed), items }
 }

@@ -58,6 +58,18 @@ async function setup({ build = true } = {}) {
 const itemsOf = (data, category, pegId) => data.pegs[category][pegId].items
 
 describe('buildDelivered / readDelivered', () => {
+  it('割り当てに画像の置き場の位置を添える (人は w1・物は w2、カードは役の頭文字)', async () => {
+    const { read } = await setup()
+    const data = await read()
+    const slotOf = (category, pegId, text) =>
+      itemsOf(data, category, pegId).find(
+        (i) => data.words[i.wordId].text === text
+      ).imageSlot
+    expect(slotOf('number', 'dec:009', '牧')).toBe('w1')
+    expect(slotOf('number', 'dec:009', '薪')).toBe('w2')
+    expect(slotOf('card', 'card:D6', '薪')).toBe('O')
+  })
+
   it('写しが無ければ表から作って書き、word と割り当てを分けて返す', async () => {
     const { db, read } = await setup({ build: false })
     const data = await read()

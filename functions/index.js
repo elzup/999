@@ -180,13 +180,18 @@ let imageSlots = null
 // 画像の置き場の口 (src/db/slot-store.js)。1 枠ずつ transaction で書く
 async function loadImageSlots() {
   if (!imageSlots) {
-    const [{ db }, docs, tableSlots] = await Promise.all([
+    const [{ db }, docs, tableSlots, delivered] = await Promise.all([
       loadFirestoreLib(),
       import('./lib/images/slot-docs.js'),
       import('./lib/db/slot-store.js'),
+      import('./lib/db/delivered.js'),
     ])
-    // 画像は word に付く。置き場の口だけを表の上に作る
-    const slots = tableSlots.createTableSlotStore({ db: db.base })
+    // 画像は word に付く。置き場の口だけを表の上に作る。
+    // 選んだ画像は配信データの写し (word の imageUrl) にも同じ transaction で入れる
+    const slots = tableSlots.createTableSlotStore({
+      db: db.base,
+      derive: delivered.deriveDelivered,
+    })
     imageSlots = { slots, docs, fetcher: createImageFetcher() }
   }
   return imageSlots

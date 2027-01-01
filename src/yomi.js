@@ -71,47 +71,44 @@ export function spelledLongKey(head, tail) {
 }
 
 /**
- * 各2文字読みを実際に割り当てている「番号 × スロット」を集める。
- * 対象は本命語 (w1k) と対抗語 (w2k) のみ。予備語 (w1_2/w2_2) は編集途中の候補なので数えない。
+ * 各2文字読みを実際に使っている割り当てを集める。rows は数える割り当て (番号・割り当ての ID・よみ)。
+ * どれを数えるか (本命・対抗だけ等) は呼ぶ側が決める。
  *
- * 番号だけでなく slot も残すのが要点。キーは濁点を畳んだ表キー (びょ → ひょ) なので、
- * 受け手がかなの部分一致でスロットを当て直すことはできない。番号だけ渡すと
+ * 番号だけでなく割り当ての ID も残すのが要点。キーは濁点を畳んだ表キー (びょ → ひょ) なので、
+ * 受け手がかなの部分一致で語を当て直すことはできない。番号だけ渡すと
  * 773 (本命 ななみん / 対抗 にゅさ) のように、読みを含まない語を出題してしまう。
- * @returns {Record<string, {num: string, slot: 'w1'|'w2'}[]>} かな → 割当先 (重複なし・番号昇順)
+ * @param {{ num: string, id: string, kana: string }[]} rows
+ * @returns {Record<string, {num: string, id: string}[]>} かな → 割当先 (重複なし・番号昇順)
  */
-export function buildYomiUse(entries) {
+export function buildYomiUse(rows) {
   const use = new Map(TWO_CHAR_YOMI.map((y) => [y.kana, new Map()]))
 
-  for (const entry of entries) {
-    for (const slot of ['w1', 'w2']) {
-      const kana = entry[slot + 'k']
-      if (!kana) continue
-      let tokens
-      try {
-        tokens = encode(kana).tokens
-      } catch {
-        // 表に無いかなを含む語 (誤記・未整備) は数えない。check:errors 側の担当。
-        continue
-      }
-      const hit = (key) =>
-        use.get(key).set(entry.num + ':' + slot, { num: entry.num, slot })
-      tokens.forEach((token, i) => {
-        // 半指定 (チャ) は 2 字読みを 1 桁しか使っていないので、2 字読みの使用に数えない
-        if (token.half) return
-        const key = toYomiKey(token.kana)
-        if (key) hit(key)
-        const next = tokens[i + 1]
-        const long = next && !next.half ? spelledLongKey(token, next) : null
-        if (long) hit(long)
-      })
+  for (const row of rows) {
+    if (!row.kana) continue
+    let tokens
+    try {
+      tokens = encode(row.kana).tokens
+    } catch {
+      // 表に無いかなを含む語 (誤記・未整備) は数えない。check:errors 側の担当。
+      continue
     }
+    const hit = (key) => use.get(key).set(row.id, { num: row.num, id: row.id })
+    tokens.forEach((token, i) => {
+      // 半指定 (チャ) は 2 字読みを 1 桁しか使っていないので、2 字読みの使用に数えない
+      if (token.half) return
+      const key = toYomiKey(token.kana)
+      if (key) hit(key)
+      const next = tokens[i + 1]
+      const long = next && !next.half ? spelledLongKey(token, next) : null
+      if (long) hit(long)
+    })
   }
 
   return Object.fromEntries(
     [...use].map(([kana, hits]) => [
       kana,
       [...hits.values()].sort(
-        (a, b) => a.num.localeCompare(b.num) || a.slot.localeCompare(b.slot)
+        (x, y) => x.num.localeCompare(y.num) || x.id.localeCompare(y.id)
       ),
     ])
   )

@@ -1,12 +1,7 @@
-import { loadWords } from './words.js'
 import { encode } from './encoder.js'
 
+// 端末 (割り当てグラフ) も読むので node:fs を使わない
 const TARGET_DIGITS = 3
-
-/** 3桁番号エントリ一覧（w1k/w2k 等を含む） */
-export function loadEntries() {
-  return loadWords().filter((e) => /^\d{3}$/.test(e.num))
-}
 
 /** かな1語を位置集合 P で分類。語が無ければ null。 */
 export function classify(kana, P) {
