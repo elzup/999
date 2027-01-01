@@ -1,5 +1,5 @@
 // /db/ops への書き込みをすべて通す保存キュー。アプリで 1 本だけ持つ (pegQueue())。
-// 番号の旧キュー (opQueue.ts) と同じ原則:
+// 原則:
 // - 押した瞬間に積み、画面へ反映して黄 (保存待ち) にする。ボタンはロックしない
 // - 画面に出す見え方 = サーバが返した最後の見え方 + まだ送っていない操作 (pegOps.ts の applyOp)
 // - 送れたら緑。圏外・タイムアウト・5xx は黄のまま積んでおき、間隔を空けて送り直す
@@ -18,11 +18,14 @@ import {
   type PegView,
   type PegWork,
 } from './pegOps'
-import { fetchPegView, isRetryable, postOp } from './pegApi'
+import { fetchPegView, fetchPegViews, isRetryable, postOp } from './pegApi'
 import { loadEditorToken } from './editorAuth'
 import { useStoreSelector } from './storeHook'
 
 export type SaveMark = 'pending' | 'saved' | 'error'
+
+/** まとめ読み 1 回の上限 (GET /db/pegs?ids= の MAX_PEGS) */
+const MANY_CHUNK = 120
 
 type Entry = { seq: number; op: DbOp; message?: string }
 
@@ -40,6 +43,11 @@ export type PegQueueState = {
 export type PegQueueDeps = {
   send: (op: DbOp) => Promise<void>
   read: (pegId: string, category: PegCategory) => Promise<PegView>
+  /** まとめて読む (無い peg は返さない)。1 回に渡す数は MANY_CHUNK まで */
+  readMany?: (
+    pegIds: string[],
+    category: PegCategory
+  ) => Promise<Record<string, PegView>>
   storage?: { load: () => string | null; save: (text: string) => void }
   /** 緑を見せておく時間 */
   savedMs?: number
@@ -138,6 +146,35 @@ export function createPegQueue(deps: PegQueueDeps) {
       bases: { ...s.bases, [`${pegId}|${category}`]: view },
     }))
     return view
+  }
+
+  /** いくつもの peg をまとめて読む (一覧・代表選び)。読めた見え方だけ置く */
+  async function loadMany(pegIds: string[], category: PegCategory) {
+    const readMany =
+      deps.readMany ??
+      (async (ids: string[], cat: PegCategory) =>
+        Object.fromEntries(
+          await Promise.all(
+            ids.map(async (id) => [id, await deps.read(id, cat)] as const)
+          )
+        ))
+    const chunks = Array.from(
+      { length: Math.ceil(pegIds.length / MANY_CHUNK) },
+      (_, i) => pegIds.slice(i * MANY_CHUNK, (i + 1) * MANY_CHUNK)
+    )
+    const parts = await Promise.all(
+      chunks.map((ids) => readMany(ids, category))
+    )
+    const found = Object.assign({}, ...parts) as Record<string, PegView>
+    store.setState((s) => ({
+      bases: {
+        ...s.bases,
+        ...Object.fromEntries(
+          Object.entries(found).map(([id, view]) => [`${id}|${category}`, view])
+        ),
+      },
+    }))
+    return found
   }
 
   /** 送り終えた操作が触った見え方を読み直す (まだ同じ相手への操作が残っていれば後回し) */
@@ -248,6 +285,7 @@ export function createPegQueue(deps: PegQueueDeps) {
   return {
     store,
     load,
+    loadMany,
     enqueue,
     resume,
     viewsOf,
@@ -286,6 +324,8 @@ function defaultDeps(): PegQueueDeps {
   return {
     send: (op) => postOp(op, loadEditorToken()),
     read: (pegId, category) => fetchPegView(pegId, category, loadEditorToken()),
+    readMany: (pegIds, category) =>
+      fetchPegViews(pegIds, category, loadEditorToken()),
     storage: {
       load: () => localStorage.getItem(STORAGE_KEY),
       save: (text) => localStorage.setItem(STORAGE_KEY, text),
@@ -301,8 +341,18 @@ export function usePegView(key: string): PegView | undefined {
   return useStoreSelector(queue.store, (s) => queue.viewsOf(s)[key])
 }
 
-/** その見え方に効く保存待ちの数 */
-export function usePegPending(key: string): number {
+/** いくつもの見え方 (並びは keys のまま)。どれかが変わったときだけ描き直す */
+export function usePegViews(keys: readonly string[]): (PegView | undefined)[] {
+  const queue = pegQueue()
+  return useStoreSelector(
+    queue.store,
+    (s) => keys.map((key) => queue.viewsOf(s)[key]),
+    (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+  )
+}
+
+/** その見え方に効く保存待ちの数 (key を省くとアプリ全体) */
+export function usePegPending(key?: string): number {
   const queue = pegQueue()
   return useStoreSelector(queue.store, () => queue.pendingCount(key))
 }

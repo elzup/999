@@ -43,7 +43,7 @@ const sideArb = (role) =>
           word: notationArb(role),
           kana: kanaArb,
           imageUrl: fc.constantFrom('', 'u1'),
-          // 画像を確定すると付く欄 (console-writes の confirmImage)
+          // 画像を確定すると付く欄
           confirmedFor: textArb,
           tagImages: fc.constant({ a: 'u2' }),
         },

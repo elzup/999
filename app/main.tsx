@@ -2,7 +2,6 @@
 import { render } from 'preact'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
-import { listenWriteQueue, writeQueue } from './lib/writeQueue'
 import { pegQueue } from './lib/pegQueue'
 import { imageSaveQueue } from './lib/imagePicker'
 import { imageStore } from './lib/imageStore'
@@ -10,7 +9,6 @@ import { isTestScreenOpen, subscribeTestScreens } from './lib/testScreens'
 import './style.css'
 
 // 前回送り切れなかった書き込み (端末に残したキュー) を、どの画面を開いても続きから送る
-const queue = writeQueue()
 const dbQueue = pegQueue()
 const imageQueue = imageSaveQueue()
 
@@ -29,11 +27,7 @@ const updateSW = registerSW({
     waiting = true
     const apply = () => {
       // 画像の保存キューも待つ (送っている最中に入れ替えると、続きは次の起動まで送られない)
-      if (
-        queue.pendingCount() > 0 ||
-        dbQueue.pendingCount() > 0 ||
-        imageQueue.pendingCount() > 0
-      ) {
+      if (dbQueue.pendingCount() > 0 || imageQueue.pendingCount() > 0) {
         return false
       }
       if (isTestScreenOpen()) return false
@@ -41,11 +35,6 @@ const updateSW = registerSW({
       return true
     }
     if (apply()) return
-    const stopNumbers = listenWriteQueue({
-      onChange: () => {
-        if (apply()) stop()
-      },
-    })
     const stopPegs = dbQueue.store.subscribe(() => {
       if (apply()) stop()
     })
@@ -56,7 +45,6 @@ const updateSW = registerSW({
       if (apply()) stop()
     })
     const stop = () => {
-      stopNumbers()
       stopPegs()
       stopImages()
       stopTests()

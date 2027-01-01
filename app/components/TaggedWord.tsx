@@ -18,6 +18,32 @@ export function hasMarks(word: string): boolean {
 }
 
 /**
+ * 構造化した語 (表記・タグ・印を別々に持つ) をタグ付きの見た目で出す。DB から読んだ語はこちら (D-0367)
+ */
+export function StructuredWord({
+  text,
+  work,
+  labels = [],
+  short = false,
+}: {
+  text: string
+  /** タグ (works の code) */
+  work?: string | null
+  /** 印 (word の印と割り当ての印) */
+  labels?: readonly string[]
+  short?: boolean
+}) {
+  return (
+    <WordMarks
+      base={text}
+      tags={work ? [work] : []}
+      labels={labels}
+      short={short}
+    />
+  )
+}
+
+/**
  * 右肩のタグは id ではなく表示名で出す (ipra → アイドリープライド)。
  * 表示名はシートの title (正式名)、無ければ short_title (略称)。short の所だけ略称を先に引く。どちらも無いタグだけ id。
  * showNames={false} は id のまま出す (使う所は無くした。比べたいときの逃げ道)
@@ -33,6 +59,30 @@ function TaggedWord({
   short?: boolean
 }) {
   const { base, tags, labels } = parseWord(word)
+  return (
+    <WordMarks
+      base={base}
+      tags={tags}
+      labels={labels}
+      short={short}
+      showNames={showNames}
+    />
+  )
+}
+
+function WordMarks({
+  base,
+  tags,
+  labels,
+  short,
+  showNames = true,
+}: {
+  base: string
+  tags: readonly string[]
+  labels: readonly string[]
+  short: boolean
+  showNames?: boolean
+}) {
   const shortNames = useTagNames()
   const longNames = useLongTagNames()
   const names = short ? shortNames : longNames

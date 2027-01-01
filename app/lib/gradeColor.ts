@@ -1,6 +1,6 @@
 // 語・番号の格 (悪い順と同じ判定: worstRank.ts) を画面に出すときの色と並び。
 // 格はどの画面でもこの 1 か所の色で塗る (D-0171)。色は 20 段の連続した色相 (C-4)。
-import type { NumberDoc } from './numberApi'
+import type { NumberView } from './numberView'
 import {
   better,
   LEVEL,
@@ -28,9 +28,9 @@ export type NumberGrade = number | 'bad' | null
 
 export function numberGrade(
   num: string,
-  doc: NumberDoc | undefined
+  v: NumberView | undefined
 ): NumberGrade {
-  const row = worstRowOf(num, doc)
+  const row = worstRowOf(num, v)
   if (row.level === LEVEL.none) return null
   if (row.level === LEVEL.onlyBad) return 'bad'
   return row.basis?.worst ?? null
@@ -38,10 +38,10 @@ export function numberGrade(
 
 /** 十の位ごとの番号の格を、良い順に (語なし → -1 だけ は最後) */
 export function decadeGrades(
-  docs: NumberDoc[],
+  views: NumberView[],
   hundred: string
 ): NumberGrade[][] {
-  const byNum = new Map(docs.map((doc) => [doc.num, doc]))
+  const byNum = new Map(views.map((v) => [v.num, v]))
   const rank = (g: NumberGrade) =>
     g === null ? WORST + 2 : g === 'bad' ? WORST + 1 : g
   return Array.from({ length: 10 }, (_, decade) =>

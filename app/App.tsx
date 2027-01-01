@@ -45,7 +45,6 @@ import { setKukuItems } from './lib/kukuQuiz'
 import type { KukuItem } from './lib/kukuQuiz'
 import { isBookmarkReviewDue } from './lib/bookmarkReview'
 import { useBackGuard } from './lib/useBackGuard'
-import { listenWriteQueue } from './lib/writeQueue'
 import { pegQueue } from './lib/pegQueue'
 import {
   ensureServerImages,
@@ -235,8 +234,7 @@ export function App() {
         // 差し替えられなくても保存は済んでいる。次に開いたときサーバが最新を重ねて返す
         .catch((error) => console.error('app/numbers', num, error))
     }
-    const stopNumbers = listenWriteQueue({ onSettled: refreshNumber })
-    // /db/ops で書いた番号も、サーバが配信データの写しを作り直しているので取り直す
+    // /db/ops で書いた番号は、サーバが配信データの写しを作り直しているので取り直す (段 4 で消す)
     const stopPegs = pegQueue().listen({
       onSettled: (keys) =>
         keys
@@ -244,10 +242,7 @@ export function App() {
           .filter((num): num is string => Boolean(num))
           .forEach(refreshNumber),
     })
-    return () => {
-      stopNumbers()
-      stopPegs()
-    }
+    return stopPegs
   }, [token])
 
   const toggleBm = useCallback(
@@ -294,7 +289,7 @@ export function App() {
       setOverlayEdit({ num, slot, readAs }),
     []
   )
-  // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードはストアから読む: symbolStore.ts)。
+  // 編集を閉じたときの読み直しはもう要らない (マップ・詳細カードは保存キューから読む: pegQueue.ts)。
   // 端末の «戻る» で閉じる。積まないと PWA ではアプリごと閉じて編集中の内容が消える
   // (Android のジェスチャーナビで実際に踏んだ)
   const closeOverlayEditor = useCallback(() => setOverlayEdit(null), [])

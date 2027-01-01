@@ -1,10 +1,7 @@
-// Firestore を writeNumber が期待する最小の口に包む薄い層。
+// Firestore を、書き込みの層が期待する最小の口 ({ runTransaction } など) に包む薄い層。
+// こうしておくと、テストで «読んだ後に他の面が書いた» 状況を作れる (実 DB では作れない)。
 //
-// writeNumber は { runTransaction } しか知らない。こうしておくと
-// テストで «読んだ後に他の面が書いた» 状況を作れる (実 DB では作れない)。
-//
-// 認証は Admin SDK。rules を迂回するので、不変条件を守るのは
-// writeNumber と validateNumberDoc の責任になる。
+// 認証は Admin SDK。rules を迂回するので、不変条件を守るのは書き込みの層 (src/db/ops.js) の責任になる。
 
 import { cert, getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'

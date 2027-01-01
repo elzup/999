@@ -5,8 +5,7 @@
 // 型の並びは D-0126〜D-0131 の 20 項目 (.metarc/score-order.html v11)。点はまだ付けていない仮の並び。
 // scripts/worst-rank.mjs (分析ページ) と同じ判定。
 import type { RulesData } from '../data/schema'
-import type { NumberDoc } from './numberApi'
-import { candidateRows } from './numberDetail'
+import { candRows, type NumberView } from './numberView'
 import { rankeyOf } from './rankey'
 
 /** 型の並び (上ほど良い) */
@@ -205,7 +204,11 @@ export const better = (a: Graded, b: Graded) =>
 
 export type GradedWord = Graded & {
   key: string
+  /** 表記 */
   word: string
+  /** タグ (works の code) */
+  work: string | null
+  labels: string[]
   /** 評価 (未評価は null) */
   rating: number | null
   /** 代表の順位。1=①, 2=②, 0=代表でない */
@@ -227,17 +230,19 @@ export type WorstRow = {
   words: GradedWord[]
 }
 
-/** 番号の語 (タグ違いは分けた語) を全部採点して良い順に並べる */
-export function gradeWords(doc: NumberDoc): GradedWord[] {
-  return candidateRows(doc)
+/** 番号の語を全部採点して良い順に並べる */
+export function gradeWords(v: NumberView): GradedWord[] {
+  return candRows(v)
     .flatMap((row) => {
-      const rk = rankeyOf(row.kana, doc.num, row.word)
+      const rk = rankeyOf(row.kana, v.num, row.word)
       if (!rk) return []
       return [
         {
-          ...grade(doc.num, row.kana, rk, /#g\b/.test(row.word)),
+          ...grade(v.num, row.kana, rk, row.isConcept),
           key: row.key,
           word: row.word,
+          work: row.work,
+          labels: row.labels,
           rating: row.rating,
           repRank: row.repRank,
         },
@@ -246,8 +251,8 @@ export function gradeWords(doc: NumberDoc): GradedWord[] {
     .sort(better)
 }
 
-export function worstRowOf(num: string, doc: NumberDoc | undefined): WorstRow {
-  const words = doc ? gradeWords(doc) : []
+export function worstRowOf(num: string, v: NumberView | undefined): WorstRow {
+  const words = v ? gradeWords(v) : []
   const usable = words.filter((w) => w.rating !== -1)
   const reps = usable.filter((w) => w.repRank > 0)
   const pool = reps.length ? reps : usable
@@ -265,8 +270,8 @@ export function worstRowOf(num: string, doc: NumberDoc | undefined): WorstRow {
 }
 
 /** 000〜999 を悪い順に。語なし → 評価 -1 しか無い → 決めた語の型が悪い順 */
-export function worstRows(docs: NumberDoc[]): WorstRow[] {
-  const byNum = new Map(docs.map((doc) => [doc.num, doc]))
+export function worstRows(views: NumberView[]): WorstRow[] {
+  const byNum = new Map(views.map((v) => [v.num, v]))
   return Array.from({ length: 1000 }, (_, i) => {
     const num = String(i).padStart(3, '0')
     return worstRowOf(num, byNum.get(num))

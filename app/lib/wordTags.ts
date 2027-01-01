@@ -5,9 +5,9 @@ import {
   WORD_LABELS,
 } from '../../src/db4/marks.js'
 // 語の文字列 «本体#タグ -ラベル» (例: ロッシ#enfi -a) に埋め込まれたタグとラベルの読み書き。
-// この連結の形は廃止したシート (D-0174) の名残で、今は番号の旧 API (PATCH /api/numbers の slots) と
-// 配信データの numbers だけがこの形。DB の正本はタグを words.work_id、ラベルを word_marks /
-// assignment_marks の行で持ち、src/db/write-back.js がこの文字列から変換している。
+// この連結の形は廃止したシート (D-0174) の名残で、今は配信データの numbers だけがこの形 (段 4 で消す)。
+// DB の正本はタグを words.work_id、ラベルを word_marks / assignment_marks の行で持つ。
+// 画面と通信はどこも構造化した形 (pegOps.ts の PegItem) で扱う (D-0367)。
 
 /** タグの文字。tags.ts の TAG_RE と同じ (区切りは空白・#・カンマ) */
 const TAG_RE = /#([^\s#,]+)/g

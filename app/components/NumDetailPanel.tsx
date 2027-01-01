@@ -11,10 +11,11 @@ import Rankey from './Rankey'
 import { IconEdit } from './Icons'
 import { BookmarkButton } from './Screen'
 import { parseTaggedItems } from '../lib/tags'
-import { nameOf, REP_STATUS_LABEL } from '../lib/numberDetail'
-import { candidateAt, slotOfPick } from '../lib/choice'
+import { nameOf } from '../lib/numberDetail'
+import { candidateAt, slotOfRow } from '../lib/choice'
 import { useNumberContext } from '../lib/numberContext'
-import { useNumberDoc, usePendingCount } from '../lib/symbolStore'
+import { usePegPending, usePegView } from '../lib/pegQueue'
+import { numberKeyOf, REP_STATUS_LABEL } from '../lib/numberView'
 import { baseWord, imageStore, slotKeyOf } from '../lib/imageStore'
 import { marksMeaning, parseWord } from '../lib/wordTags'
 import TaggedWord, { hasMarks } from './TaggedWord'
@@ -106,14 +107,15 @@ const SHOWN_ROWS = 2
  */
 function shownRows(d: NumberEntry, rep: RepInfo | null): WordRow[] {
   const repRows = (rep?.picks ?? []).map((pick): WordRow => {
-    const slot = slotOfPick(d, pick)
+    const slot = slotOfRow(d, pick)
     const cand = candidateAt(d, slot)
     return {
-      slot: slot ?? `rep:${pick.w}`,
-      word: pick.w,
-      kana: pick.k,
+      slot: slot ?? `rep:${pick.word}`,
+      // 配信データの語 (タグ付きの見た目) に揃える。候補に無ければ DB の表記
+      word: cand?.word ?? pick.word,
+      kana: pick.kana,
       img: cand?.img,
-      rk: rankeyOf(pick.k, d.num, pick.w),
+      rk: rankeyOf(pick.kana, d.num, pick.word),
     }
   })
   const seen = new Set<string>()
@@ -137,13 +139,13 @@ function RowImage({ num, row }: { num: string; row: WordRow }) {
   const override = useImageOverride(num, slot ?? row.slot, row.word)
   const [isOpen, setIsOpen] = useState(false)
   const url = override?.url ?? row.img
-  // 保存キューの変化 (並べ替え・移動の送信) はストアの購読で描き直す
-  const doc = useNumberDoc(num)
-  const pendingCount = usePendingCount(num)
-  // この行の枠の位置は配信データの並び。DB で並べ替えた後はずれていることがあるので、
-  // DB (保存キューが読んだ文書) か画像の正本で、その枠に今この語がいるときだけ選ばせる
+  // 保存キューの変化 (移動・削除の送信) はキューの購読で描き直す
+  const view = usePegView(numberKeyOf(num))
+  const pendingCount = usePegPending(numberKeyOf(num))
+  // この行の枠の位置は配信データの並び。DB で入れ替わった後はずれていることがあるので、
+  // DB (キューが読んだ見え方) か画像の正本で、その枠に今この語がいるときだけ選ばせる
   const savedWord =
-    doc?.slots?.[row.slot]?.word ??
+    view?.items.find((item) => item.imageSlot === slot)?.word.text ??
     imageStore.getState().server[slotKeyOf(num, slot ?? row.slot)]?.word
   const inPlace =
     savedWord === undefined || baseWord(savedWord) === baseWord(row.word)

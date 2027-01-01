@@ -4,7 +4,7 @@
 // 合言葉 (EDIT_TOKEN) を持つ人だけで、登録済みのパスキーで認証できれば
 // 通行証を渡す。通行証は合言葉の代わりに Bearer で送る。
 //
-// store と webauthn を引数で受け取るのは numbers-route と同じ理由で、
+// store と webauthn を引数で受け取るのは、
 // Firestore と実際の認証器が無くても経路をテストできるようにするため。
 
 import { createHmac, timingSafeEqual } from 'node:crypto'

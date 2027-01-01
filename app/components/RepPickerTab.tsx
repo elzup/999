@@ -7,34 +7,30 @@ import type { ComponentChildren } from 'preact'
 import Yomi from './Yomi'
 import type { NumberEntry } from '../data/schema'
 import { loadSubTab, saveSubTab } from '../data/storage'
-import { fetchHundred, type NumberDoc } from '../lib/numberApi'
-import type { SaveMark } from '../lib/opQueue'
-import { listenWriteQueue, writeQueue } from '../lib/writeQueue'
+import type { DbOp } from '../lib/pegOps'
+import { decPegId } from '../lib/pegOps'
 import {
-  saveMarkOf,
-  useNumberDocs,
-  usePendingCount,
-  useRetrying,
-  useSaveMarks,
-} from '../lib/symbolStore'
-import type { RepPick } from '../lib/numberApi'
-
-type RepChange = { picks: RepPick[]; confirmed: boolean }
-// 統計・悪い順を開いていないときの番号の一覧 (毎回新しい [] を作ると購読側が描き直す)
-const NO_NUMS: string[] = []
+  pegQueue,
+  usePegMarks,
+  usePegPending,
+  usePegRetrying,
+  usePegViews,
+  type SaveMark,
+} from '../lib/pegQueue'
 import {
-  candidateRows,
-  withDeliveredImages,
-  type SlotRow,
-} from '../lib/numberDetail'
+  candRows,
+  numberKeyOf,
+  numberViewOf,
+  type CandRow,
+  type NumberView,
+} from '../lib/numberView'
 import { useNumberContext } from '../lib/numberContext'
 import {
   confirmOp,
   decadeBreakdown,
-  isStale,
   matchesFilter,
+  pickOp,
   REP_FILTERS,
-  togglePick,
   type RepFilter,
 } from '../lib/repPicker'
 import Screen, { DockBar, DockRow } from './Screen'
@@ -42,7 +38,7 @@ import RepCard from './RepCard'
 import RepStats from './RepStats'
 import { Segmented } from './Segmented'
 import { wordImage } from '../lib/wordImage'
-import { useImageOverrides, withImageOverrides } from '../lib/imagePicker'
+import { useImageOverrides, withCandImages } from '../lib/imagePicker'
 import {
   DIGITS,
   anchorTarget,
@@ -50,7 +46,7 @@ import {
   saveHundred,
   scrollToNum,
 } from '../lib/pickPosition'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 import WorstRankView, { WorstPager } from './WorstRankView'
 import Rankey from './Rankey'
 import { repMark } from '../lib/repMark'
@@ -69,6 +65,26 @@ const VIEW_LABELS: Record<View, string> = {
 }
 /** 百の位・状態で絞らず、1000 番号まとめて見る表示 */
 const isWholeView = (view: View) => view === 'stats' || view === 'worst'
+
+const numsOfHundred = (hundred: string) =>
+  Array.from(
+    { length: 100 },
+    (_, i) => `${hundred}${String(i).padStart(2, '0')}`
+  )
+const ALL_NUMS = DIGITS.flatMap(numsOfHundred)
+const ALL_KEYS = ALL_NUMS.map(numberKeyOf)
+// 統計・悪い順を開いていないときの一覧 (毎回新しい [] を作ると購読側が描き直す)
+const NO_KEYS: string[] = []
+
+/** 保存の印の key (pegQueue.ts の markOf と同じ) */
+const repMarkKey = (num: string) => `reps:${decPegId(num)}|number`
+
+/** 読めた見え方だけを番号の見え方にする (並びは nums のまま) */
+const viewsOf = (nums: string[], views: ReturnType<typeof usePegViews>) =>
+  nums.flatMap((num, i) => {
+    const view = views[i]
+    return view ? [numberViewOf(num, view)] : []
+  })
 
 type Props = {
   token: string
@@ -91,7 +107,7 @@ function PickChip({
   graded,
   onPick,
 }: {
-  row: SlotRow
+  row: CandRow
   graded?: GradedWord
   onPick: () => void
 }) {
@@ -99,7 +115,7 @@ function PickChip({
     <button
       class={
         'rp-chip ' +
-        (row.slot.startsWith('wh') ? 'is-hito' : 'is-mono') +
+        (row.side === 'h' ? 'is-hito' : 'is-mono') +
         (row.repRank ? ' is-rank' + row.repRank : '')
       }
       aria-pressed={row.repRank > 0}
@@ -117,7 +133,12 @@ function PickChip({
       )}
       <span class="rp-word">
         <Yomi class="rp-kana" kana={row.kana} />
-        <TaggedWord word={row.word} short />
+        <StructuredWord
+          text={row.word}
+          work={row.work}
+          labels={row.labels}
+          short
+        />
         <span class="rp-grade-line">
           {graded ? <GradeBadge graded={graded} /> : null}
           {graded ? <Rankey value={graded.rankey} graded={graded} /> : null}
@@ -137,27 +158,21 @@ function PickChip({
 }
 
 function RepRow({
-  doc,
-  entry,
+  view,
   mark,
   onPick,
   onOpen,
 }: {
-  doc: NumberDoc
-  entry: NumberEntry | undefined
+  view: NumberView
   /** 保存の状態 (黄 = 保存待ち / 緑 = 保存済み / 赤 = 失敗) */
   mark?: SaveMark
   onPick: (key: string) => void
   onOpen?: () => void
 }) {
   const images = useImageOverrides()
-  const rows = withImageOverrides(
-    withDeliveredImages(candidateRows(doc), entry),
-    doc.num,
-    images
-  )
+  const rows = withCandImages(candRows(view), view.num, images)
   // 人と物を混ぜて格の順 (悪い順と同じ判定)。採点できない語 (よみ無し) は後ろ
-  const gradedByKey = new Map(gradeWords(doc).map((g) => [g.key, g]))
+  const gradedByKey = new Map(gradeWords(view).map((g) => [g.key, g]))
   const sorted = [...rows].sort((a, b) => {
     const ga = gradedByKey.get(a.key)
     const gb = gradedByKey.get(b.key)
@@ -168,14 +183,13 @@ function RepRow({
     <li
       class={
         'rp-row' +
-        (doc.rep?.confirmed ? ' is-done' : '') +
+        (view.repConfirmed ? ' is-done' : '') +
         (mark ? ' save-' + mark : '')
       }
-      data-num={doc.num}
+      data-num={view.num}
     >
       <button class="rp-num" onClick={onOpen} disabled={!onOpen}>
-        {doc.num}
-        {isStale(doc) ? <span class="rp-stale">⚠</span> : null}
+        {view.num}
       </button>
       <div class="rp-kinds">
         {sorted.length ? (
@@ -202,8 +216,6 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
     if (anchor) saveHundred(anchor[0])
     return anchor ? anchor[0] : loadHundred()
   })
-  // この百の位の番号 (並び)。文書の中身は保存キューから引く (押した後の値を含む)
-  const [nums, setNums] = useState<string[]>([])
   const [filter, setFilter] = useState<RepFilter>('all')
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState('')
@@ -214,40 +226,28 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   // 悪い順のページ (0 始まり)。ページ送りは Dock に置くので一覧の外で持つ
   const [worstPage, setWorstPage] = useState(0)
 
-  // 書き込みはアプリで 1 本の保存キューに積む (編集画面と同じ)。押した瞬間に黄、
+  // 書き込みはアプリで 1 本の保存キュー (pegQueue) に積む (編集画面と同じ)。押した瞬間に黄、
   // 保存できたら緑。通信できなくても捨てずに送り直す。どのボタンもロックしない
-  // 画面に出す文書・印・保存待ちはストア (symbolStore.ts) から読む。積むのはキュー
-  const queue = writeQueue()
+  const queue = pegQueue()
   useEffect(
-    () =>
-      listenWriteQueue({
-        onError: (num, message) => setStatus(`${num}: ${message}`),
-      }),
-    []
+    () => queue.listen({ onError: (message) => setStatus(message) }),
+    [queue]
   )
 
-  // 読んだ百の位は覚えておき、切り替えたらすぐ出して読み直す (先読みはしない)
-  const hundredCache = useRef(new Map<string, string[]>())
+  // 百の位 1 つぶん (100 番号) をまとめて読む。読んだ百の位は覚えておき、切り替えたらすぐ出して読み直す
+  const loadedHundreds = useRef(new Set<string>())
+  const loadHundredViews = (h: string) =>
+    queue.loadMany(numsOfHundred(h).map(decPegId), 'number').then(() => {
+      loadedHundreds.current.add(h)
+    })
+  const nums = useMemo(() => numsOfHundred(hundred), [hundred])
+  const keys = useMemo(() => nums.map(numberKeyOf), [nums])
   useEffect(() => {
     if (!token) return
-    const cached = hundredCache.current.get(hundred)
-    setNums(cached ?? [])
-    setLoading(!cached)
+    setLoading(!loadedHundreds.current.has(hundred))
     setStatus('')
     let alive = true
-    const read = (h: string) =>
-      fetchHundred(Number(h), token).then((list) => {
-        // 保存待ちの番号は、押した後の値 (と前提の時刻) をキューが残す
-        queue.setBases(list)
-        const order = list.map((doc) => doc.num).sort()
-        hundredCache.current.set(h, order)
-        return order
-      })
-    read(hundred)
-      .then((order) => {
-        if (!alive) return
-        setNums(order)
-      })
+    loadHundredViews(hundred)
       .catch((error) => alive && setStatus(String(error.message)))
       .finally(() => alive && setLoading(false))
     return () => {
@@ -260,37 +260,34 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   useEffect(() => {
     if (!isWholeView(view) || !token) return
     let alive = true
-    const missing = DIGITS.filter((h) => !hundredCache.current.has(h))
+    const missing = DIGITS.filter((h) => !loadedHundreds.current.has(h))
     setStatsLoaded(DIGITS.length - missing.length)
     for (const h of missing) {
-      fetchHundred(Number(h), token)
-        .then((list) => {
-          queue.setBases(list)
-          hundredCache.current.set(h, list.map((doc) => doc.num).sort())
-          if (alive) setStatsLoaded((n) => n + 1)
-        })
+      loadHundredViews(h)
+        .then(() => alive && setStatsLoaded((n) => n + 1))
         .catch((error) => alive && setStatus(String(error.message)))
     }
     return () => {
       alive = false
     }
   }, [view, token])
-  const statsDocs = useNumberDocs(
-    isWholeView(view)
-      ? DIGITS.flatMap((h) => hundredCache.current.get(h) ?? [])
-      : NO_NUMS
+  const allViews = usePegViews(isWholeView(view) ? ALL_KEYS : NO_KEYS)
+  const statsViews = useMemo(
+    () => (isWholeView(view) ? viewsOf(ALL_NUMS, allViews) : []),
+    [view, allViews]
   )
-
-  const docs = useNumberDocs(nums)
-  const saveMarks = useSaveMarks()
-  const retrying = useRetrying()
-  // 保存待ちはアプリ全体 (他の百の位・編集画面の分も) を出す
-  const pendingCount = usePendingCount()
 
   const entries = useMemo(
     () => new Map(numbers.map((entry) => [entry.num, entry])),
     [numbers]
   )
+  const pegViews = usePegViews(keys)
+  const views = useMemo(() => viewsOf(nums, pegViews), [nums, pegViews])
+  const saveMarks = usePegMarks()
+  const retrying = usePegRetrying()
+  // 保存待ちはアプリ全体 (他の百の位・編集画面の分も) を出す
+  const pendingCount = usePegPending()
+
   // この絞り込みのあいだに触った番号。«選ぶ = 確定» なので、未確定で絞っていると
   // ① を選んだ瞬間にカードが消え、② を選べなかった。絞り込みや百の位を
   // 変えるまでは残す (一覧が詰まってガタつくのも防ぐ)
@@ -298,32 +295,29 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   useEffect(() => setKept(new Set()), [filter, hundred])
   const keep = (num: string) =>
     setKept((cur) => (cur.has(num) ? cur : new Set(cur).add(num)))
-  const isVisible = (doc: NumberDoc) =>
-    matchesFilter(doc, filter) || kept.has(doc.num)
-  const visible = docs.filter(isVisible)
-  const progress = decadeBreakdown(docs)
-  const grades = decadeGrades(docs, hundred)
-  const doneCount = docs.filter((doc) => doc.rep?.confirmed).length
+  const isVisible = (v: NumberView) =>
+    matchesFilter(v, filter) || kept.has(v.num)
+  const visible = views.filter(isVisible)
+  const progress = decadeBreakdown(views)
+  const grades = decadeGrades(views, hundred)
+  const doneCount = views.filter((v) => v.repConfirmed).length
 
-  // 押した瞬間にキューへ積む (画面はキューの文書を出すので、その場で変わって黄)
-  const change = (doc: NumberDoc, next: RepChange) => {
-    keep(doc.num)
+  // 押した瞬間にキューへ積む (画面はキューの見え方を出すので、その場で変わって黄)
+  const send = (v: NumberView, op: DbOp) => {
+    keep(v.num)
     setStatus('')
-    queue.enqueue(doc.num, [{ op: 'rep', ...next }])
+    queue.enqueue([op])
   }
 
-  const pick = (doc: NumberDoc, slot: string) => {
-    const picks = togglePick(doc, slot)
-    change(doc, { picks, confirmed: picks.length > 0 })
-  }
+  const pick = (v: NumberView, key: string) => send(v, pickOp(v, key))
 
   // カードの «確定»。確定したら次の未確定のカードへ送る (保存の完了は待たない)
-  const confirmOne = (doc: NumberDoc) => {
-    const op = confirmOp(doc)
+  const confirmOne = (v: NumberView) => {
+    const op = confirmOp(v)
     if (!op) return
-    change(doc, { picks: op.picks, confirmed: true })
-    const order = docs.filter(isVisible)
-    const after = order.slice(order.findIndex((d) => d.num === doc.num) + 1)
+    send(v, op)
+    const order = views.filter(isVisible)
+    const after = order.slice(order.findIndex((d) => d.num === v.num) + 1)
     const next = after.find((d) => confirmOp(d) !== null)
     if (next) {
       document
@@ -342,7 +336,7 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   useEffect(() => {
     if (isAnchored.current || !anchor || !visible.length) return
     const target = anchorTarget(
-      visible.map((doc) => doc.num),
+      visible.map((v) => v.num),
       anchor
     )
     if (target && scrollToNum('.screen-main', target)) isAnchored.current = true
@@ -354,10 +348,7 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   }
 
   const marks = Object.fromEntries(
-    docs.map((doc) => [
-      doc.num,
-      saveMarkOf({ marks: saveMarks }, doc.num, 'rep'),
-    ])
+    views.map((v) => [v.num, saveMarks[repMarkKey(v.num)]])
   ) as Record<string, SaveMark | undefined>
   const errorCount = Object.values(marks).filter(
     (mark) => mark === 'error'
@@ -365,7 +356,7 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
 
   // 一覧は下から上へ積むので、十の位の先頭の行を画面の下端に合わせる
   const jumpTo = (decade: number) => {
-    const target = visible.find((doc) => Number(doc.num[1]) >= decade)
+    const target = visible.find((v) => Number(v.num[1]) >= decade)
     if (!target) return
     document
       .querySelector(`.rp-list [data-num="${target.num}"]`)
@@ -387,40 +378,38 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
   const main =
     view === 'worst' ? (
       <WorstRankView
-        docs={statsDocs}
+        views={statsViews}
         entries={entries}
         loadedHundreds={statsLoaded}
         page={worstPage}
       />
     ) : view === 'stats' ? (
-      <RepStats docs={statsDocs} loadedHundreds={statsLoaded} />
+      <RepStats views={statsViews} loadedHundreds={statsLoaded} />
     ) : !visible.length ? (
       <div class="screen-empty">{loading ? '読み込み中…' : '該当なし'}</div>
     ) : view === 'cards' ? (
       // 詳細カードを縦に並べる。一覧と同じく下から上へ (先頭の番号が親指側)
       <div class="rp-cards stack-up" style={{ '--stack-gap': '8px' }}>
-        {visible.map((doc) => (
+        {visible.map((v) => (
           <RepCard
-            key={doc.num}
-            doc={doc}
-            entry={entries.get(doc.num)}
-            mark={marks[doc.num]}
-            onPick={(slot) => pick(doc, slot)}
-            onConfirm={() => confirmOne(doc)}
-            onOpen={ctx ? () => ctx.openEditor(doc.num) : undefined}
+            key={v.num}
+            view={v}
+            mark={marks[v.num]}
+            onPick={(key) => pick(v, key)}
+            onConfirm={() => confirmOne(v)}
+            onOpen={ctx ? () => ctx.openEditor(v.num) : undefined}
           />
         ))}
       </div>
     ) : (
       <ul class="rp-list stack-up" style={{ '--stack-gap': '4px' }}>
-        {visible.map((doc) => (
+        {visible.map((v) => (
           <RepRow
-            key={doc.num}
-            doc={doc}
-            entry={entries.get(doc.num)}
-            mark={marks[doc.num]}
-            onPick={(slot) => pick(doc, slot)}
-            onOpen={ctx ? () => ctx.openEditor(doc.num) : undefined}
+            key={v.num}
+            view={v}
+            mark={marks[v.num]}
+            onPick={(key) => pick(v, key)}
+            onOpen={ctx ? () => ctx.openEditor(v.num) : undefined}
           />
         ))}
       </ul>
@@ -431,7 +420,7 @@ function RepPickerTab({ token, numbers, modeSwitch, anchor }: Props) {
       {status ? <div class="rp-status">{status}</div> : null}
       <DockBar
         title={modeSwitch ?? '代表'}
-        sub={`${doneCount}/${docs.length} 確定 · ${hundred}00-${hundred}99`}
+        sub={`${doneCount}/${views.length} 確定 · ${hundred}00-${hundred}99`}
       >
         <div class="rp-views">
           <Segmented

@@ -2,10 +2,6 @@ import { readFileSync } from 'node:fs'
 import { onRequest } from 'firebase-functions/v2/https'
 import { defineSecret } from 'firebase-functions/params'
 import {
-  handleNumbersRangeRequest,
-  handleNumbersRequest,
-} from './numbers-route.js'
-import {
   deriveSessionKey,
   handlePasskeyRequest,
   resolveAuth,
@@ -145,18 +141,6 @@ export const api = onRequest(
         return
       }
 
-      // 百の位 1 つぶんの読み取り (REQ-NAPI-008)。代表語ピッカーの一覧用
-      if (path === '/numbers') {
-        const { db } = await loadFirestoreLib()
-        const { status, payload } = await handleNumbersRangeRequest({
-          method: req.method,
-          hundred: String(req.query?.hundred ?? ''),
-          db,
-        })
-        res.status(status).json(payload)
-        return
-      }
-
       // タグ 1 つの名前 (title / short) を直す (D-0174)
       const tagMatch = path.match(/^\/tags\/([^/]+)$/)
       if (tagMatch && req.method === 'PATCH') {
@@ -171,52 +155,6 @@ export const api = onRequest(
           new Date().toISOString()
         )
         res.status(result.ok ? 200 : 400).json(result)
-        return
-      }
-
-      // カード 1 枚を直す (正本は DB の card:*。D-0174)。本文は直す欄だけ
-      const cardMatch = path.match(/^\/cards\/([SHCD](?:A|[2-9]|10|J|Q|K))$/)
-      if (cardMatch && req.method === 'PATCH') {
-        const [{ db }, cards] = await Promise.all([
-          loadFirestoreLib(),
-          loadCardsLib(),
-        ])
-        const result = await cards.saveCard(
-          db.runDb4Transaction,
-          cardMatch[1],
-          req.body || {}
-        )
-        liveCards = null
-        res.status(result.ok ? 200 : 400).json(result)
-        return
-      }
-
-      // 番号 1 件の読み書き (spec:number-api)。統合ビューはここだけを見る
-      const numberMatch = path.match(/^\/numbers\/(\d{3}|1[0-2]\d{2})$/)
-      if (numberMatch) {
-        const { db, writes } = await loadFirestoreLib()
-        const { status, payload } = await handleNumbersRequest({
-          method: req.method,
-          num: numberMatch[1],
-          body: req.body || {},
-          db,
-          writes,
-          now: new Date().toISOString(),
-        })
-        if (req.method === 'PATCH' && status === 200) {
-          // 語を消すと即時反映が枠を詰めて文書を書き直し、updatedAt が進む。
-          // 書き直す前の文書を返すと、画面が古い updatedAt で次の保存をして 409 になる
-          const latest = await handleNumbersRequest({
-            method: 'GET',
-            num: numberMatch[1],
-            db,
-          })
-          res
-            .status(status)
-            .json(latest.status === 200 ? latest.payload : payload)
-          return
-        }
-        res.status(status).json(payload)
         return
       }
 
@@ -315,15 +253,12 @@ function createImageFetcher() {
 let firestoreLib = null
 async function loadFirestoreLib() {
   if (!firestoreLib) {
-    const [{ connect }, writes] = await Promise.all([
-      import('./lib/firestore/db.js'),
-      import('./lib/firestore/console-writes.js'),
-    ])
+    const { connect } = await import('./lib/firestore/db.js')
     // Cloud Functions の ADC はこの関数のサービスアカウントを指す。
     // .firebaserc は同梱されないので projectId は実行環境から取る
     const projectId =
       process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT
-    firestoreLib = { db: connect({ projectId }), writes }
+    firestoreLib = { db: connect({ projectId }) }
   }
   return firestoreLib
 }
@@ -421,10 +356,6 @@ async function withLiveTargets(state) {
 let cardsLib = null
 const loadCardsLib = async () =>
   (cardsLib ??= await import('./lib/db4/cards.js'))
-// DB のカード (52 枚)。保存で捨てる。インスタンスが生きている間は読み直さない
-// 保存の直後に読み直すための写し (インスタンスの間だけ)。保存で捨てる
-let liveCards = null
-
 /** 配信データのカードに、DB の最新の欄を重ねる (画像の欄は配信データのまま)。DB が読めなければ配信データのまま */
 async function withLiveCards(data) {
   try {
@@ -434,7 +365,7 @@ async function withLiveCards(data) {
     ])
     // 読む形の写し (snapshots/cards、1 回の読み)。無ければ正本から
     const snap = await db.raw.collection('snapshots').doc('cards').get()
-    liveCards = snap.exists
+    const liveCards = snap.exists
       ? Object.values(snap.data().docs ?? {})
       : await lib.readCards(db.raw)
     const byId = new Map(liveCards.map((c) => [c.suit + c.rank, c]))

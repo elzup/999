@@ -3,7 +3,7 @@
 // 開くとティアカバーと、表から作った良い当て方を出す。判定は app/lib/worstRank.ts
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { NumberEntry } from '../data/schema'
-import type { NumberDoc } from '../lib/numberApi'
+import type { NumberView } from '../lib/numberView'
 import { useNumberContext } from '../lib/numberContext'
 import { useReadingTables } from '../lib/reading'
 import {
@@ -18,7 +18,7 @@ import {
 } from '../lib/worstRank'
 import GradeBadge from './GradeBadge'
 import Rankey from './Rankey'
-import TaggedWord from './TaggedWord'
+import { StructuredWord } from './TaggedWord'
 import TierCover from './TierCover'
 import { DockRow } from './Screen'
 import { repMark } from '../lib/repMark'
@@ -88,7 +88,11 @@ function GradeLine({ g, word }: { g: Graded; word?: GradedWord }) {
           {word.repRank ? (
             <span class="wr-rep">{repMark(word.repRank)}</span>
           ) : null}
-          <TaggedWord word={word.word} />
+          <StructuredWord
+            text={word.word}
+            work={word.work}
+            labels={word.labels}
+          />
           {word.rating === -1 ? <span class="wr-rate">-1</span> : null}
         </>
       ) : null}
@@ -157,7 +161,11 @@ function Summary({ row }: { row: WorstRow }) {
     <span class="wr-best">
       <span class="wr-word">
         {row.fromRep ? repMark(basis.repRank) : '代表なし'}{' '}
-        <TaggedWord word={basis.word} />
+        <StructuredWord
+          text={basis.word}
+          work={basis.work}
+          labels={basis.labels}
+        />
       </span>
       <span class="wr-pat">{worstOf(basis)}</span>
     </span>
@@ -165,13 +173,13 @@ function Summary({ row }: { row: WorstRow }) {
 }
 
 export default function WorstRankView({
-  docs,
+  views,
   entries,
   loadedHundreds,
   page,
 }: {
   /** DB の番号文書 (代表・評価を見る)。百の位 10 個を読み終えるまでは途中の分 */
-  docs: NumberDoc[]
+  views: NumberView[]
   entries: Map<string, NumberEntry>
   loadedHundreds: number
   /** 何ページ目か (0 始まり)。ページ送りは Dock の WorstPager */
@@ -183,12 +191,12 @@ export default function WorstRankView({
   const isLoading = loadedHundreds < 10
   // 親は描くたびに配列を作り直すので、中身の文書が同じなら前の配列を使う
   // (開け閉めのたびに 1000 番号を採点し直さない)
-  const stable = useRef<NumberDoc[]>([])
+  const stable = useRef<NumberView[]>([])
   if (
-    docs.length !== stable.current.length ||
-    docs.some((doc, i) => doc !== stable.current[i])
+    views.length !== stable.current.length ||
+    views.some((v, i) => v !== stable.current[i])
   )
-    stable.current = docs
+    stable.current = views
   const current = stable.current
   // 1000 番号の採点は文書が変わったときだけ。ページ送りは切り出すだけ
   const all = useMemo(

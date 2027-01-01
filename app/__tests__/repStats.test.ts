@@ -1,25 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { allCount, repMatrix, setCount } from '../lib/repStats'
-import type { NumberDoc } from '../lib/numberApi'
+import { item, viewOf } from './numberViewFixture'
 
-const slots = {
-  wh1: { word: 'ア', kana: 'あ' },
-  wm1: { word: 'イ', kana: 'い' },
-}
-const docOf = (num: string, picks: number): NumberDoc => ({
-  num,
-  slots,
-  rep:
-    picks === 0
-      ? undefined
-      : {
-          picks: [
-            { k: 'あ', w: 'ア' },
-            { k: 'い', w: 'イ' },
-          ].slice(0, picks),
-          confirmed: true,
-        },
-})
+/** 代表の数 (0 / 1 / 2) だけ違う番号。代表があれば確定済み */
+const docOf = (num: string, picks: number) =>
+  viewOf(
+    num,
+    [
+      item('ア', 'あ', { repRank: picks >= 1 ? 1 : null }),
+      item('イ', 'い', { role: 'object', repRank: picks >= 2 ? 2 : null }),
+    ],
+    picks > 0
+  )
 
 const docs = [
   docOf('123', 2), // ①②

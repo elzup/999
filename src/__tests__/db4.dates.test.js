@@ -1,12 +1,10 @@
 // 日付 (10〜12 月の 4 桁) を番号と同じ経路で扱う (.metarc/db-design-dates.md 段 1)
 import { describe, expect, it } from 'vitest'
-import { NUM_PATTERN } from '../../functions/numbers-route.js'
 import { fromLegacy } from '../db4/from-legacy.js'
 import { symbolIdOf } from '../db4/ids.js'
 import { createDb4Reader } from '../db4/reader.js'
 import { shapeErrors } from '../db4/schema.js'
 import {
-  buildSnapshots,
   DATES_SNAPSHOT,
   snapshotEntryOf,
   snapshotIdOf,
@@ -15,7 +13,6 @@ import { SYMBOLS, WORDS } from '../db4/write-layer.js'
 import { DateEntrySchema } from '../../app/data/schema'
 import { dateEntriesFromDocs } from '../firestore/app-entry.js'
 import { computeDerived } from '../firestore/derived.js'
-import { writeNumber } from '../firestore/write.js'
 
 const dateDoc = {
   num: '1101',
@@ -82,20 +79,6 @@ describe('日付の記号', () => {
     expect(shapeErrors({ symbols })).toEqual([])
   })
 
-  it('写しは snapshots/dates の 1 文書に、番号と同じ形で入る', () => {
-    const { symbols, words } = built()
-    expect(snapshotIdOf('date:1101')).toBe(DATES_SNAPSHOT)
-    const snapshots = buildSnapshots({ symbols, words })
-    expect(snapshots[DATES_SNAPSHOT].docs['1101'].slots.wm1.word).toBe('酷い')
-    expect(Object.keys(snapshots.num_1.docs)).toEqual(['106'])
-    const byId = Object.fromEntries(words.map((w) => [w.id, w]))
-    const [key] = snapshotEntryOf(
-      symbols.find((s) => s.id === 'date:1101'),
-      byId
-    )
-    expect(key).toBe('1101')
-  })
-
   it('指定して読めば日付が返り、番号の一覧と差分読みには混ざらない', async () => {
     const reader = createDb4Reader(fakeStore(built()))
     const read = await reader.readNumbers(['1101'])
@@ -111,13 +94,6 @@ describe('日付の記号', () => {
     expect(computeDerived(dateDoc).ptBySlot).toHaveProperty('wh1')
     expect(() => computeDerived({ num: '11011' })).toThrow()
   })
-
-  it('API は 3 桁の番号と 10〜12 月の 4 桁を受ける', () => {
-    for (const ok of ['000', '999', '1001', '1130', '1231'])
-      expect(NUM_PATTERN.test(ok)).toBe(true)
-    for (const ng of ['99', '0101', '1301', '1100', '1232', '10000'])
-      expect(NUM_PATTERN.test(ng)).toBe(false)
-  })
 })
 
 describe('配信データの日付', () => {
@@ -129,27 +105,5 @@ describe('配信データの日付', () => {
     expect(entries.map((e) => e.num)).toEqual(['1101'])
     expect(entries[0]).toMatchObject({ wh1: 'ヒドイデ', wm1: '酷い' })
     expect(DateEntrySchema.safeParse(entries[0]).success).toBe(true)
-  })
-})
-
-describe('日付の保存', () => {
-  it('番号と同じ書き込み口で 4 桁の日付を保存できる', async () => {
-    const docs = {}
-    const db = {
-      runTransaction: (fn) =>
-        fn({
-          get: async (num) => docs[num],
-          set: async (num, doc) => {
-            docs[num] = doc
-          },
-        }),
-    }
-    const { ratings: _r, ...doc } = dateDoc
-    const saved = await writeNumber(db, {
-      num: '1101',
-      doc: { ...doc, source: 'sheet' },
-    })
-    expect(saved.ok).toBe(true)
-    expect(docs['1101'].slots.wm1.word).toBe('酷い')
   })
 })

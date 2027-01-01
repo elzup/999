@@ -10,6 +10,8 @@ const word = (over: Partial<GradedWord>): GradedWord => ({
   tier: 1,
   key: 'wh1',
   word: 'いま',
+  work: null,
+  labels: [],
   rating: null,
   repRank: 0,
   ...over,

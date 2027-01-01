@@ -1,5 +1,6 @@
 import type { NumberEntry } from '../data/schema'
 import { splitVariants, variantTag } from './tagVariants'
+import { parseWord } from './wordTags'
 
 const LEGACY_SLOT_MAP = {
   w1: 'wh1',
@@ -111,19 +112,17 @@ export function candidateAt(
 }
 
 /**
- * 代表 (読み + 語) が、この番号の候補のどのスロットに当たるか。
- * 代表は値で持つ (並び替えに強い) ので、表示の直前にスロットへ引き直す。
- * 語が書き換わって当たらなければ null (タイルは最初の候補に戻る)
+ * DB の割り当て (表記 + よみ) が、配信データのこの番号の候補のどのスロットに当たるか。
+ * 配信データの語はまだタグをつないだ形なので、本体 (parseWord の base) で比べる (段 4 で消す)
  */
-export function slotOfPick(
+export function slotOfRow(
   entry: NumberEntry,
-  pick: { k: string; w: string }
+  row: { word: string; kana: string }
 ): Slot | null {
-  // 分けた語 (カレン#res) でも、分ける前の語 (カレン#res#ｺｰﾄﾞｷﾞｱｽ) でも当てる
   const cands = [...candidatesOf(entry), ...slotCandidates(entry)]
-  const exact = cands.find((c) => c.word === pick.w && c.kana === pick.k)
-  const byWord = cands.find((c) => c.word === pick.w)
-  return (exact ?? byWord)?.slot ?? null
+  const sameText = (c: Candidate) => parseWord(c.word).base === row.word
+  const exact = cands.find((c) => sameText(c) && c.kana === row.kana)
+  return (exact ?? cands.find(sameText))?.slot ?? null
 }
 
 function slotText(

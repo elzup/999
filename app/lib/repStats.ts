@@ -2,7 +2,7 @@
 //   xy: 行 = 百の位、列 = 十の位 (1 セル = 一の位の 10 番号)
 //   yz: 行 = 十の位、列 = 一の位 (1 セル = 百の位の 10 番号)
 // 段階は repLevel と同じ (0 = 未確定 / 1 = ① だけ / 2 = ①② まで)。
-import type { NumberDoc } from './numberApi'
+import type { NumberView } from './numberView'
 import { repLevel } from './repPicker'
 
 export type Axis = 'xy' | 'yz'
@@ -22,7 +22,7 @@ export type RepMatrix = {
 const zero = (): LevelCounts => [0, 0, 0]
 const AXIS_DIGITS: Record<Axis, [number, number]> = { xy: [0, 1], yz: [1, 2] }
 
-export function repMatrix(docs: NumberDoc[], axis: Axis): RepMatrix {
+export function repMatrix(views: NumberView[], axis: Axis): RepMatrix {
   const cells = Array.from({ length: 10 }, () =>
     Array.from({ length: 10 }, zero)
   )
@@ -30,11 +30,11 @@ export function repMatrix(docs: NumberDoc[], axis: Axis): RepMatrix {
   const cols = Array.from({ length: 10 }, zero)
   const total = zero()
   const [ri, ci] = AXIS_DIGITS[axis]
-  for (const doc of docs) {
-    if (!/^\d{3}$/.test(doc.num)) continue
-    const r = Number(doc.num[ri])
-    const c = Number(doc.num[ci])
-    const level = repLevel(doc)
+  for (const v of views) {
+    if (!/^\d{3}$/.test(v.num)) continue
+    const r = Number(v.num[ri])
+    const c = Number(v.num[ci])
+    const level = repLevel(v)
     cells[r][c][level] += 1
     rows[r][level] += 1
     cols[c][level] += 1

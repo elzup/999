@@ -489,6 +489,26 @@ export function withImageOverrides<
   })
 }
 
+/**
+ * 番号の見え方の行 (numberView.ts の CandRow) に、この端末で選んだ画像・画像の正本を重ねる。
+ * 枠の位置はサーバが添えた imageSlot (段 5 で word で引くようにしたら消す)
+ */
+export function withCandImages<
+  T extends { imageSlot: string | null; imageUrl: string | null; word: string },
+>(rows: T[], num: string, state: ImageStoreState = imageStore.getState()): T[] {
+  return rows.map((row) => {
+    if (!row.imageSlot) return row
+    const hit = slotImageOf(
+      state,
+      num,
+      row.imageSlot,
+      row.word,
+      row.imageUrl ?? undefined
+    )
+    return hit && hit.url !== row.imageUrl ? { ...row, imageUrl: hit.url } : row
+  })
+}
+
 /** ストアの画像の部分 (一覧のように枠が多い画面で、行ごとに購読しないため)。withImageOverrides に渡す */
 export const useImageOverrides = (): ImageStoreState =>
   useImageStore(

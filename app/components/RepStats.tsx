@@ -4,7 +4,7 @@
 // セルの濃さは決めた割合 (1 色の濃淡)。数はセルに書くので色だけに頼らない。
 import { useState } from 'preact/hooks'
 import { Segmented } from './Segmented'
-import type { NumberDoc } from '../lib/numberApi'
+import type { NumberView } from '../lib/numberView'
 import {
   allCount,
   repMatrix,
@@ -63,15 +63,15 @@ function Cell({
 }
 
 function MatrixTable({
-  docs,
+  views,
   axis,
   mode,
 }: {
-  docs: NumberDoc[]
+  views: NumberView[]
   axis: Axis
   mode: Mode
 }) {
-  const m = repMatrix(docs, axis)
+  const m = repMatrix(views, axis)
   const { row, col } = AXIS_LABELS[axis]
   const cellLabel = (r: number, c: number) =>
     axis === 'xy' ? `${r}${c}_` : `_${r}${c}`
@@ -122,15 +122,15 @@ function MatrixTable({
 }
 
 export default function RepStats({
-  docs,
+  views,
   loadedHundreds,
 }: {
-  docs: NumberDoc[]
+  views: NumberView[]
   /** 読み込めた百の位の数 (10 で全部) */
   loadedHundreds: number
 }) {
   const [levelsAxis, setLevelsAxis] = useState<Axis>('xy')
-  const total = repMatrix(docs, 'xy').total
+  const total = repMatrix(views, 'xy').total
   return (
     <div class="rs stack-up" style={{ '--stack-gap': '14px' }}>
       <section class="rs-section">
@@ -147,7 +147,7 @@ export default function RepStats({
       {(['xy', 'yz'] as const).map((axis) => (
         <section key={axis} class="rs-section">
           <h3 class="rs-title">{AXIS_LABELS[axis].title}</h3>
-          <MatrixTable docs={docs} axis={axis} mode="set" />
+          <MatrixTable views={views} axis={axis} mode="set" />
         </section>
       ))}
       <section class="rs-section">
@@ -170,7 +170,7 @@ export default function RepStats({
           ①② まで
           <span class="rs-key is-lv1" aria-hidden="true" />① だけ
         </p>
-        <MatrixTable docs={docs} axis={levelsAxis} mode="levels" />
+        <MatrixTable views={views} axis={levelsAxis} mode="levels" />
       </section>
     </div>
   )
