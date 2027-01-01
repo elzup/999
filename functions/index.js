@@ -1,4 +1,3 @@
-import { createSign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { onRequest } from 'firebase-functions/v2/https'
 import { defineSecret } from 'firebase-functions/params'
@@ -14,23 +13,12 @@ import {
 import { handleConsoleRequest } from './console-route.js'
 
 const EDIT_TOKEN = defineSecret('EDIT_TOKEN')
-const GOOGLE_SERVICE_ACCOUNT_JSON = defineSecret('GOOGLE_SERVICE_ACCOUNT_JSON')
-
-const DEFAULT_SHEET_URL =
-  'https://docs.google.com/spreadsheets/d/1F2G4-6lqUPeYzHkpbhUtYKgDzrjNuUo8tbjXKyrzFHM/edit?gid=0#gid=0'
-const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const GOOGLE_SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets'
-const SHEET_SCOPES = ['https://www.googleapis.com/auth/spreadsheets']
-
 const REGION = process.env.FUNCTION_REGION || 'asia-northeast1'
-
-// スプレッドシートとの同期 (sheetSync) は止めた (D-0174: スプレッドシート廃止、正本は DB、編集はアプリ)。
-// 同期のコード (runSheetSync 等) は片付けまで残す
 
 export const api = onRequest(
   {
     region: REGION,
-    secrets: [EDIT_TOKEN, GOOGLE_SERVICE_ACCOUNT_JSON],
+    secrets: [EDIT_TOKEN],
     // web 版 console の取り直し (/console/redo-now など) が画像の DL と sharp の変換を待つため
     memory: '1GiB',
     timeoutSeconds: 120,
@@ -232,23 +220,6 @@ export const api = onRequest(
         return
       }
 
-      if (req.method === 'GET' && path === '/sync/status') {
-        const { store, syncHealth } = await loadSheetSync()
-        const state = (await store.readState()) ?? null
-        res.json({ ok: true, state, health: syncHealth(state, Date.now()) })
-        return
-      }
-
-      if (req.method === 'POST' && path === '/sync/sheet') {
-        const result = await runSheetSync()
-        res.json({
-          ok: true,
-          counts: result.counts,
-          conflicts: result.conflicts,
-        })
-        return
-      }
-
       res.status(404).json({ ok: false, error: 'not_found' })
     } catch (error) {
       const status = Number(error.statusCode || 500)
@@ -357,103 +328,42 @@ async function loadFirestoreLib() {
   return firestoreLib
 }
 
-let sheetSyncLib = null
-async function loadSheetSync() {
-  if (!sheetSyncLib) {
-    const [
-      { db },
-      { createBisyncStore },
-      { createSheetIo, writeStatusTab },
-      { runBisync },
-      status,
-      tagNames,
-    ] = await Promise.all([
-      loadFirestoreLib(),
-      import('./lib/firestore/bisync-store.js'),
-      import('./lib/firestore/sheet-io.js'),
-      import('./lib/firestore/sheet-bisync-run.js'),
-      import('./lib/firestore/sync-status.js'),
-      import('./lib/firestore/tag-names.js'),
-    ])
-    sheetSyncLib = {
-      store: createBisyncStore(db),
-      tagNamesStore: tagNames.createTagNamesStore(db),
-      tagNames,
-      createSheetIo,
-      writeStatusTab,
-      runBisync,
-      ...status,
-    }
-  }
-  return sheetSyncLib
-}
-
-async function runSheetSync({ only } = {}) {
-  const lib = await loadSheetSync()
-  const { store } = lib
-  const { spreadsheetId, gid } = parseSpreadsheetUrl(
-    process.env.SHEET_URL || DEFAULT_SHEET_URL
-  )
-  const now = new Date().toISOString()
-  try {
-    const title = await getSheetTitleByGid(spreadsheetId, gid)
-    const sheet = lib.createSheetIo({ sheetsApi, spreadsheetId, title })
-    const result = await lib.runBisync({ sheet, store, now, only })
-    // 即時反映の回 (only) は保存した番号だけが目的なので、タグ名は定期の回に任せる
-    if (!only) await syncTagNamesSafely(lib, spreadsheetId, now)
-    return result
-  } catch (error) {
-    // 定期の失敗はログにしか出ず気づけないので、状態に残してアプリとシートに見せる
-    const state = await store.readState()
-    await store.writeState(lib.stateWithError(state, error, now))
-    throw error
-  } finally {
-    // 即時反映の回は保存の応答を待たせないよう書かない (5 分以内に定期が書く)
-    if (!only) await writeSheetStatus(lib, spreadsheetId)
-  }
-}
-
-async function syncTagNamesSafely(lib, spreadsheetId, now) {
-  try {
-    const { changed } = await lib.tagNames.syncTagNames({
-      readValues: async () =>
-        (
-          await sheetsApi(
-            `/${spreadsheetId}/values/${encodeURIComponent(
-              lib.tagNames.TAG_NAMES_RANGE
-            )}`
-          )
-        ).values ?? [],
-      store: lib.tagNamesStore,
-      now,
+/**
+ * 出典タグの名前 (works の code → { title, short })。tags は ER の works を写した口 (src/db/legacy-store.js)。
+ * 読めなければ null (呼び出し側は deploy 時点の名前のまま出す)
+ */
+async function readTagNames() {
+  const [{ db }, tagNames] = await Promise.all([
+    loadFirestoreLib(),
+    import('./lib/firestore/tag-names.js'),
+  ])
+  const snap = await db.raw.collection('tags').get()
+  if (snap.empty) return null
+  const names = Object.fromEntries(
+    snap.docs.map((d) => {
+      const t = d.data()
+      return [t.code, { title: t.title ?? '', short: t.short ?? '' }]
     })
-    if (changed.length) console.log('sheetSync(tagNames)', changed.length)
-  } catch (error) {
-    // タグ名は表示名だけ。読めなくても語の同期の結果は変わらず、配信データの名前で出る
-    console.error('sheetSync(tagNames)', error)
+  )
+  return {
+    display: tagNames.displayNamesOf(names),
+    search: tagNames.searchNamesOf(names),
   }
 }
 
 /**
- * console の state のタグ名 (焼いた tags.json = tag → 正式名) に、シート同期で DB に置いた最新の正式名を重ねる。
- * 検索ワードの略語タグの展開 (#tri → トリッカル) に使うので、deploy 後にシートへ足したタグも効かせる
+ * console の state のタグ名 (焼いた tags.json = tag → 正式名) に、DB の最新の名前を重ねる。
+ * 検索ワードの略語タグの展開 (#tri → トリッカル) に使うので、deploy 後に足したタグも効かせる
  */
 async function withLiveSearchTagNames(state) {
   try {
-    const lib = await loadSheetSync()
-    const doc = await lib.tagNamesStore.read()
-    if (!doc) return state
+    const names = await readTagNames()
+    if (!names) return state
     return {
       ...state,
-      // tagNames は検索用の正式名 (title)、tagShorts は表示用の略称 (short_title → title)
-      tagNames: {
-        ...(state.tagNames ?? {}),
-        ...lib.tagNames.searchNamesOf(doc.names),
-      },
-      tagShorts: {
-        ...(state.tagShorts ?? {}),
-        ...lib.tagNames.displayNamesOf(doc.names),
-      },
+      // tagNames は検索用の正式名 (title)、tagShorts は表示用の略称 (short → title)
+      tagNames: { ...(state.tagNames ?? {}), ...names.search },
+      tagShorts: { ...(state.tagShorts ?? {}), ...names.display },
     }
   } catch (error) {
     // DB が読めなくても console は動かす。展開が deploy 時点の表になるだけ
@@ -585,51 +495,21 @@ async function withLiveDates(data) {
   }
 }
 
-/** 配信データのタグ名に、シート同期で DB に置いた最新の名前を重ねる (deploy 無しで直せるように) */
+/** 配信データのタグ名に、DB の最新の名前を重ねる (deploy 無しで直せるように) */
 async function withLiveTagNames(data) {
   try {
-    const lib = await loadSheetSync()
-    // 出典タグの表 (tags、D-0176)。コード → { title, short }
-    const { db } = await loadFirestoreLib()
-    const snap = await db.raw.collection('tags').get()
-    if (snap.empty) return data
-    const names = Object.fromEntries(
-      snap.docs.map((d) => {
-        const t = d.data()
-        return [t.code, { title: t.title ?? '', short: t.short ?? '' }]
-      })
-    )
+    const names = await readTagNames()
+    if (!names) return data
     return {
       ...data,
       // 表示用 (略称 → 正式名) と、検索・グループの見出し用 (正式名) の 2 つを最新にする
-      tagNames: {
-        ...(data.tagNames ?? {}),
-        ...lib.tagNames.displayNamesOf(names),
-      },
-      tagTitles: {
-        ...(data.tagTitles ?? {}),
-        ...lib.tagNames.searchNamesOf(names),
-      },
+      tagNames: { ...(data.tagNames ?? {}), ...names.display },
+      tagTitles: { ...(data.tagTitles ?? {}), ...names.search },
     }
   } catch (error) {
     // DB が読めなくても辞書は出す。名前が deploy 時点のものになるだけ
     console.error('app/data(tagNames)', error)
     return data
-  }
-}
-
-async function writeSheetStatus(lib, spreadsheetId) {
-  try {
-    const state = await lib.store.readState()
-    await lib.writeStatusTab({
-      sheetsApi,
-      spreadsheetId,
-      tab: lib.STATUS_TAB,
-      rows: lib.statusRows(state),
-    })
-  } catch (error) {
-    // 状態タブは見るためだけの写し。書けなくても同期の結果は変わらない
-    console.error('sheetSync(status tab)', error)
   }
 }
 
@@ -717,104 +597,4 @@ function getBearerToken(req) {
   const header = String(req.get('authorization') || '')
   const match = header.match(/^Bearer\s+(.+)$/i)
   return match?.[1]?.trim() || ''
-}
-
-function parseSpreadsheetUrl(url) {
-  const match = String(url || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)
-  if (!match) throw new Error('invalid_sheet_url')
-
-  const gidMatch = String(url || '').match(/[?#&]gid=(\d+)/)
-  return {
-    spreadsheetId: match[1],
-    gid: gidMatch?.[1] || '0',
-  }
-}
-
-async function getSheetTitleByGid(spreadsheetId, gid) {
-  const data = await sheetsApi(
-    `/${spreadsheetId}?fields=sheets(properties(sheetId,title))`
-  )
-  const sheet = data.sheets?.find(
-    (entry) => String(entry.properties?.sheetId) === String(gid)
-  )
-  if (!sheet) throw new Error('sheet_not_found')
-  return sheet.properties.title
-}
-
-async function sheetsApi(path, init = {}) {
-  const accessToken = await getServiceAccountAccessToken()
-  const res = await fetch(`${GOOGLE_SHEETS_API}${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      ...(init.body ? { 'content-type': 'application/json' } : {}),
-      ...(init.headers || {}),
-    },
-  })
-
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`sheets_api_error: ${res.status} ${text}`)
-  }
-
-  if (res.status === 204) return null
-  return res.json()
-}
-
-async function getServiceAccountAccessToken() {
-  const credentials = JSON.parse(GOOGLE_SERVICE_ACCOUNT_JSON.value())
-  const now = Math.floor(Date.now() / 1000)
-  const assertion = signJwt(
-    {
-      iss: credentials.client_email,
-      scope: SHEET_SCOPES.join(' '),
-      aud: GOOGLE_TOKEN_URL,
-      exp: now + 3600,
-      iat: now,
-    },
-    normalizePrivateKey(credentials.private_key)
-  )
-
-  const body = new URLSearchParams({
-    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-    assertion,
-  })
-
-  const res = await fetch(GOOGLE_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-  })
-
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`google_token_error: ${res.status} ${text}`)
-  }
-
-  const json = await res.json()
-  return json.access_token
-}
-
-function signJwt(payload, privateKey) {
-  const header = { alg: 'RS256', typ: 'JWT' }
-  const unsignedToken = `${base64url(JSON.stringify(header))}.${base64url(
-    JSON.stringify(payload)
-  )}`
-  const signer = createSign('RSA-SHA256')
-  signer.update(unsignedToken)
-  signer.end()
-  const signature = signer.sign(privateKey)
-  return `${unsignedToken}.${base64url(signature)}`
-}
-
-function normalizePrivateKey(privateKey) {
-  return String(privateKey || '').replace(/\\n/g, '\n')
-}
-
-function base64url(input) {
-  return Buffer.from(input)
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '')
 }

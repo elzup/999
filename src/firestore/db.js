@@ -1,5 +1,4 @@
 // Firestore を writeNumber が期待する最小の口に包む薄い層。
-// spec: .vsdd/firestore-store/specs/design-firestore-schema.md
 //
 // writeNumber は { runTransaction } しか知らない。こうしておくと
 // テストで «読んだ後に他の面が書いた» 状況を作れる (実 DB では作れない)。

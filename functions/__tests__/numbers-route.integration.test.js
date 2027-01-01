@@ -1,5 +1,4 @@
 // 経路を実物で通す。モックは Firestore の口 (runTransaction / readNumber) だけ。
-// spec: .vsdd/firestore-store/specs/spec-number-api.md
 //
 // 単体テストは writes を差し替えているので、«ルートが呼んだ» ことしか言えない。
 // ここでは実際の console-writes → writeNumber → validateNumberDoc → derived を

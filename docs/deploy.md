@@ -8,7 +8,7 @@
 | 出すもの                                                          | どうやって                                                                                                                                                                               | どこで動くか        |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | 画面 (Firebase Hosting)                                           | main に入れば GitHub Actions が自動で出す ([`.github/workflows/deploy-hosting.yml`](../.github/workflows/deploy-hosting.yml))。手で出すときは Actions の «Deploy hosting» → Run workflow | GitHub              |
-| Function (`api` / `sheetSync`) と辞書データ (`private/data.json`) | `nr deploy` (画面は出さない。画面は CI だけ)                                                                                                                                             | **手元の Mac だけ** |
+| Function (`api`) と辞書データ (`private/data.json`) | `nr deploy` (画面は出さない。画面は CI だけ)                                                                                                                                             | **手元の Mac だけ** |
 
 **マージで変わるのは画面だけ。** Function と辞書データは手元の `nr deploy` が要る。
 以前は `nr deploy` も画面を出していて、CI が出した画面を手元の版で上書きしうる 2 経路になっていたので外した (2026-11-15)。
@@ -16,7 +16,7 @@
 ### 辞書データは deploy の写しに DB の最新を重ねて返す
 
 `/api/app/data` の辞書データ (`private/data.json`) は `nr deploy` のときに words.tsv から焼いた写し。
-アプリやシートで直した語が次の deploy まで一覧・詳細・テストに出ないので、Function が返す前に
+アプリで直した語が次の deploy まで一覧・詳細・テストに出ないので、Function が返す前に
 Firestore の番号文書の語・かな (とそこから決まる人/物の一覧・スコア) を重ねる (`src/firestore/app-entry.js`)。
 アプリは保存が済んだ番号だけ `/api/app/numbers/:num` で読み直し、読み込み済みの辞書データを差し替える。
 画像 (枠の位置に付く)・割当グラフ (`ga`)・読みの集計 (`yomiUse`) は重ねないので、これらは deploy で作り直す。
@@ -32,20 +32,20 @@ Firestore の番号文書の語・かな (とそこから決まる人/物の一�
 ### `nr deploy` が手元でしか動かない理由
 
 `nr deploy` = `build:data` → `sync:private` → `sync:functions` →
-`firebase deploy --only functions:api,functions:sheetSync`。
+`firebase deploy --only functions:api`。
 次のものを使い、どれもリポジトリには入っていない (gitignore 済み)。
 
 | もの                               | 中身             | 作り方                                             |
 | ---------------------------------- | ---------------- | -------------------------------------------------- |
 | Firebase の認証                    | `firebase login` | 手元で 1 回                                        |
-| `src/data/words.tsv` / `dates.tsv` | 辞書             | シートから `nr sync`                               |
-| `src/data/tags.json`               | タグ             | シートから `nr sync:tags`                          |
-| `private/ff.json`                  | hex 用           | シートから `scripts/gen-ff-json.mjs`               |
+| `src/data/words.tsv` / `dates.tsv` | 辞書             | スプレッドシートの頃の写し。2026-11-29 から更新しない (DB が正本) |
+| `src/data/tags.json`               | タグ             | 同上 (名前の最新は DB の works を重ねて返す)        |
+| `private/ff.json`                  | hex 用           | 同上                                               |
 | `src/data/word-images.json`        | 語と画像の対応表 | 画像の処理 (`images:*`) の結果。**手元にしか無い** |
 | `private/kuku.json`                | 九九             | 手元にしか無い                                     |
 | `functions/.env`                   | Function の設定  | 手元にしか無い                                     |
 
-Function の秘密の値 (`EDIT_TOKEN` / `GOOGLE_SERVICE_ACCOUNT_JSON`) は Firebase の
+Function の秘密の値 (`EDIT_TOKEN`) は Firebase の
 Secret Manager にあるので、デプロイする側には要らない。
 
 ### Claude のセッションから出すとき

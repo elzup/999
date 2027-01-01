@@ -1,5 +1,4 @@
 // コンソールからの部分更新。
-// spec: .vsdd/firestore-store/specs/spec-console-writes.md
 //
 // 代表語 (rep) と主観評価 (ratings) は独立した軸で、片方の更新が他方を変えない。
 // 全文書を組み立てて上書きする形にすると、片方を書いたつもりで他方を消せてしまう

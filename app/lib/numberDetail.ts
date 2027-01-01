@@ -1,5 +1,4 @@
 // 統合ビューの表示行と操作の組み立て。
-// spec: .vsdd/firestore-store/specs/spec-number-detail-view.md
 
 import type {
   NumberDoc,

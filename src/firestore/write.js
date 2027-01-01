@@ -1,5 +1,4 @@
 // numbers/{num} への唯一の書き込み口。
-// spec: .vsdd/firestore-store/specs/design-firestore-schema.md
 //
 // ここを通らない書き込みを作らないこと。rules 言語ではリスト要素
 // (ratings[].v) を検証できないため、不変条件を守れる場所がここしかない。

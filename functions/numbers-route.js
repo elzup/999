@@ -1,5 +1,4 @@
 // numbers/{num} をアプリから読み書きする経路。
-// spec: .vsdd/firestore-store/specs/spec-number-api.md
 //
 // db と書き込み関数を引数で受け取るのは、Firestore に繋がずに
 // 「読んだ後に他の面が書いた」状況をテストで作れるようにするため

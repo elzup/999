@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # 共有モジュールを functions/lib へ写す。
-# spec: .vsdd/firestore-store/specs/spec-number-api.md
 #
 # Firebase は functions/ 配下しかアップロードしないので、src/ を直接 import できない。
 # 手で二重管理すると必ずズレる (writeNumber の不変条件が片方だけ古くなるのが最悪) ため、
 # 毎回まるごと作り直す生成物として扱う。functions/lib は gitignore 済み。
 # functions/package.json が type:module なので、写した ESM はそのまま読める。
 #
-# 写す範囲は writeNumber の依存閉包と、シート双方向同期 (sheet-bisync*) の一式。
+# 写す範囲は writeNumber の依存閉包と、配信データの番号 1 件を組み立てる app-entry の一式。
 # 前者について:derived が rankey/scorer を、
 # scorer が encoder/table を、table が data/*.tsv を読むのでそこまで含める。
 set -euo pipefail
@@ -19,11 +18,11 @@ rm -rf "$lib"
 mkdir -p "$lib/firestore" "$lib/data" "$lib/images" "$lib/symbols" "$lib/db4" "$lib/db"
 
 for name in number-doc write derived console-writes db \
-  sheet-bisync sheet-bisync-run sheet-io bisync-store sync-status fingerprint tag-names app-entry; do
+  sheet-bisync tag-names app-entry; do
   cp "$root/src/firestore/$name.js" "$lib/firestore/$name.js"
 done
 
-# sheet-layout は sheet-bisync がスロットの並びを引く。kana-notation は encoder が記法 [す] を読む。
+# sheet-layout は sheet-bisync (配信データの形) がスロットの並びを引く。kana-notation は encoder が記法 [す] を読む。
 # words は app-entry が配信データの 1 件を組み立てる (/app/data に DB の語を重ねる)
 # date-keys は images/targets が日付の対象を見分けるのに使う
 # entry-score は app-entry と words がスコアの計算を読む (端末と共用するため words から分けた)

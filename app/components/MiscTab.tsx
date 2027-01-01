@@ -5,7 +5,6 @@ import StorageEstimatePanel from './StorageEstimatePanel'
 import RulesPanel from './RulesPanel'
 import RecallTab from './RecallTab'
 import ActivatePanel from './ActivatePanel'
-import SheetSyncPanel from './SheetSyncPanel'
 import TabVisibilityPanel from './TabVisibilityPanel'
 import SubTabGroup from './SubTabGroup'
 import BuildStamp from './BuildStamp'
@@ -13,7 +12,6 @@ import OverlapMapTab from './OverlapMapTab'
 import ReadingWarnTab from './ReadingWarnTab'
 import Screen from './Screen'
 import { IconGear, IconTabs } from './Icons'
-import { SHEET_EDIT_URL } from '../data/constants'
 import type { TabId } from '../data/constants'
 
 type Props = {
@@ -65,20 +63,8 @@ function MiscTab({
   const general = (
     <div class="settings-top stack-up" style={{ '--stack-gap': '8px' }}>
       <ActivatePanel />
-      <SheetSyncPanel />
       <div class="activate-panel">
         <div class="activate-status">外部リンク</div>
-        <p class="activate-desc">
-          辞書の追加・編集・タグ付けは Google スプレッドシートで行います。
-        </p>
-        <a
-          class="activate-link"
-          href={SHEET_EDIT_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          スプレッドシートを開く
-        </a>
         {/* 同じ画面のまま開く (ホーム画面のアプリでもログインが引き継がれる)。D-0073 / D-0076 */}
         <a class="activate-link" href="/console/">
           画像コンソールを開く

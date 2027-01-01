@@ -1,4 +1,4 @@
-// 番号 1 件の読み書き。spec: .vsdd/firestore-store/specs/spec-number-api.md
+// 番号 1 件の読み書き。
 //
 // 配信データ (appDataApi) とは別経路。あちらはビルド時に焼き込んだ全件で、
 // こちらは Firestore の現在値を 1 件ずつ見る。編集はこちらだけを通す。

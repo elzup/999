@@ -1,5 +1,4 @@
 // 派生値 (pt) の計算。rankey は保存せず、見る場所 (アプリ等) で計算する (D-0045)。
-// spec: .vsdd/firestore-store/specs/design-derived-on-write.md
 //
 // num と slots と規則表からのみ決まる純粋関数。同じ入力からは常に同じ結果が出る。
 // 書き込み経路が Function 1 箇所に絞られている (REQ-FS-006) ので、
