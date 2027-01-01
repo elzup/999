@@ -1,8 +1,5 @@
 // 統合ビューの表示行と操作の組み立て。
 // spec: .vsdd/firestore-store/specs/spec-number-detail-view.md
-//
-// 画面から切り離してあるのは、保存の成否と state の更新がずれていないかを
-// テストで確かめるため (console/rep-state.js を分けているのと同じ理由)。
 
 import type {
   NumberDoc,

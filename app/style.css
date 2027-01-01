@@ -824,39 +824,6 @@ body {
 .detail-chip.error .dc-val {
   color: #f87171;
 }
-.detail-score {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  min-width: 120px;
-}
-.detail-score .ds-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 3px;
-}
-.detail-score .ds-label {
-  color: var(--text2);
-  font-size: 10px;
-}
-.detail-score .ds-val {
-  color: var(--accent);
-  font-weight: bold;
-}
-.detail-score .ds-bar {
-  height: 6px;
-  background: var(--border);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.detail-score .ds-fill {
-  height: 100%;
-  border-radius: 3px;
-}
-
 /* Card grid - compact */
 .card-grid {
   display: grid;
