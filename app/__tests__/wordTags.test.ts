@@ -1,35 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addLabel,
   addTag,
-  applyWordTags,
   normalizeTag,
   parseWord,
   plainWord,
-  removeLabel,
   removeTag,
   suggestTags,
-  wordTagsOfNotation,
 } from '../lib/wordTags'
-
-describe('parseWord', () => {
-  it.each([
-    ['ロッシ#enfi -a', { base: 'ロッシ', tags: ['enfi'], labels: ['a'] }],
-    [
-      'ヒナ#プリコネ#bl',
-      { base: 'ヒナ', tags: ['プリコネ', 'bl'], labels: [] },
-    ],
-    ['甘雨(かんう)#gen', { base: '甘雨(かんう)', tags: ['gen'], labels: [] }],
-    ['鯉', { base: '鯉', tags: [], labels: [] }],
-    ['ミッキー -a -x', { base: 'ミッキー', tags: [], labels: ['a', 'x'] }],
-    // 本体の無い項目 (シートの «ニーナ#a,#b» の 2 つ目)
-    ['#res', { base: '', tags: ['res'], labels: [] }],
-    // 本体の中のハイフンはラベルではない
-    ['T-REX', { base: 'T-REX', tags: [], labels: [] }],
-  ])('%s', (word, expected) => {
-    expect(parseWord(word)).toEqual(expected)
-  })
-})
 
 describe('タグの付け外し', () => {
   it('ラベルより前に足す', () => {
@@ -51,15 +28,6 @@ describe('タグの付け外し', () => {
 
   it('区切り文字はタグから落とす', () => {
     expect(normalizeTag('#a b,c')).toBe('abc')
-  })
-})
-
-describe('ラベルの付け外し', () => {
-  it('末尾に足し、外すと空白も詰める', () => {
-    expect(addLabel('ロッシ#enfi', 'a')).toBe('ロッシ#enfi -a')
-    expect(addLabel('ロッシ -a', 'a')).toBe('ロッシ -a')
-    expect(removeLabel('ミッキー -a -x', 'a')).toBe('ミッキー -x')
-    expect(removeLabel('T-REX -a', 'a')).toBe('T-REX')
   })
 })
 
@@ -117,33 +85,5 @@ describe('plainWord', () => {
       'チャクチ スプラトゥーン 概念'
     )
     expect(plainWord('鯉')).toBe('鯉')
-  })
-})
-
-describe('番号の旧 API の語の文字列とタグの行の値', () => {
-  it('タグは 1 つ (出典を先に)、印は word と assignment に分ける', () => {
-    expect(wordTagsOfNotation('ロココ#g#mei -u -r')).toEqual({
-      work: 'mei',
-      wordMarks: ['u'],
-      marks: ['r'],
-    })
-    expect(wordTagsOfNotation('黄泉#ｽﾀﾚ#tri', 'tri').work).toBe('tri')
-  })
-  it('変えた分だけ文字列に当てる (タグの入れ替え・印の付け外し)', () => {
-    const prev = wordTagsOfNotation('ロダ#mei -r')
-    expect(
-      applyWordTags('ロダ#mei -r', prev, {
-        work: 'dq',
-        wordMarks: ['u'],
-        marks: [],
-      })
-    ).toBe('ロダ#dq -u')
-    expect(
-      applyWordTags('ロダ#mei', wordTagsOfNotation('ロダ#mei'), {
-        ...prev,
-        work: null,
-        marks: [],
-      })
-    ).toBe('ロダ')
   })
 })

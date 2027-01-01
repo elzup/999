@@ -22,11 +22,6 @@ type Props = {
   isRep?: boolean
   /** 保存していない欄 (注意色の破線で囲う) */
   isDraft?: boolean
-  isDragging?: boolean
-  onDragOver?: (event: DragEvent) => void
-  onDrop?: () => void
-  /** ⠿ (番号の並べ替え) */
-  handle?: ComponentChildren
   /** 側の名前 (人・物・動作) と、その下の目印 (未保存・読みの ⚠) */
   slot: ComponentChildren
   image: ComponentChildren
@@ -43,14 +38,12 @@ export default function WordEditCard(props: Props) {
     'nd-card',
     props.isRep ? 'rep' : '',
     props.isDraft ? 'draft' : '',
-    props.isDragging ? 'dragging' : '',
   ]
     .filter(Boolean)
     .join(' ')
   return (
-    <li class={cls} onDragOver={props.onDragOver} onDrop={props.onDrop}>
+    <li class={cls}>
       <div class="nd-card-head">
-        {props.handle}
         <span class="nd-slot">{props.slot}</span>
         {props.image}
         <div class="nd-fields">

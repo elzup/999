@@ -5551,9 +5551,6 @@ button.activate-link {
   font-size: 12px;
   color: var(--text2);
 }
-.nd-card.dragging {
-  opacity: 0.4;
-}
 .nd-card-head {
   display: flex;
   align-items: center;
@@ -5570,13 +5567,6 @@ button.activate-link {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
-}
-.nd-handle {
-  color: var(--text2);
-  cursor: grab;
-  font-size: 16px;
-  padding: 0 2px;
-  user-select: none;
 }
 .nd-slot {
   font-family: var(--font-mono);
@@ -5603,6 +5593,8 @@ button.activate-link {
   font-weight: bold;
 }
 .nd-img {
+  /* 画像が無いときの空の枠は span。inline のままだと幅 0 に潰れ、順位と ✎ が «人 / 物» に重なる */
+  display: block;
   width: 40px;
   height: 40px;
   object-fit: cover;
@@ -5741,10 +5733,6 @@ button.activate-link {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-}
-.nd-rep-label {
-  font-size: 12px;
-  color: var(--text2);
 }
 .nd-rep-pick {
   /* ①② で幅を分け合う。片方の語が長くてももう片方を潰さない */
@@ -6873,11 +6861,6 @@ button.is-failed {
 .nd-read-warn:disabled {
   opacity: 0.8;
 }
-.nd-move-btn.on {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.nd-move-btn:disabled,
 .nd-del:disabled {
   opacity: 0.4;
 }
@@ -7326,12 +7309,6 @@ button.is-failed {
   font-size: 13px;
   color: var(--text2);
   font-variant-numeric: tabular-nums;
-}
-/* タグ候補の表示名 (res → アトリエ)。id だけでは何のタグか分からないので添える */
-.nd-tag-name {
-  font-size: 11px;
-  color: var(--text);
-  opacity: 0.8;
 }
 
 /* 概念 (#g) の語の画像。実物の写真と取り違えないよう、額縁のように二重の枠で囲む。

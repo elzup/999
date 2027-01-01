@@ -41,6 +41,11 @@ type Props = {
   /** 画像データの枠名 (w1 / w2_2 / w1_2#res など) */
   slot: string
   word: string
+  /**
+   * 語のタグ (works の code)。渡すと word は表記だけとして扱い、検索ワードにタグの正式名を足す
+   * (語の文字列に «#タグ» をつながない。D-0367)
+   */
+  work?: string | null
   current: SlotImage | null
   /** 確定 (ロック) 済みか。分からなければ省く (開いたときに今の画像と一緒に取り直す) */
   kept?: boolean
@@ -55,6 +60,13 @@ type Props = {
 }
 
 type Loaded = { query: string; candidates: SlotImage[]; reused: boolean }
+
+/** 検索ワードにタグの名前を足す (略称は正式名に展開。サーバの検索ワードと同じ並び: 本体 → タグ) */
+const withWork = (
+  query: string,
+  work: string | null | undefined,
+  tagMap: Record<string, string> = {}
+) => (work ? `${query} ${tagMap[work] || work}`.trim() : query)
 
 /**
  * 走っている検索。auto は語から作った検索ワードでの検索。
@@ -164,6 +176,7 @@ export default function ImagePickerSheet({
   id,
   slot,
   word,
+  work,
   current,
   kept,
   choices = 0,
@@ -177,7 +190,7 @@ export default function ImagePickerSheet({
   const [currentImage, setCurrentImage] = useState(current)
   // 検索は必ず正式名 (tagTitles = シートの title) で展開する。表示用の略称 (tagNames) は使わない
   const tagMap = useNumberContext()?.tagTitles ?? {}
-  const autoQuery = buildSearchWord(word, tagMap)
+  const autoQuery = withWork(buildSearchWord(word, tagMap), work, tagMap)
   const longNames = useLongTagNames()
   const [query, setQuery] = useState(autoQuery)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -285,7 +298,7 @@ export default function ImagePickerSheet({
       if (reuseOnly && !result.reused) return
       if (
         result.reused &&
-        result.query === buildSearchWord(word) &&
+        result.query === withWork(buildSearchWord(word), work) &&
         result.query !== autoQuery
       )
         return

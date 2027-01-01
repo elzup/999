@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   isAttributeTag,
-  mergeVariants,
   sourceTags,
   splitVariants,
   variantTag,
@@ -63,32 +62,5 @@ describe('variantTag / sourceTags', () => {
     expect(sourceTags('むに#i#grmk#pr -n')).toEqual(['grmk', 'pr'])
     expect(isAttributeTag('g')).toBe(true)
     expect(isAttributeTag('gei')).toBe(false)
-  })
-})
-
-describe('mergeVariants', () => {
-  it('同じ本体の語を最初の位置にまとめる', () => {
-    expect(
-      mergeVariants(['クマ', 'カレン#res', '紅蓮', 'カレン#ｺｰﾄﾞｷﾞｱｽ'])
-    ).toEqual(['クマ', 'カレン#res#ｺｰﾄﾞｷﾞｱｽ', '紅蓮'])
-  })
-
-  it('splitVariants の逆になる', () => {
-    for (const word of [
-      'ニーナ#ｺｰﾄﾞｷﾞｱｽ#res#meme',
-      'フェイ#進撃#doruw -n',
-      'X#g#aa#bb',
-      'チャクチ#splatoon#g',
-    ]) {
-      expect(mergeVariants(splitVariants(word))).toEqual([word])
-    }
-  })
-
-  it('本体が違う・空の語はまとめない', () => {
-    expect(mergeVariants(['ハブ#ｳｼｼﾞﾏ', 'ハブ#LAN', 'ハブ酒'])).toEqual([
-      'ハブ#ｳｼｼﾞﾏ#LAN',
-      'ハブ酒',
-    ])
-    expect(mergeVariants(['', ''])).toEqual(['', ''])
   })
 })

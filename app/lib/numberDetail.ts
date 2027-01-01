@@ -223,47 +223,6 @@ export function nextRatingValue(
 }
 
 /**
- * 代表 ① / ② のラジオ。rank の位置をこのスロットの語にする (その語が他方にいれば外す)。
- * 既にその位置にいる語をもう一度押すと外す。
- *
- * picks は ①② を詰めた配列で穴を持てないので、① が空いたら ② が繰り上がり、
- * ① が空のまま ② を押した語は ① になる。
- */
-export function setRepPick(
-  doc: NumberDoc,
-  slot: string,
-  rank: number,
-  /** タグ違いで分けた行の語 (美咲#bang)。無ければ枠の語そのもの */
-  word?: string
-): RepPick[] {
-  const value = doc.slots?.[slot]
-  const picks = doc.rep?.picks ?? []
-  if (!value) return picks
-
-  const target = { k: value.kana, w: word ?? value.word }
-  if (picks[rank - 1] && sameValue(picks[rank - 1], target)) {
-    return picks.filter((_, i) => i !== rank - 1)
-  }
-  // その順位にいた代表と入れ替える。代表は上限なし (D-0170)、他の代表は残す
-  const others = picks.filter((pick) => !sameValue(pick, target))
-  return [...others.slice(0, rank - 1), target, ...others.slice(rank)]
-}
-
-/**
- * 代表を選ぶ操作を送る形にする。選んだ時点で確定する (代表語コンソールと同じ
- * «選ぶ = 確定»)。代表が 1 つも残らなければ確定も外す。
- */
-export function repPickOp(
-  doc: NumberDoc,
-  slot: string,
-  rank: number,
-  word?: string
-): { op: 'rep'; picks: RepPick[]; confirmed: boolean } {
-  const picks = setRepPick(doc, slot, rank, word)
-  return { op: 'rep', picks, confirmed: picks.length > 0 }
-}
-
-/**
  * 今ある枠に当たっている代表だけ。語を書き換えたり消したりした後の pick は
  * 値として残る (捨てない) が、件数表示や確定可否には数えない。
  */
@@ -274,12 +233,6 @@ export function livePicks(doc: NumberDoc): RepPick[] {
   return (doc.rep?.picks ?? []).filter((pick) =>
     rows.some((row) => sameValue(pick, { k: row.kana, w: row.word }))
   )
-}
-
-/** 代表 ①② の入替。2 件無いときは何もしない (REQ-NDV-002 の代表側) */
-export function swapRepPicks(picks: RepPick[]): RepPick[] {
-  if (picks.length < 2) return picks
-  return [picks[1], picks[0], ...picks.slice(2)]
 }
 
 /**
@@ -319,85 +272,6 @@ export function slotsFromRows(
   return next
 }
 
-/**
- * 1 枠の語を、反対の側 (人 ⇄ 物) の末尾へ移した slots。移す語が無ければ null。
- * 語の欄 (画像・確定時点の語・タグ違いの画像) はそのまま運ぶ。代表と評価は値 (語 + よみ) で
- * 持っているので付いて回り、画像の置き場はサーバが語とよみを突き合わせて動かす
- */
-export function switchSideSlots(
-  rows: SlotRow[],
-  source: NumberDoc,
-  slot: string
-): Record<string, NumberSlot> | null {
-  const target = rows.find((row) => row.slot === slot)
-  if (!target) return null
-  const family = slot.startsWith('wm') ? 'wh' : 'wm'
-  const rest = slotsFromRows(
-    rows.filter((row) => row.slot !== slot),
-    source
-  )
-  const count = Object.keys(rest).filter((key) => key.startsWith(family)).length
-  const moved = slotsFromRows([target], source)
-  const value = Object.values(moved)[0]
-  return value ? { ...rest, [`${family}${count + 1}`]: value } : null
-}
-
-/**
- * 保存済みの行に、未保存の編集を重ねた表示行。
- *
- * 保存済みスロットを走査するだけだと、«候補を追加» で作った新しいスロットの
- * draft がどこにも現れず、追加が効かないように見える (実際に踏んだ)。
- * draft にしか無いスロットも 人 → 物 の番号順の位置に混ぜる。
- */
-export function mergeDraftRows(
-  saved: SlotRow[],
-  drafts: Record<string, SlotRow>
-): SlotRow[] {
-  const bySlot = new Map(saved.map((row) => [row.slot, row]))
-  for (const [slot, draft] of Object.entries(drafts)) bySlot.set(slot, draft)
-
-  return orderSlots(bySlot.keys()).map((slot) => bySlot.get(slot) as SlotRow)
-}
-
-/**
- * 1 行ぶんの編集を下書きに重ねる。まだ下書きの無い保存済みの行は、その行を土台にする。
- * 差分だけを入れると slot や kana が抜けた行になり、key が変わって入力欄が作り直される
- * (1 文字目でフォーカスが外れ、以降の入力が別キーに落ちて反映されない)。
- */
-export function applyDraftEdit(
-  drafts: Record<string, SlotRow>,
-  row: SlotRow,
-  patch: Partial<SlotRow>
-): Record<string, SlotRow> {
-  return { ...drafts, [row.slot]: { ...(drafts[row.slot] ?? row), ...patch } }
-}
-
-/**
- * 保存済みの内容から変わった下書きの枠。書き直して元に戻した枠は含めない。
- * 新しく足した枠は、語かかなが入るまでは «保存するもの» が無いので含めない。
- */
-export function changedSlots(
-  doc: NumberDoc,
-  drafts: Record<string, SlotRow>
-): string[] {
-  return orderSlots(Object.keys(drafts)).filter((slot) => {
-    const draft = drafts[slot]
-    if (!draft) return false
-    const saved = doc.slots?.[slot]
-    if (!saved) return Boolean(draft.word.trim() || draft.kana.trim())
-    return draft.word !== saved.word || draft.kana !== saved.kana
-  })
-}
-
-/** 配列内の 1 件を別の位置へ移す (ドラッグの結果そのもの) */
-export function moveItem<T>(list: T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= list.length) return list
-  const next = [...list]
-  const [moved] = next.splice(from, 1)
-  next.splice(Math.min(to, next.length), 0, moved)
-  return next
-}
-
 export type SlotFamily = 'wh' | 'wm'
 
 /**
@@ -410,39 +284,6 @@ export function nextFreeSlot(rows: SlotRow[], family: SlotFamily): string {
   while (used.has(`${family}${index}`)) index++
   return `${family}${index}`
 }
-
-export type DetailState = {
-  doc: NumberDoc | null
-  status: string
-  saving: boolean
-  /** status が失敗の理由か。成功の知らせは少しで消し、失敗は残す */
-  failed?: boolean
-}
-
-/**
- * 保存が成功したときだけ文書を差し替える (REQ-NDV-007)。
- * 失敗しても画面が更新されて「保存できたように見える」ことを防ぐ。
- */
-export function applySaved(
-  state: DetailState,
-  saved: NumberDoc | null,
-  message = '保存しました'
-): DetailState {
-  if (!saved) return state
-  return { doc: saved, status: message, saving: false, failed: false }
-}
-
-export function applyFailure(state: DetailState, error: unknown): DetailState {
-  const message = error instanceof Error ? error.message : '保存に失敗しました'
-  return { ...state, status: message, saving: false, failed: true }
-}
-
-/** 未評価を除いた評価済み件数。進捗表示用 */
-export function ratedCount(doc: NumberDoc): number {
-  return slotRows(doc).filter((row) => row.rating !== null).length
-}
-
-export type { NumberDoc, Rating }
 
 export type MovePlan =
   | {
@@ -547,62 +388,6 @@ export const REP_STATUS_LABEL: Record<RepStatus, string> = {
   open: '代表未確',
   held: '代表未確',
   stale: '要再確認',
-}
-
-/**
- * slots を保存したあとに続けて送る操作。代表と評価は語の文字列 ({k,w}) で指すので、
- * タグやラベルを付け外ししただけ (鯉 → 鯉#g) でも当たらなくなる。
- * 本体とかなが同じならタグ・ラベルの付け外しとみなし、代表と評価を新しい文字列へ付け直す。
- * 本体やかなを書き換えたときは付け直さない (別の語になったので選び直しを促す)。
- * 古い評価は消さない (値で残す方針: console-writes.js#saveSlots)。
- */
-export function carryOverOps(
-  doc: NumberDoc,
-  rows: Array<Pick<SlotRow, 'slot' | 'word' | 'kana'>>
-): PatchOp[] {
-  const renames: Array<[RepPick, RepPick]> = []
-  for (const row of rows) {
-    const before = doc.slots?.[row.slot]
-    if (!before) continue
-    const after = { k: row.kana.trim(), w: row.word.trim() }
-    const prev = { k: before.kana, w: before.word }
-    if (sameValue(prev, after)) continue
-    if (norm(prev.k.trim()) !== norm(after.k)) continue
-    if (parseWord(prev.w).base !== parseWord(after.w).base) continue
-    renames.push([prev, after])
-    // タグ違いで分けた語 (美咲#bang) に付いた代表・評価も、同じ出典タグの語へ付け直す
-    const afterByTag = new Map(
-      splitVariants(after.w).map((w) => [variantTag(w), w] as const)
-    )
-    for (const w of splitVariants(prev.w)) {
-      const tag = variantTag(w)
-      const next = tag ? afterByTag.get(tag) : undefined
-      if (tag && next && next !== w)
-        renames.push([
-          { k: prev.k, w },
-          { k: after.k, w: next },
-        ])
-    }
-  }
-  if (!renames.length) return []
-
-  const ops: PatchOp[] = []
-  const picks = doc.rep?.picks ?? []
-  const mapped = picks.map(
-    (pick) => renames.find(([from]) => sameValue(from, pick))?.[1] ?? pick
-  )
-  if (mapped.some((pick, i) => pick !== picks[i])) {
-    ops.push({
-      op: 'rep',
-      picks: mapped,
-      confirmed: Boolean(doc.rep?.confirmed),
-    })
-  }
-  for (const [from, to] of renames) {
-    const hit = (doc.ratings ?? []).find((rating) => sameValue(rating, from))
-    if (hit) ops.push({ op: 'rating', ...to, v: hit.v })
-  }
-  return ops
 }
 
 /**

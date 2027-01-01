@@ -41,22 +41,6 @@ function baseEnd(word: string): number {
   return ends.length ? Math.min(...ends) : word.length
 }
 
-/**
- * 編集欄に出す本体 (タグ・ラベルの手前まで、書かれたまま)。
- * parseWord の base と違い空白を詰めないので、打った字がそのまま欄に残る
- */
-export function baseText(word: string): string {
-  return word.slice(0, baseEnd(word))
-}
-
-/**
- * 本体だけを書き換える。タグ・ラベルは元の並びのまま残す。
- * 欄で «#» を打ってもタグにはしない (タグはチップでだけ付け外す: D-0133)
- */
-export function setBase(word: string, base: string): string {
-  return base.replace(/#/g, '') + word.slice(baseEnd(word))
-}
-
 /** タグとして入れてよい文字列か。区切り文字を含むと別のタグに割れる */
 export function normalizeTag(input: string): string {
   return input
@@ -82,20 +66,6 @@ export function removeTag(word: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return word
     .replace(new RegExp(`#${escaped}(?=[\\s#,]|$)`, 'g'), '')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-}
-
-export function addLabel(word: string, label: string): string {
-  if (!/^[a-z]$/.test(label) || parseWord(word).labels.includes(label)) {
-    return word
-  }
-  return `${word.trimEnd()} -${label}`
-}
-
-export function removeLabel(word: string, label: string): string {
-  return word
-    .replace(new RegExp(`(^|\\s)-${label}(?=\\s|$)`, 'g'), '$1')
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
@@ -199,41 +169,6 @@ export type WordTags = {
   wordMarks: string[]
   /** assignment の印 (語呂強引 x・連想 r) */
   marks: string[]
-}
-
-/**
- * 番号の旧 API (PATCH /api/numbers) が持つ語の文字列 → タグの行の値。
- * 番号の編集画面を /db に載せ替えたら (設計 .metarc/er/peg-api-design.md の段 2) 消す。
- * タグは DB と同じく 1 つ (出典 → 属性の順。DB への書き戻し write-back.js と同じ選び方)
- */
-export function wordTagsOfNotation(word: string, variant?: string): WordTags {
-  const { tags, labels } = parseWord(word)
-  const work = variant ?? tags.find((tag) => !isAttrTag(tag)) ?? tags[0] ?? null
-  const isWordMark = (label: string) => Object.hasOwn(WORD_LABELS, label)
-  return {
-    work,
-    wordMarks: labels.filter(isWordMark),
-    marks: labels.filter((label) => !isWordMark(label)),
-  }
-}
-
-/** タグの行の変更を番号の旧 API の語の文字列に当てる。wordTagsOfNotation と同じく段 2 で消す */
-export function applyWordTags(
-  word: string,
-  prev: WordTags,
-  next: WordTags
-): string {
-  const isRetag = prev.work !== next.work
-  const untagged = isRetag && prev.work ? removeTag(word, prev.work) : word
-  const retagged = isRetag && next.work ? addTag(untagged, next.work) : untagged
-  const before = [...prev.wordMarks, ...prev.marks]
-  const after = [...next.wordMarks, ...next.marks]
-  const unlabeled = before
-    .filter((label) => !after.includes(label))
-    .reduce(removeLabel, retagged)
-  return after
-    .filter((label) => !before.includes(label))
-    .reduce(addLabel, unlabeled)
 }
 
 /** «#g 概念» «-n 馴染みがない» のような意味の一覧 (詳細カードで語をタップしたとき) */

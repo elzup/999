@@ -1,35 +1,18 @@
 // カードの語の編集の状態と、汎用の /db の口 (peg と word) に送る操作。純粋関数
 import { cardOf, cardRankey, type CardGrade } from '../../src/card-rules.js'
 import type { CardEntry } from '../data/schema'
+import type { DbOp, PegItem, PegRole } from './pegOps'
 import type { WordTags } from './wordTags'
 
-export type CardRole = 'person' | 'object' | 'action'
+export type { PegItem } from './pegOps'
+
+export type CardRole = PegRole
 
 export const CARD_ROLES: [CardRole, string][] = [
   ['person', '人'],
   ['object', '物'],
   ['action', '動作'],
 ]
-
-/** GET /db/pegs/:pegId の 1 件 (並びは代表 → 評価 → 登録順) */
-export type PegItem = {
-  id: string
-  word: {
-    id: string
-    text: string
-    role: CardRole
-    /** タグ (works の行)。概念 g・身内 i もここ。1 つまで */
-    work: { code: string; title: string; short: string } | null
-    /** word の印 (熟語 j・愛称 u・お気に入り f)。どの peg でも同じ */
-    marks: string[]
-  }
-  kana: string
-  rating: number | null
-  repRank: number | null
-  imageUrl: string | null
-  /** assignment の印 (語呂強引 x・連想 r)。この peg の出方だけ */
-  marks: string[]
-}
 
 export type CardRow = {
   key: string
@@ -78,10 +61,10 @@ export function tagOps(
   row: Pick<CardRow, 'id' | 'wordId'>,
   prev: WordTags,
   next: WordTags
-) {
+): DbOp[] {
   const same = (a: string[], b: string[]) =>
     a.length === b.length && a.every((m) => b.includes(m))
-  const wordOp =
+  const wordOp: DbOp[] =
     row.wordId &&
     (prev.work !== next.work || !same(prev.wordMarks, next.wordMarks))
       ? [
@@ -93,7 +76,7 @@ export function tagOps(
           },
         ]
       : []
-  const updateOp =
+  const updateOp: DbOp[] =
     row.id && !same(prev.marks, next.marks)
       ? [{ op: 'update', pegId, id: row.id, marks: next.marks }]
       : []

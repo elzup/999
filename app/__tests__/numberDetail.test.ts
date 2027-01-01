@@ -2,28 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { headingOf } from '../lib/dateKeys'
 import type { NumberDoc } from '../lib/numberApi'
 import {
-  applyDraftEdit,
-  applyFailure,
-  applySaved,
-  changedSlots,
   withDeliveredImages,
   nextFreeSlot,
-  mergeDraftRows,
-  moveItem,
   nextRatingValue,
-  ratedCount,
   ratingOf,
   repRankOf,
   slotRows,
-  switchSideSlots,
   slotsFromRows,
-  swapRepPicks,
-  setRepPick,
-  repPickOp,
   livePicks,
   planMove,
   repStatus,
-  carryOverOps,
 } from '../lib/numberDetail'
 
 const doc: NumberDoc = {
@@ -89,11 +77,6 @@ describe('ratings', () => {
     expect(ratingOf(doc, 'wh2')).toBe(0)
   })
 
-  it('未評価は null。0 (普通) と別状態', () => {
-    expect(ratingOf(doc, 'wm1')).toBeNull()
-    expect(ratedCount(doc)).toBe(2)
-  })
-
   it('同じ値をもう一度押すと未評価に戻す (0 にはしない)', () => {
     expect(nextRatingValue(2, 2)).toBeNull()
     expect(nextRatingValue(0, 0)).toBeNull()
@@ -108,60 +91,6 @@ describe('rep picks', () => {
     expect(repRankOf(doc, 'wh2')).toBe(0)
   })
 
-  it('② を押すとその語が ② になる', () => {
-    expect(setRepPick(doc, 'wh2', 2)).toEqual([
-      { k: 'こい', w: '鯉' },
-      { k: 'こい', w: '恋' },
-    ])
-  })
-
-  it('① にいる語の ① を押すと外す', () => {
-    expect(setRepPick(doc, 'wh1', 1)).toEqual([])
-  })
-
-  it('① が空のまま ② を押すと ① に詰まる', () => {
-    const empty: NumberDoc = { ...doc, rep: { picks: [], confirmed: false } }
-    expect(setRepPick(empty, 'wh2', 2)).toEqual([{ k: 'こい', w: '恋' }])
-  })
-
-  it('ラジオ: 別の語の ① を押すと入れ替わり、同じ語は ①② を兼ねない', () => {
-    const two: NumberDoc = {
-      ...doc,
-      rep: {
-        picks: [
-          { k: 'こい', w: '鯉' },
-          { k: 'こい', w: '恋' },
-        ],
-        confirmed: false,
-      },
-    }
-    // ① を別の語へ: ② はそのまま
-    expect(setRepPick(two, 'wm1', 1)).toEqual([
-      { k: 'こいん', w: 'コイン' },
-      { k: 'こい', w: '恋' },
-    ])
-    // ② の語を ① へ: ② から抜けて ① に上がる
-    expect(setRepPick(two, 'wh2', 1)).toEqual([{ k: 'こい', w: '恋' }])
-    // ① を外すと ② が繰り上がる
-    expect(setRepPick(two, 'wh1', 1)).toEqual([{ k: 'こい', w: '恋' }])
-  })
-
-  it('代表を選んだら即確定する。代表が残らなければ確定も外す', () => {
-    expect(repPickOp(doc, 'wh2', 2)).toEqual({
-      op: 'rep',
-      picks: [
-        { k: 'こい', w: '鯉' },
-        { k: 'こい', w: '恋' },
-      ],
-      confirmed: true,
-    })
-    expect(repPickOp(doc, 'wh1', 1)).toEqual({
-      op: 'rep',
-      picks: [],
-      confirmed: false,
-    })
-  })
-
   it('今ある枠に当たらなくなった代表は数えない', () => {
     const edited: NumberDoc = {
       ...doc,
@@ -171,44 +100,9 @@ describe('rep picks', () => {
     expect(livePicks(doc)).toEqual([{ k: 'こい', w: '鯉' }])
     expect(livePicks(edited)).toEqual([])
   })
-
-  it('入替は 2 件揃っているときだけ効く', () => {
-    const picks = [
-      { k: 'こい', w: '鯉' },
-      { k: 'こい', w: '恋' },
-    ]
-    expect(swapRepPicks(picks)).toEqual([picks[1], picks[0]])
-    expect(swapRepPicks([picks[0]])).toEqual([picks[0]])
-  })
 })
 
 describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
-  it('ドラッグの結果は配列の移動そのもの', () => {
-    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b'])
-    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
-    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c'])
-  })
-
-  it('並べ替えると wh 系・wm 系それぞれ先頭から詰め直される', () => {
-    const rows = slotRows(doc)
-    const moved = moveItem(rows, 1, 0) // wh2(恋) を先頭へ
-    const slots = slotsFromRows(moved, doc)
-
-    expect(slots.wh1.word).toBe('恋')
-    expect(slots.wh2.word).toBe('鯉')
-    expect(slots.wm1.word).toBe('コイン')
-  })
-
-  it('画像と確定時点の語は語に付いて回る', () => {
-    const rows = slotRows(doc)
-    const slots = slotsFromRows(moveItem(rows, 1, 0), doc)
-
-    // 鯉 は wh1 → wh2 へ移ったが、鯉の画像がそのまま付いている
-    expect(slots.wh2.imageUrl).toBe('a.jpg')
-    expect(slots.wh2.confirmedFor).toBe('鯉')
-    expect(slots.wh1.imageUrl).toBe('')
-  })
-
   it('行を除くと保存対象から消える (削除)', () => {
     const rows = slotRows(doc).filter((row) => row.slot !== 'wh2')
     const slots = slotsFromRows(rows, doc)
@@ -226,47 +120,6 @@ describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
       'wh2',
       'wm1',
     ])
-  })
-
-  it('追加した空スロットの draft も表示行に出る (候補を追加が効かない原因)', () => {
-    const saved = slotRows(doc)
-    const draft = {
-      wh3: {
-        key: 'wh3',
-        slot: 'wh3',
-        word: '',
-        kana: '',
-        imageStale: false,
-        rating: null,
-        repRank: 0,
-      },
-    }
-
-    const merged = mergeDraftRows(saved, draft)
-
-    // 保存済みスロットだけを走査すると wh3 が落ちる
-    expect(merged.map((row) => row.slot)).toEqual(['wh1', 'wh2', 'wh3', 'wm1'])
-  })
-
-  it('下書きの無い保存済みの行を編集しても slot・kana が残る (語が入力できない原因)', () => {
-    const saved = slotRows(doc)
-    const first = applyDraftEdit({}, saved[0], { word: 'あ' })
-    const second = applyDraftEdit(first, mergeDraftRows(saved, first)[0], {
-      word: 'あい',
-    })
-
-    expect(second[saved[0].slot]).toEqual({ ...saved[0], word: 'あい' })
-    expect(Object.keys(second)).toEqual([saved[0].slot])
-  })
-
-  it('既存スロットの draft は保存済みの行を置き換える', () => {
-    const saved = slotRows(doc)
-    const draft = { wh1: { ...saved[0], word: '鯉のぼり' } }
-
-    const merged = mergeDraftRows(saved, draft)
-
-    expect(merged).toHaveLength(saved.length)
-    expect(merged[0].word).toBe('鯉のぼり')
   })
 
   it('人 / 物 それぞれ空いている番号を返す。数に上限は無い (D-0264)', () => {
@@ -326,61 +179,6 @@ describe('並べ替え・追加・削除 (REQ-NDV-002 / 010 / 011)', () => {
       },
     }
     expect(nextFreeSlot(slotRows(gap), 'wh')).toBe('wh2')
-  })
-})
-
-describe('保存の反映 (REQ-NDV-007)', () => {
-  const state = { doc, status: '', saving: true }
-
-  it('成功したときだけ文書を差し替える', () => {
-    const saved = { ...doc, updatedAt: '2026-08-29T01:00:00.000Z' }
-    const next = applySaved(state, saved)
-
-    expect(next.doc?.updatedAt).toBe('2026-08-29T01:00:00.000Z')
-    expect(next.saving).toBe(false)
-  })
-
-  it('保存結果が無ければ state を変えない', () => {
-    expect(applySaved(state, null)).toBe(state)
-  })
-
-  it('失敗しても文書は元のまま、理由だけ出す', () => {
-    const next = applyFailure(state, new Error('他の画面が先に保存しました'))
-
-    expect(next.doc).toBe(doc)
-    expect(next.status).toBe('他の画面が先に保存しました')
-    expect(next.saving).toBe(false)
-    expect(next.failed).toBe(true)
-  })
-})
-
-describe('未保存の変更', () => {
-  const blank = {
-    word: '',
-    kana: '',
-    imageStale: false,
-    rating: null,
-    repRank: 0,
-  }
-
-  it('保存済みと違う枠だけを数える。書き戻した枠は数えない', () => {
-    const [wh1, wh2] = slotRows(doc)
-    const drafts = {
-      wh1: { ...wh1, word: '濃い' },
-      wh2: { ...wh2 },
-    }
-    expect(changedSlots(doc, drafts)).toEqual(['wh1'])
-  })
-
-  it('足したばかりの空の枠は、語かかなが入るまで数えない', () => {
-    expect(
-      changedSlots(doc, { wh3: { ...blank, key: 'wh3', slot: 'wh3' } })
-    ).toEqual([])
-    expect(
-      changedSlots(doc, {
-        wh3: { ...blank, key: 'wh3', slot: 'wh3', word: '来い' },
-      })
-    ).toEqual(['wh3'])
   })
 })
 
@@ -549,133 +347,6 @@ describe('planMove', () => {
     expect(planMove(source, { slot: 'wh1' }, to as NumberDoc)).toEqual({
       ok: false,
       error,
-    })
-  })
-})
-
-describe('repStatus', () => {
-  const slots = {
-    wh1: { word: '鯉', kana: 'こい' },
-    wm1: { word: 'コイン', kana: 'こいん' },
-  }
-  it.each([
-    ['代表なし', { num: '051', slots }, 'open'],
-    [
-      '選んで確定',
-      {
-        num: '051',
-        slots,
-        rep: { picks: [{ k: 'こい', w: '鯉' }], confirmed: true },
-      },
-      'confirmed',
-    ],
-    [
-      '代表はあるが未確定',
-      {
-        num: '051',
-        slots,
-        rep: { picks: [{ k: 'こい', w: '鯉' }], confirmed: false },
-      },
-      'held',
-    ],
-    [
-      '代表の語を書き換えた',
-      {
-        num: '051',
-        slots,
-        rep: { picks: [{ k: 'こい', w: '恋' }], confirmed: true },
-      },
-      'stale',
-    ],
-  ])('%s', (_, doc, expected) => {
-    expect(repStatus(doc as NumberDoc)).toBe(expected)
-  })
-})
-
-describe('carryOverOps', () => {
-  const base: NumberDoc = {
-    num: '051',
-    slots: {
-      wh1: { word: '鯉', kana: 'こい' },
-      wh2: { word: '恋', kana: 'こい' },
-    },
-    rep: {
-      picks: [
-        { k: 'こい', w: '鯉' },
-        { k: 'こい', w: '恋' },
-      ],
-      confirmed: true,
-    },
-    ratings: [{ k: 'こい', w: '鯉', v: 2 }],
-  }
-  const rows = (w1: string, k1 = 'こい') => [
-    { slot: 'wh1', word: w1, kana: k1 },
-    { slot: 'wh2', word: '恋', kana: 'こい' },
-  ]
-
-  it('タグを足しただけなら代表と評価を付け直す', () => {
-    expect(carryOverOps(base, rows('鯉#g -x'))).toEqual([
-      {
-        op: 'rep',
-        picks: [
-          { k: 'こい', w: '鯉#g -x' },
-          { k: 'こい', w: '恋' },
-        ],
-        confirmed: true,
-      },
-      { op: 'rating', k: 'こい', w: '鯉#g -x', v: 2 },
-    ])
-  })
-
-  it('並べ替えても行の元の枠で対応を取る', () => {
-    const ops = carryOverOps(base, [
-      { slot: 'wh2', word: '恋', kana: 'こい' },
-      { slot: 'wh1', word: '鯉#g', kana: 'こい' },
-    ])
-    expect(ops[0]).toMatchObject({ op: 'rep' })
-  })
-
-  it('本体やかなを書き換えたときは付け直さない', () => {
-    expect(carryOverOps(base, rows('濃い'))).toEqual([])
-    expect(carryOverOps(base, rows('鯉', 'こいい'))).toEqual([])
-  })
-
-  it('変えていなければ何も送らない', () => {
-    expect(carryOverOps(base, rows('鯉'))).toEqual([])
-  })
-})
-
-describe('switchSideSlots (人 ⇄ 物)', () => {
-  const doc = {
-    num: '100',
-    slots: {
-      wh1: { word: 'トマス', kana: 'とます', imageUrl: 'u1' },
-      wh2: { word: 'いま', kana: 'いま', imageUrl: '' },
-      wm1: { word: 'イオン', kana: 'いおん', imageUrl: 'u3' },
-    },
-  }
-
-  it('反対の側の末尾へ画像ごと移し、元の側は詰める', () => {
-    expect(switchSideSlots(slotRows(doc), doc, 'wh1')).toEqual({
-      wh1: { word: 'いま', kana: 'いま', imageUrl: '' },
-      wm1: { word: 'イオン', kana: 'いおん', imageUrl: 'u3' },
-      wm2: { word: 'トマス', kana: 'とます', imageUrl: 'u1' },
-    })
-  })
-
-  it('反対の側が 3 つ埋まっていても 4 つ目に移す (D-0264)', () => {
-    const full = {
-      num: '100',
-      slots: {
-        ...doc.slots,
-        wm2: { word: 'b', kana: 'b', imageUrl: '' },
-        wm3: { word: 'c', kana: 'c', imageUrl: '' },
-      },
-    }
-    expect(switchSideSlots(slotRows(full), full, 'wh1')?.wm4).toEqual({
-      word: 'トマス',
-      kana: 'とます',
-      imageUrl: 'u1',
     })
   })
 })

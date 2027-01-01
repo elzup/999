@@ -46,6 +46,7 @@ import type { KukuItem } from './lib/kukuQuiz'
 import { isBookmarkReviewDue } from './lib/bookmarkReview'
 import { useBackGuard } from './lib/useBackGuard'
 import { listenWriteQueue } from './lib/writeQueue'
+import { pegQueue } from './lib/pegQueue'
 import {
   ensureServerImages,
   imageSaveQueue,
@@ -215,27 +216,38 @@ export function App() {
     ensureServerImages(token)
     // 端末に残った画像の保存は、画像の画面を開かなくても起動した時点で送り始める
     imageSaveQueue()
-    return listenWriteQueue({
-      onSettled: (num) => {
-        // 並べ替え・移動はサーバが画像を語と同じ枠へ動かすので読み直す
-        refreshServerImages(token)
-        fetchAppNumberEntry(num, token)
-          .then((raw) => {
-            const entry = parseNumberEntry(raw)
-            if (!entry) return
-            const current = dataRef.current
-            if (!current) return
-            const next = withNumberEntry(current, entry)
-            if (next === current) return
-            dataRef.current = next
-            // 差し替えた中身もキャッシュへ書く。書かないと、次の起動で保存前の語に戻って見える
-            saveAppDataCache(JSON.stringify(next))
-            setData(next)
-          })
-          // 差し替えられなくても保存は済んでいる。次に開いたときサーバが最新を重ねて返す
-          .catch((error) => console.error('app/numbers', num, error))
-      },
+    const refreshNumber = (num: string) => {
+      // 移動・削除はサーバが画像を語と同じ枠へ動かすので読み直す
+      refreshServerImages(token)
+      fetchAppNumberEntry(num, token)
+        .then((raw) => {
+          const entry = parseNumberEntry(raw)
+          if (!entry) return
+          const current = dataRef.current
+          if (!current) return
+          const next = withNumberEntry(current, entry)
+          if (next === current) return
+          dataRef.current = next
+          // 差し替えた中身もキャッシュへ書く。書かないと、次の起動で保存前の語に戻って見える
+          saveAppDataCache(JSON.stringify(next))
+          setData(next)
+        })
+        // 差し替えられなくても保存は済んでいる。次に開いたときサーバが最新を重ねて返す
+        .catch((error) => console.error('app/numbers', num, error))
+    }
+    const stopNumbers = listenWriteQueue({ onSettled: refreshNumber })
+    // /db/ops で書いた番号も、サーバが配信データの写しを作り直しているので取り直す
+    const stopPegs = pegQueue().listen({
+      onSettled: (keys) =>
+        keys
+          .map((key) => key.match(/^dec:(\d{3})\|number$/)?.[1])
+          .filter((num): num is string => Boolean(num))
+          .forEach(refreshNumber),
     })
+    return () => {
+      stopNumbers()
+      stopPegs()
+    }
   }, [token])
 
   const toggleBm = useCallback(

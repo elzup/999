@@ -41,27 +41,3 @@ export function variantTag(word: string): string | null {
   const tags = sourceTags(word)
   return tags.length === 1 ? tags[0] : null
 }
-
-/**
- * 同じ本体の語を 1 つにまとめる (splitVariants の逆。編集フォームの保存用)。
- * 並びは最初に出た位置を保つ。まとめ先は先頭の語で、後の語の出典タグを足していく。
- * 属性タグ・ラベルは先頭の語のものを使う (分けた語はどれも同じものを持つため)。
- */
-export function mergeVariants(words: string[]): string[] {
-  const merged: string[] = []
-  const indexByBase = new Map<string, number>()
-  for (const word of words) {
-    const base = parseWord(word).base
-    const at = base ? indexByBase.get(base) : undefined
-    if (at === undefined) {
-      if (base) indexByBase.set(base, merged.length)
-      merged.push(word)
-      continue
-    }
-    merged[at] = sourceTags(word).reduce(
-      (acc, tag) => addTag(acc, tag),
-      merged[at]
-    )
-  }
-  return merged
-}
